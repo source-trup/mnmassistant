@@ -6,6 +6,7 @@ import { HttpError, badRequest, bodyText, errorJson, forbidden, json, keyOf, not
 import { guildByDiscordId, rememberMember, type DiscordMember, type Guild, type Member } from './members.ts';
 import { addSale, editSale, listSales, removeSale, saleById, undoSale } from './sales.ts';
 import { verifyDiscord } from './crypto.ts';
+import { pickNames, suggestItems } from './item-names.ts';
 
 /** Slash commands. Discord sends each one here, signed, with the person's current roles. */
 
@@ -185,12 +186,8 @@ async function suggest(ctx: Ctx, me: Member, it: Interaction): Promise<{ name: s
   const focused = sub?.options?.find((o) => o.focused);
   if (!sub || !focused) return [];
   const q = keyOf(String(focused.value ?? ''));
-  const names = (list: string[]) => {
-    const hits = list.filter((n) => keyOf(n).includes(q));
-    // Names starting with what's typed first.
-    hits.sort((a, b) => Number(keyOf(b).startsWith(q)) - Number(keyOf(a).startsWith(q)) || a.localeCompare(b));
-    return hits.slice(0, 25).map((n) => ({ name: n.slice(0, 100), value: n.slice(0, 100) }));
-  };
+  const choices = (list: string[]) => list.map((n) => ({ name: n.slice(0, 100), value: n.slice(0, 100) }));
+  const names = (list: string[]) => choices(pickNames(list, String(focused.value ?? '')));
 
   if (focused.name === 'sale') {
     // Undo offers your own; edit and remove offer everyone's, to those allowed.
@@ -203,7 +200,11 @@ async function suggest(ctx: Ctx, me: Member, it: Interaction): Promise<{ name: s
       .slice(0, 25);
   }
   if (focused.name === 'item') {
-    if (it.data?.name === 'bank' && sub.name !== 'add' && sub.name !== 'history') return names([...new Set((await getBank(ctx, me)).stock.map((s) => s.item))]);
+    // Entering something: any item there is. Looking something up: what the guild has.
+    if (['sale sold', 'sale bought', 'sale edit', 'bank add'].includes(`${it.data?.name} ${sub.name}`)) {
+      return choices(await suggestItems(ctx, me.guildId, String(focused.value ?? '')));
+    }
+    if (it.data?.name === 'bank' && sub.name !== 'history') return names([...new Set((await getBank(ctx, me)).stock.map((s) => s.item))]);
     const rows = await ctx.db.prepare('SELECT name FROM items WHERE guild_id = ?1').bind(me.guildId).all<{ name: string }>();
     return names(rows.results.map((r) => r.name));
   }

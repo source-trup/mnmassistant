@@ -11,8 +11,8 @@
     {
       "binding": "DB",
       "database_name": "mnm-guild",
-      // Not a secret. Replaced by the real one after `wrangler d1 create mnm-guild` (see README.md).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Not a secret.
+      "database_id": "5a177b6d-a139-49fa-85f0-ff129a9b5e3e",
       "migrations_dir": "migrations"
     }
   ],

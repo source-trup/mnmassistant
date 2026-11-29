@@ -231,10 +231,13 @@ export async function saleHistory(ctx: Ctx, me: Member, id: string): Promise<Sal
   }));
 }
 
-/** Adds an item name the guild hasn't used before (part of a batch). */
+/** Adds an item name the guild hasn't used before, spelled as the item databases have it (part of a batch). */
 export function ensureItem(ctx: Ctx, guildId: string, name: string): D1PreparedStatement {
   return ctx.db
-    .prepare('INSERT INTO items (id, guild_id, key, name) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (guild_id, key) DO NOTHING')
+    .prepare(
+      `INSERT INTO items (id, guild_id, key, name) VALUES (?1, ?2, ?3, COALESCE((SELECT name FROM known_items WHERE key = ?3), ?4))
+       ON CONFLICT (guild_id, key) DO NOTHING`,
+    )
     .bind(crypto.randomUUID(), guildId, keyOf(name), name);
 }
 

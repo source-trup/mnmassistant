@@ -16,6 +16,7 @@ No accounts needed. From the repo: `npm ci`, then in `server/`:
 npm ci
 cp .dev.vars.example .dev.vars
 npm run migrate:local
+node scripts/update-items.ts
 node scripts/setup-guild.ts guild.example.json
 npm run dev
 ```
@@ -81,7 +82,24 @@ Use a test server of your own first; the guild's later is the same.
 
 ### 4. The app
 
-Put the server's address in `LIVE_API` in `src/app/guild/guild-config.ts`. While that's empty, the feature is off.
+The server's address is `SERVER` in `src/app/guild/guild-config.ts`. While `LIVE` is false there, the feature is off on the
+live site, and can be tried from <http://localhost:4400/?guild=online> against a server deployed with `npm run deploy:test`
+(which accepts only that address). To go live: `LIVE = true`, and a plain `npx wrangler deploy`.
+
+## Item suggestions
+
+Discord suggests the guild's own items first, then every item in Worth the Camp's and MnMdb's lists (names only):
+
+```sh
+node scripts/update-items.ts --remote
+```
+
+Run it when the game gets new items; every week or so is plenty, and never more than hourly.
+
+Item data is adapted from the
+[Monsters and Memories Wiki](https://monstersandmemories.miraheze.org/) through
+[Worth the Camp](https://worththecamp.com/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and from
+[MnMdb](https://mnm-db.com/) ([MIT](https://github.com/Boisteroux/mnm-tools/blob/main/LICENSE)).
 
 ## Backups
 

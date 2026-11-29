@@ -1,24 +1,26 @@
-/**
- * Where the guild server is. Empty: the whole guild feature is off (no sign-in, no panels), which is how it stays until
- * the server is online.
- */
-const LIVE_API = '';
+/** The guild server's address. */
+const SERVER = 'https://mnm-guild.source-trup.workers.dev';
 
-const LOCAL_API = 'http://localhost:8787';
+/** Whether the live site uses it. Until then the whole guild feature is off there (no sign-in, no panels). */
+const LIVE = false;
+
+const LOCAL_SERVER = 'http://localhost:8787';
 const LOCAL_KEY = 'mnm-assistant.guild-api';
 
 /**
- * On localhost only, opening the app with ?guild=local uses a guild server running on this computer (remembered until
- * ?guild=off). The live site never takes the address from anywhere but LIVE_API.
+ * On localhost only, opening the app with ?guild=local uses a guild server running on this computer, and ?guild=online
+ * the one on the internet (remembered until ?guild=off). The live site never takes the choice from anywhere but LIVE.
  */
 export function guildApiUrl(): string {
-  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return LIVE_API;
+  const usual = LIVE ? SERVER : '';
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return usual;
   try {
     const want = new URLSearchParams(location.search).get('guild');
-    if (want === 'local') localStorage.setItem(LOCAL_KEY, 'local');
+    if (want === 'local' || want === 'online') localStorage.setItem(LOCAL_KEY, want);
     else if (want === 'off') localStorage.removeItem(LOCAL_KEY);
-    return localStorage.getItem(LOCAL_KEY) === 'local' ? LOCAL_API : LIVE_API;
+    const use = localStorage.getItem(LOCAL_KEY);
+    return use === 'local' ? LOCAL_SERVER : use === 'online' ? SERVER : usual;
   } catch {
-    return LIVE_API;
+    return usual;
   }
 }
