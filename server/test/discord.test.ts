@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { describe, test } from 'node:test';
+import { COMMANDS } from '../src/commands.ts';
+import { TestServer } from './support.ts';
+
+/** A pretend Discord, signing its requests with a real key pair. */
+class Bot {
+  s: TestServer;
+  key: KeyObject;
+  n = 0;
+  constructor() {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    this.key = privateKey;
+    const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex');
+    this.s = new TestServer({ DISCORD_PUBLIC_KEY: raw });
+  }
+  async raw(body: string, opts: { sig?: string } = {}): Promise<Response> {
+    const ts = '1700000000';
+    const sig = opts.sig ?? sign(null, Buffer.from(ts + body), this.key).toString('hex');
+    return this.s.send('POST', '/discord/interactions', { body, headers: { 'x-signature-ed25519': sig, 'x-signature-timestamp': ts } });
+  }
+  async post(user: string, roles: string[], more: object, server = '100', id = `interaction-${this.n++}`): Promise<any> {
+    const body = { id, guild_id: server, member: { roles, nick: `Nick${user}`, user: { id: user, username: `user${user}` } }, ...more };
+    return (await this.raw(JSON.stringify(body))).json();
+  }
+  async run(user: string, roles: string[], line: string, opts: Record<string, string | number> = {}, id?: string, resolved?: object): Promise<any> {
+    const [name, sub] = line.split(' ');
+    const options = Object.entries(opts).map(([n, value]) => ({ name: n, type: typeof value === 'number' ? 4 : 3, value }));
+    return this.post(user, roles, { type: 2, data: { name, options: [{ name: sub, type: 1, options }], resolved } }, '100', id);
+  }
+  async suggest(user: string, roles: string[], line: string, focus: string, value: string): Promise<any[]> {
+    const [name, sub] = line.split(' ');
+    const r = await this.post(user, roles, { type: 4, data: { name, options: [{ name: sub, type: 1, options: [{ name: focus, type: 3, value, focused: true }] }] } });
+    return r.data.choices;
+  }
+}
+
+describe('signatures', () => {
+  test('only Discord gets in', async () => {
+    const b = new Bot();
+    assert.deepEqual(await (await b.raw('{"type":1}')).json(), { type: 1 });
+    assert.equal((await b.raw('{"type":1}', { sig: '00'.repeat(64) })).status, 401);
+    assert.equal((await b.raw('{"type":1}', { sig: '' })).status, 401);
+    assert.equal((await b.raw('{"type":1}', { sig: 'zz' })).status, 401);
+    const other = new Bot();
+    const sig = sign(null, Buffer.from('1700000000{"type":1}'), other.key).toString('hex');
+    assert.equal((await b.raw('{"type":1}', { sig })).status, 401);
+  });
+});
+
+describe('commands', () => {
+  test('a member enters a sale, and undoes it with the button', async () => {
+    const b = new Bot();
+    const r = await b.run('1', ['member'], 'sale sold', { item: 'Iron Ore', quantity: 3, total: '2g 35s 12c', other: 'Bob' });
+    assert.equal(r.data.flags, 64); // only they see it
+    assert.match(r.data.content, /Nick1\*\* sold 3× Iron Ore for \*\*2g 35s 12c\*\* \(to Bob\)/);
+    const button = r.data.components[0].components[0].custom_id;
+    const others = await b.post('2', ['member'], { type: 3, data: { custom_id: button } });
+    assert.match(others.data.content, /only undo sales you entered/);
+    const undone = await b.post('1', ['member'], { type: 3, data: { custom_id: button } });
+    assert.equal(undone.type, 7);
+    assert.match(undone.data.content, /Undone/);
+    assert.match((await b.run('1', ['member'], 'sale list')).data.content, /No sales/);
+  });
+
+  test('Discord sending the same command twice enters it once', async () => {
+    const b = new Bot();
+    for (let i = 0; i < 2; i++) await b.run('1', ['member'], 'sale sold', { item: 'Iron Ore', quantity: 1, total: '5s' }, 'interaction-same');
+    assert.match((await b.run('1', ['member'], 'sale list')).data.content, /All 1/);
+  });
+
+  test('ranks are those Discord sent with the command', async () => {
+    const b = new Bot();
+    assert.match((await b.run('1', ['other'], 'sale list')).data.content, /no access/);
+    assert.match((await b.run('1', ['member'], 'bank add', { item: 'Silk', count: 1, location: 'Vault' })).data.content, /no bank location|doesn't allow/);
+    await b.run('2', ['council'], 'bank newlocation', { name: 'Vault' });
+    assert.match((await b.run('1', ['member'], 'bank add', { item: 'Silk', count: 1, location: 'Vault' })).data.content, /doesn't allow/);
+    assert.match((await b.run('1', ['member'], 'bank newlocation', { name: 'Mine' })).data.content, /doesn't allow/);
+    assert.match((await b.run('2', ['council'], 'bank add', { item: 'Silk', count: 4, location: 'vault' })).data.content, /\+4\*\* Silk · Vault \(0 → 4\)/);
+    assert.match((await b.run('1', ['member'], 'bank find', { item: 'sil' })).data.content, /4×\*\* Silk · Vault/);
+    assert.match((await b.run('1', [], 'bank find')).data.content, /no access/); // rank just removed
+    assert.match((await b.post('1', ['council'], { type: 2, data: { name: 'sale', options: [{ name: 'list', type: 1 }] } }, '999')).data.content, /isn't set up/);
+  });
+
+  test('the bank: move, set, remove, history', async () => {
+    const b = new Bot();
+    const go = (line: string, o: Record<string, string | number>) => b.run('1', ['captain'], line, o).then((r) => r.data.content as string);
+    await go('bank newlocation', { name: 'Vault' });
+    await go('bank newlocation', { name: 'Mule' });
+    await go('bank add', { item: 'Silk', count: 10, location: 'Vault', reason: 'Raid' });
+    await go('bank move', { item: 'Silk', count: 4, from: 'Vault', to: 'Mule' });
+    assert.match(await go('bank remove', { item: 'Silk', count: 7, location: 'Vault' }), /aren't that many/);
+    await go('bank set', { item: 'Silk', count: 0, location: 'Vault' });
+    assert.equal(await go('bank find', {}), '**4×** Silk · Mule');
+    assert.equal((await go('bank history', { item: 'silk' })).split('\n').length, 4);
+    assert.match(await go('bank add', { item: 'Silk', count: 1, location: 'Nowhere' }), /no bank location/);
+  });
+
+  test('officers edit and remove; members cannot', async () => {
+    const b = new Bot();
+    await b.run('1', ['member'], 'sale bought', { item: 'Wool', quantity: 2, total: '1g' });
+    const [choice] = await b.suggest('2', ['captain'], 'sale edit', 'sale', 'wool');
+    assert.deepEqual(await b.suggest('1', ['member'], 'sale edit', 'sale', ''), []);
+    assert.match((await b.run('1', ['member'], 'sale edit', { sale: choice.value, quantity: 9 })).data.content, /doesn't allow/);
+    assert.match((await b.run('2', ['captain'], 'sale edit', { sale: choice.value, quantity: 9 })).data.content, /Was: .* 2× Wool[^]*Now: .* 9× Wool/);
+    assert.match((await b.run('2', ['captain'], 'sale edit', { sale: choice.value })).data.content, /Nothing to change/);
+    assert.match((await b.run('1', ['member'], 'sale remove', { sale: choice.value })).data.content, /doesn't allow/);
+    assert.match((await b.run('2', ['captain'], 'sale remove', { sale: choice.value })).data.content, /Removed/);
+  });
+
+  test('/sale undo takes back your latest, never someone else’s', async () => {
+    const b = new Bot();
+    await b.run('1', ['member'], 'sale sold', { item: 'First', quantity: 1, total: '1s' });
+    b.s.now += 1000;
+    await b.run('1', ['member'], 'sale sold', { item: 'Second', quantity: 1, total: '1s' });
+    b.s.now += 1000;
+    await b.run('2', ['member'], 'sale sold', { item: 'Theirs', quantity: 1, total: '1s' });
+    assert.match((await b.run('1', ['member'], 'sale undo')).data.content, /Second/);
+    const offered = await b.suggest('1', ['member'], 'sale undo', 'sale', '');
+    assert.equal(offered.length, 1);
+    assert.match(offered[0].name, /First/);
+  });
+
+  test('a sale for someone else: officers only, and only for guild members', async () => {
+    const b = new Bot();
+    const resolved = { members: { '7': { roles: ['member'], nick: 'Seven' }, '8': { roles: [] } }, users: { '7': { id: '7', username: 'seven' }, '8': { id: '8', username: 'eight' } } };
+    const o = { item: 'Wool', quantity: 1, total: '1g' };
+    assert.match((await b.run('1', ['member'], 'sale sold', { ...o, member: '7' }, undefined, resolved)).data.content, /only enter your own/);
+    assert.match((await b.run('2', ['council'], 'sale sold', { ...o, member: '7' }, undefined, resolved)).data.content, /Seven\*\* sold/);
+    assert.match((await b.run('2', ['council'], 'sale sold', { ...o, member: '8' }, undefined, resolved)).data.content, /isn't a guild member/);
+  });
+
+  test('prices need units; typed formatting and mentions are defused', async () => {
+    const b = new Bot();
+    assert.match((await b.run('1', ['member'], 'sale sold', { item: 'x', quantity: 1, total: '50' })).data.content, /Write it like 2g 35s/);
+    const r = await b.run('1', ['member'], 'sale sold', { item: '**bold** @everyone', quantity: 1, total: '1s' });
+    assert.ok(r.data.content.includes('\\*\\*bold\\*\\* \\@everyone'));
+    assert.deepEqual(r.data.allowed_mentions, { parse: [] });
+  });
+
+  test('suggestions: names starting with what is typed first; nothing for strangers', async () => {
+    const b = new Bot();
+    for (const item of ['Raw Silk', 'Silk', 'Wool']) await b.run('1', ['member'], 'sale sold', { item, quantity: 1, total: '1s' });
+    assert.deepEqual((await b.suggest('1', ['member'], 'sale sold', 'item', 'sil')).map((c) => c.value), ['Silk', 'Raw Silk']);
+    assert.deepEqual(await b.suggest('9', [], 'sale sold', 'item', 'sil'), []);
+  });
+});
+
+describe('command definitions', () => {
+  test("within Discord's limits, required options first", () => {
+    for (const c of COMMANDS) {
+      for (const s of c.options as any[]) {
+        assert.match(s.name, /^[a-z]{1,32}$/);
+        assert.ok(s.description.length <= 100, s.description);
+        assert.ok(s.options.length <= 25);
+        let optional = false;
+        for (const o of s.options) {
+          assert.ok(o.description.length <= 100, o.description);
+          if (!o.required) optional = true;
+          else assert.ok(!optional, `${c.name} ${s.name} ${o.name}`);
+        }
+      }
+    }
+  });
+});

@@ -1,0 +1,11 @@
+# Copy to .dev.vars (git-ignored) for local work. Never put real values in this file.
+APP_URL="http://localhost:4200/"
+ALLOWED_ORIGINS="http://localhost:4200,http://localhost:4300,http://localhost:4400"
+# Lets you sign in as a pretend member. Only works on localhost.
+DEV_LOGIN="1"
+STATE_SECRET="any long random text"
+# Only needed to try real Discord sign-in and commands on a test server:
+DISCORD_CLIENT_ID=""
+DISCORD_PUBLIC_KEY=""
+DISCORD_CLIENT_SECRET=""
+DISCORD_BOT_TOKEN=""

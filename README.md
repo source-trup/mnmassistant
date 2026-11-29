@@ -6,7 +6,8 @@ click away, and it keeps track of the things you'd otherwise scribble on paper: 
 kills, what dropped, and when your buffs are about to fade.
 
 It runs in your browser, and everything you enter stays there. The tools read public data (the community wiki,
-MnMdb, Worth the Camp, MnM Atlas), but nothing about you is sent anywhere.
+MnMdb, Worth the Camp, MnM Atlas), but nothing about you is sent anywhere, unless you're a guild member who signs in to the
+[guild panels](#guild-panels).
 
 ---
 
@@ -25,6 +26,7 @@ MnMdb, Worth the Camp, MnM Atlas), but nothing about you is sent anywhere.
   - [Classes](#classes)
   - [Level range](#level-range)
   - [Naughty and Nice lists](#naughty-and-nice-lists)
+  - [Guild panels](#guild-panels)
 - [The board](#the-board)
 - [Timers](#timers)
 - [Session timers](#session-timers)
@@ -457,6 +459,24 @@ yours rather than replacing them.
 
 ---
 
+## Guild panels
+
+For members of a guild that uses them. Until the guild server is set up in this copy of the app, none of this appears.
+**☰ → Guild sign-in with Discord** adds the panels your Discord rank allows; everyone else's app is unchanged.
+
+| Panel | What it does |
+| --- | --- |
+| **🤝 Guild Sales** | Members' sales and purchases: item, how many, total price, who, and optionally the character, the other person, the date and a note. **＋ Enter** adds yours; **Undo** takes back one you entered. Filter by item, sold or bought, and member; the totals cover everything that matches. Officers can also edit, remove and restore, see what was changed (📜), and enter sales for others. |
+| **🏦 Guild Bank** | What the bank holds and where, and a permanent **History** of every change. Officers add, take out, move and correct items, and manage **Locations**. |
+
+Prices need units (`2g 35s`), because a bare number could mean anything. The same things can be done from Discord with
+**/sale** and **/bank**.
+
+What you enter in these panels is stored on the guild's server and shown to its members. With it goes your Discord id,
+your name in the guild's Discord and your roles there, which decide what you may do. It isn't kept in this browser
+or in layout files; only your sign-in is (for 7 days, or until **Sign out**). The server's code and setup are in
+[server/](server/README.md).
+
 ## The board
 
 The page is a free-form board of panels: the [tools](#the-toolbar) you've opened, and the timers, Named / PH timers,
@@ -819,7 +839,7 @@ keeps no ID for you. What's counted:
 - which tools are open when the page loads, and each time you open a tool or add a panel (just its name, like
   "Opened Price Checker" or "Added a Timer").
 
-Nothing you type, track or save is sent. **☰ → Share anonymous usage stats** turns it off (or back on) for this
+Nothing you type, track or save is included, and the guild panels aren't counted at all. **☰ → Share anonymous usage stats** turns it off (or back on) for this
 browser. It starts off if your browser sends Do Not Track or Global Privacy Control. Running the app yourself
 (`npm start`) sends nothing.
 

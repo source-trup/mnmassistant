@@ -21,6 +21,9 @@ import { PricesCard } from './prices/prices-card';
 import { WikiCard } from './community-wiki/wiki-card';
 import { WishlistCard } from './wishlist/wishlist-card';
 import { GearCard } from './gear/gear-card';
+import { GuildBankCard } from './guild/guild-bank-card';
+import { GuildSalesCard } from './guild/guild-sales-card';
+import { GuildService, PRETEND_RANKS } from './guild/guild.service';
 import { QuickGuide } from './quick-guide/quick-guide';
 import { HeaderClock } from './game-clock/header-clock';
 import { PopoutHost } from './popout/popout-host';
@@ -95,7 +98,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, QuickGuide, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, QuickGuide, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -104,6 +107,8 @@ export class App {
   private readonly confirm = inject(ConfirmService);
   protected readonly popout = inject(PopoutService);
   protected readonly analytics = inject(Analytics);
+  protected readonly guild = inject(GuildService);
+  protected readonly pretendRanks = PRETEND_RANKS;
   private readonly board = viewChild.required<ElementRef<HTMLElement>>('board');
 
   protected readonly GRID = GRID;
@@ -119,7 +124,7 @@ export class App {
     const s = this.store;
     const lists = s.listPanels();
     const players = s.players();
-    const tool = (icon: string, label: string, hint: string, shown: boolean, toggle: () => void, group: 'ref' | 'players' = 'ref') => ({
+    const tool = (icon: string, label: string, hint: string, shown: boolean, toggle: () => void, group: 'ref' | 'players' | 'guild' = 'ref') => ({
       icon,
       label,
       hint,
@@ -142,6 +147,9 @@ export class App {
           ? tool('😈', 'Naughty', `Players you'd rather avoid: check a name before you group. ${playerCount(players.naughty.length)}`, lists.naughty.shown, () => s.toggleList('naughty'), 'players')
           : tool('😇', 'Nice', `Players you'd happily group with again. ${playerCount(players.nice.length)}`, lists.nice.shown, () => s.toggleList('nice'), 'players'),
       ),
+      // Only for signed-in guild members whose rank allows it.
+      ...(s.guildAccess().sales ? [tool('🤝', 'Guild Sales', "Guild members' sales and purchases.", s.guildPanels().sales.shown, () => s.toggleGuildPanel('sales'), 'guild')] : []),
+      ...(s.guildAccess().bank ? [tool('🏦', 'Guild Bank', 'What the guild bank holds, where, and its history.', s.guildPanels().bank.shown, () => s.toggleGuildPanel('bank'), 'guild')] : []),
     ];
   });
 
@@ -268,7 +276,8 @@ export class App {
     if (this.store.firstVisit) this.analytics.count('new-visitor', 'First visit');
     let before: Set<string> | null = null;
     effect(() => {
-      const open = new Set(this.tools().filter((t) => t.shown).map((t) => t.label));
+      // Guild panels aren't counted: who uses them is the guild's business.
+      const open = new Set(this.tools().filter((t) => t.shown && t.group !== 'guild').map((t) => t.label));
       const prev = before;
       before = open;
       untracked(() => {

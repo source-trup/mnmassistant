@@ -280,6 +280,19 @@ export interface WikiPanel extends GridPos {
   page: string | null;
 }
 
+export type GuildPanelKind = 'sales' | 'bank';
+
+/**
+ * A guild panel's place on the board. What it shows comes from the guild server and is never saved here, so it can't end
+ * up in a layout file.
+ */
+export interface GuildPanel extends GridPos {
+  kind: GuildPanelKind;
+  shown: boolean;
+  w: number;
+  h: number;
+}
+
 /** An item on the wishlist. Stats and sources come from MnMdb and the wikis; `from` is what you typed yourself. */
 export interface WishItem {
   id: string;
@@ -407,6 +420,7 @@ export interface AppState {
   pricePanel: PricePanel;
   wikiPanel: WikiPanel;
   wishlistPanel: WishlistPanel;
+  guildPanels: Record<GuildPanelKind, GuildPanel>;
   gearPanel: GearPanel;
   /** Items you made yourself. */
   customItems: CustomItem[];

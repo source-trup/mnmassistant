@@ -53,3 +53,16 @@ data/.cache/
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Guild server (server/): local secrets, local database, exports and backups. Never committed.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+.wrangler/
+/server/node_modules/
+/server/backups/
+/server/*.local.json
+*.sqlite
+*.sqlite-*
