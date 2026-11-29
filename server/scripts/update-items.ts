@@ -10,13 +10,26 @@
  * shown, and writes only what changed.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectItems, updateSql, type KnownItem } from '../src/item-build.ts';
+import { minutesToWait, parseOptions } from '../src/update-options.ts';
 
-const where = process.argv.includes('--remote') ? '--remote' : '--local';
+function stop(why: string): never {
+  console.error(why);
+  process.exit(2);
+}
+
+let options: ReturnType<typeof parseOptions>;
+try {
+  options = parseOptions(process.argv.slice(2));
+} catch (e) {
+  stop((e as Error).message);
+}
+const { remote, from } = options;
+const where = remote ? '--remote' : '--local';
 const server = fileURLToPath(new URL('..', import.meta.url));
 const wrangler = fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url));
 
@@ -32,7 +45,14 @@ async function get(url: string): Promise<any> {
   return res.json();
 }
 
-const from = process.argv.includes('--from') ? process.argv[process.argv.indexOf('--from') + 1] : '';
+if (!from) {
+  // Noted before downloading, so a run that fails halfway counts too.
+  const note = join(server, '.wrangler', 'items-downloaded');
+  const wait = minutesToWait(existsSync(note) ? statSync(note).mtimeMs : null, Date.now());
+  if (wait) stop(`The lists were downloaded less than an hour ago. Try again in ${wait} minute${wait === 1 ? '' : 's'}, or use --from <folder>. Nothing was changed.`);
+  mkdirSync(join(server, '.wrangler'), { recursive: true });
+  writeFileSync(note, '');
+}
 const load = (file: string, url: string) => (from ? JSON.parse(readFileSync(join(from, file), 'utf8')) : get(url));
 const [auctions, ea, wtc] = await Promise.all([
   load('auctions.json', 'https://mnm-db.com/auctions.json'),
