@@ -34,6 +34,8 @@ import {
   GearCharacter,
   GearFinder,
   GearPanel,
+  GuildPanel,
+  GuildPanelKind,
   GameClockSettings,
   GameWindow,
   StandardCounter,
@@ -80,7 +82,8 @@ export type Panel =
   | ({ id: string; kind: 'prices'; item: PricePanel } & Rect)
   | ({ id: string; kind: 'wiki'; item: WikiPanel } & Rect)
   | ({ id: string; kind: 'wishlist'; item: WishlistPanel } & Rect)
-  | ({ id: string; kind: 'gear'; item: GearPanel } & Rect);
+  | ({ id: string; kind: 'gear'; item: GearPanel } & Rect)
+  | ({ id: string; kind: 'guildSales' | 'guildBank'; item: GuildPanel } & Rect);
 
 /** Panel id of the single Spells panel, and the smallest it can be resized to (grid cells). */
 export const SPELL_PANEL_ID = 'spells';
@@ -104,6 +107,11 @@ export const PRICE_MIN = { w: 16, h: 14 };
 /** Panel id of the single Wiki panel, and the smallest it can be resized to. */
 export const WIKI_PANEL_ID = 'wiki';
 export const WIKI_MIN = { w: 16, h: 14 };
+
+/** The guild panels (Guild Sales, Guild Bank): their ids, and the smallest they can be resized to. */
+export const GUILD_PANELS: readonly GuildPanelKind[] = ['sales', 'bank'];
+export const guildPanelId = (kind: GuildPanelKind): string => `guild:${kind}`;
+export const GUILD_MIN = { w: 18, h: 16 };
 
 /** Panel id of the single Wishlist panel, and the smallest it can be resized to. */
 export const WISHLIST_PANEL_ID = 'wishlist';
@@ -296,6 +304,30 @@ function normalizeWikiPanel(raw: any): WikiPanel {
     x: raw.x ?? -1,
     y: raw.y ?? -1,
   };
+}
+
+function defaultGuildPanels(): Record<GuildPanelKind, GuildPanel> {
+  return {
+    sales: { kind: 'sales', shown: true, ...PANEL_SIZE.guildSales, ...UNPLACED },
+    bank: { kind: 'bank', shown: false, ...PANEL_SIZE.guildBank, ...UNPLACED },
+  };
+}
+
+function normalizeGuildPanels(raw: any): Record<GuildPanelKind, GuildPanel> {
+  const out = defaultGuildPanels();
+  for (const kind of GUILD_PANELS) {
+    const p = raw?.[kind];
+    if (!p || typeof p !== 'object') continue;
+    out[kind] = {
+      kind,
+      shown: p.shown === true,
+      w: Math.max(GUILD_MIN.w, Math.floor(Number(p.w)) || out[kind].w),
+      h: Math.max(GUILD_MIN.h, Math.floor(Number(p.h)) || out[kind].h),
+      x: Number.isInteger(p.x) ? p.x : -1,
+      y: Number.isInteger(p.y) ? p.y : -1,
+    };
+  }
+  return out;
 }
 
 function defaultWishlistPanel(): WishlistPanel {
@@ -783,6 +815,7 @@ function defaultState(): AppState {
     wikiPanel: defaultWikiPanel(),
     wishlistPanel: defaultWishlistPanel(),
     gearPanel: defaultGearPanel(),
+    guildPanels: defaultGuildPanels(),
     customItems: [],
     gameClock: { windows: [], offset: 0 },
   };
@@ -837,6 +870,7 @@ function normalizeState(parsed: any): AppState | null {
     wikiPanel: normalizeWikiPanel(parsed.wikiPanel),
     wishlistPanel: normalizeWishlistPanel(parsed.wishlistPanel),
     gearPanel: normalizeGearPanel(parsed.gearPanel),
+    guildPanels: normalizeGuildPanels(parsed.guildPanels),
     customItems: normalizeCustomItems(parsed.customItems),
     gameClock: normalizeGameClock(parsed.gameClock),
     notes: (Array.isArray(parsed.notes) ? parsed.notes : []).filter((n: any) => n && typeof n === 'object').map(normalizeNote),
@@ -883,6 +917,9 @@ export class TrackerStore {
   readonly wikiPanel = signal<WikiPanel>(defaultWikiPanel());
   readonly wishlistPanel = signal<WishlistPanel>(defaultWishlistPanel());
   readonly gearPanel = signal<GearPanel>(defaultGearPanel());
+  readonly guildPanels = signal<Record<GuildPanelKind, GuildPanel>>(defaultGuildPanels());
+  /** Which guild panels you may see right now (set by GuildService; none when signed out). Not saved. */
+  readonly guildAccess = signal<Record<GuildPanelKind, boolean>>({ sales: false, bank: false });
   /** Items you made yourself (Gear Planner, Wishlist). */
   readonly customItems = signal<CustomItem[]>([]);
   /** The toolbar game clock: your spawn windows and any adjustment. */
@@ -952,6 +989,9 @@ export class TrackerStore {
     ...[this.gearPanel()]
       .filter((p) => p.shown)
       .map((p) => ({ id: GEAR_PANEL_ID, kind: 'gear' as const, item: p, x: p.x, y: p.y, w: p.w, h: p.h })),
+    ...GUILD_PANELS.map((k) => this.guildPanels()[k])
+      .filter((p) => p.shown && this.guildAccess()[p.kind])
+      .map((p) => ({ id: guildPanelId(p.kind), kind: p.kind === 'sales' ? ('guildSales' as const) : ('guildBank' as const), item: p, x: p.x, y: p.y, w: p.w, h: p.h })),
   ]);
 
   /** Named / PH timers that have been put away, in the order they were created. */
@@ -1032,6 +1072,7 @@ export class TrackerStore {
     else if (id === WIKI_PANEL_ID) this.updateWikiPanel({ x, y });
     else if (id === WISHLIST_PANEL_ID) this.updateWishlistPanel({ x, y });
     else if (id === GEAR_PANEL_ID) this.updateGearPanel({ x, y });
+    else if (id.startsWith('guild:')) this.updateGuildPanel(id.slice(6) as GuildPanelKind, { x, y });
     else this.updateNote(id, { x, y });
   }
 
@@ -1095,6 +1136,10 @@ export class TrackerStore {
     if (wishSpot) this.updateWishlistPanel(wishSpot);
     const gearSpot = pos.get(GEAR_PANEL_ID);
     if (gearSpot) this.updateGearPanel(gearSpot);
+    for (const k of GUILD_PANELS) {
+      const spot = pos.get(guildPanelId(k));
+      if (spot) this.updateGuildPanel(k, spot);
+    }
   }
 
   /**
@@ -1149,6 +1194,11 @@ export class TrackerStore {
     this.wikiPanel.update((p) => (p.shown ? place(p, p) : p));
     this.wishlistPanel.update((p) => (p.shown ? place(p, p) : p));
     this.gearPanel.update((p) => (p.shown ? place(p, p) : p));
+    this.guildPanels.update((gp) => {
+      const next = { ...gp };
+      for (const k of GUILD_PANELS) if (gp[k].shown && this.guildAccess()[k]) next[k] = place(gp[k], gp[k]);
+      return next;
+    });
   }
 
   // ---------- timers ----------
@@ -2042,6 +2092,38 @@ export class TrackerStore {
     this.placeUnplaced();
   }
 
+  // ---------- guild panels ----------
+
+  updateGuildPanel(kind: GuildPanelKind, patch: Partial<GuildPanel>): void {
+    this.guildPanels.update((gp) => ({ ...gp, [kind]: { ...gp[kind], ...patch } }));
+  }
+
+  /** Shows or hides a guild panel (it comes back in its old spot and size). */
+  toggleGuildPanel(kind: GuildPanelKind): void {
+    const p = this.guildPanels()[kind];
+    if (p.shown) this.updateGuildPanel(kind, { shown: false });
+    else this.showGuildPanel(kind);
+  }
+
+  /** Signing in or out, or a rank change: panels you may no longer see leave the board; the rest come back. */
+  setGuildAccess(access: Record<GuildPanelKind, boolean>): void {
+    const before = this.guildAccess();
+    if (GUILD_PANELS.every((k) => before[k] === access[k])) return;
+    this.guildAccess.set(before);
+    for (const k of GUILD_PANELS) {
+      const gained = access[k] && !before[k];
+      this.guildAccess.update((a) => ({ ...a, [k]: access[k] }));
+      if (gained && this.guildPanels()[k].shown) this.showGuildPanel(k);
+    }
+  }
+
+  private showGuildPanel(kind: GuildPanelKind): void {
+    const p = this.guildPanels()[kind];
+    const fits = p.x >= 0 && p.y >= 0 && this.canPlace(guildPanelId(kind), { x: p.x, y: p.y, w: p.w, h: p.h });
+    this.updateGuildPanel(kind, { shown: true, ...(fits ? {} : UNPLACED) });
+    this.placeUnplaced();
+  }
+
   // ---------- wishlist ----------
 
   updateWishlistPanel(patch: Partial<WishlistPanel>): void {
@@ -2217,6 +2299,9 @@ export class TrackerStore {
         return PRICE_MIN;
       case 'wiki':
         return WIKI_MIN;
+      case 'guildSales':
+      case 'guildBank':
+        return GUILD_MIN;
       case 'wishlist':
         return WISHLIST_MIN;
       case 'gear':
@@ -2279,6 +2364,10 @@ export class TrackerStore {
         break;
       case 'gear':
         this.updateGearPanel(size);
+        break;
+      case 'guildSales':
+      case 'guildBank':
+        this.updateGuildPanel(p.item.kind, size);
         break;
     }
     return true;
@@ -2464,6 +2553,7 @@ export class TrackerStore {
     const chars = mergeCharacters(this.gearPanel().characters, state.gearPanel.characters);
     const active = [state.gearPanel.active, this.gearPanel().active].find((id) => chars.some((c) => c.id === id)) ?? chars[0]?.id ?? null;
     this.gearPanel.set({ ...state.gearPanel, characters: chars, active });
+    this.guildPanels.set(state.guildPanels);
     // Your own items are kept too: the file's are added to yours.
     this.customItems.update((mine) => mergeCustomItems(mine, state.customItems));
     this.gameClock.set(state.gameClock);
@@ -2583,6 +2673,7 @@ export class TrackerStore {
       wikiPanel: this.wikiPanel(),
       wishlistPanel: this.wishlistPanel(),
       gearPanel: this.gearPanel(),
+      guildPanels: this.guildPanels(),
       customItems: this.customItems(),
       gameClock: this.gameClock(),
       soundOn: this.soundOn(),
@@ -2619,6 +2710,7 @@ export class TrackerStore {
     this.wikiPanel.set(state.wikiPanel);
     this.wishlistPanel.set(state.wishlistPanel);
     this.gearPanel.set(state.gearPanel);
+    this.guildPanels.set(state.guildPanels);
     this.customItems.set(state.customItems);
     this.gameClock.set(state.gameClock);
     this.buffSets.set(state.buffSets);

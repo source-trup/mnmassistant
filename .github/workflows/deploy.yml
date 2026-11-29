@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   test:
+    # Starting this by hand on another branch must never publish it.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       NG_CLI_ANALYTICS: 'false'
@@ -33,6 +35,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The guild server's own tests (no packages needed).
+      - run: node --test "test/*.test.ts"
+        working-directory: server
 
       - run: npx playwright install --with-deps chromium
 

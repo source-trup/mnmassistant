@@ -1,0 +1,174 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <span class="name">🤝 Guild Sales</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <button class="icon" (click)="store.toggleGuildPanel('sales')" title="Hide (show it again from the toolbar)">✕</button>
+  </div>
+
+  <div class="filters">
+    <input type="search" placeholder="Find an item…" aria-label="Find an item" [value]="item()" (input)="item.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+    <select aria-label="Sold or bought" [value]="kind()" (change)="kind.set($any($event.target).value)">
+      <option value="">All</option>
+      <option value="sold">Sold</option>
+      <option value="bought">Bought</option>
+    </select>
+    <select aria-label="Member" (change)="member.set($any($event.target).value)">
+      <option value="" [selected]="!member()">Everyone</option>
+      @for (m of members(); track m.id) {
+        <option [value]="m.id" [selected]="member() === m.id">{{ m.name }}</option>
+      }
+    </select>
+    @if (canAdd()) {
+      <button class="primary" (click)="form() ? form.set(null) : openForm()" [title]="form() ? 'Close the form' : 'Enter a sale or purchase'">{{ form() ? '✕' : '＋ Enter' }}</button>
+    }
+  </div>
+
+  @if (form(); as f) {
+    <form class="entry" (submit)="$event.preventDefault(); save()" aria-label="Sale">
+      <div class="line">
+        <div class="seg" role="group" aria-label="Sold or bought">
+          <button type="button" [class.on]="f.kind === 'sold'" [attr.aria-pressed]="f.kind === 'sold'" (click)="set('kind', 'sold')">Sold</button>
+          <button type="button" [class.on]="f.kind === 'bought'" [attr.aria-pressed]="f.kind === 'bought'" (click)="set('kind', 'bought')">Bought</button>
+        </div>
+        <label class="qty">
+          <span>How many</span>
+          <input inputmode="numeric" [value]="f.quantity" (input)="set('quantity', $any($event.target).value)" />
+        </label>
+        <label class="grow">
+          <span>Item</span>
+          <input list="guild-sale-items" [attr.maxlength]="LIMITS.item" [value]="f.item" (input)="set('item', $any($event.target).value)" autocomplete="off" spellcheck="false" />
+        </label>
+        <datalist id="guild-sale-items">
+          @for (n of suggestions(); track n) {
+            <option [value]="n"></option>
+          }
+        </datalist>
+      </div>
+      <div class="line">
+        <label class="grow">
+          <span>Total price</span>
+          <input placeholder="2g 35s" [class.invalid]="priceBad()" [value]="f.total" (input)="set('total', $any($event.target).value)" autocomplete="off" spellcheck="false" />
+        </label>
+        <span class="hint">{{ priceHint() }}</span>
+        <button type="button" class="icon" (click)="more.set(!more())" [attr.aria-expanded]="more()">{{ more() ? 'Less ▴' : 'More ▾' }}</button>
+      </div>
+      @if (more()) {
+        <div class="line">
+          <label class="grow">
+            <span>Character</span>
+            <input [attr.maxlength]="LIMITS.person" [value]="f.character" (input)="set('character', $any($event.target).value)" autocomplete="off" />
+          </label>
+          <label class="grow">
+            <span>{{ f.kind === 'sold' ? 'Buyer' : 'Seller' }}</span>
+            <input [attr.maxlength]="LIMITS.person" [value]="f.otherParty" (input)="set('otherParty', $any($event.target).value)" autocomplete="off" />
+          </label>
+        </div>
+        <div class="line">
+          <label>
+            <span>Date</span>
+            <input type="date" [value]="f.date" (input)="set('date', $any($event.target).value)" title="Left empty: now" />
+          </label>
+          @if (canEdit()) {
+            <label class="grow">
+              <span>Member</span>
+              <select (change)="set('memberId', $any($event.target).value)">
+                @for (m of members(); track m.id) {
+                  <option [value]="m.id" [selected]="f.memberId === m.id">{{ m.name }}{{ m.id === myId() ? ' (you)' : '' }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        <label class="line-label">
+          <span>Note</span>
+          <input [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
+        </label>
+      }
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="line end">
+        <button type="button" (click)="form.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">{{ f.editing ? 'Save changes' : 'Enter' }}</button>
+      </div>
+    </form>
+  }
+
+  @if (error()) {
+    <p class="problem" role="alert">{{ error() }}</p>
+  }
+
+  <ul class="rows">
+    @for (s of page()?.sales ?? []; track s.id) {
+      <li class="row" [class.gone]="s.removed">
+        <div class="main">
+          <span class="tag" [attr.data-kind]="s.kind">{{ s.kind === 'sold' ? 'Sold' : 'Bought' }}</span>
+          <span class="what"><b>{{ s.quantity }}×</b> {{ s.item }}</span>
+          <span class="price" [title]="s.quantity > 1 ? coin(each(s.totalCopper, s.quantity)) + ' each' : ''">{{ coin(s.totalCopper) }}</span>
+        </div>
+        <div class="sub">
+          <span class="by" [title]="full(s)">
+            {{ day(s.happenedAt) }} · {{ s.member.name }}@if (s.character) { ({{ s.character }})}@if (s.otherParty) { · {{ s.kind === 'sold' ? 'to' : 'from' }} {{ s.otherParty }}}@if (s.note) { · {{ s.note }}}
+            @if (s.removed; as r) {
+              · {{ r.how === 'undo' ? 'undone' : 'removed' }} by {{ r.by }}
+            }
+          </span>
+          <span class="acts">
+            @if (s.removed) {
+              @if (canEdit()) {
+                <button class="icon" (click)="restore(s)" [disabled]="busy()" title="Put it back">Restore</button>
+              }
+            } @else {
+              @if (s.createdBy.id === myId()) {
+                <button class="icon" (click)="undo(s)" [disabled]="busy()" title="Take back this entry (you entered it)">Undo</button>
+              }
+              @if (canEdit()) {
+                <button class="icon" (click)="openForm(s)" title="Edit" aria-label="Edit">✎</button>
+                <button class="icon" (click)="remove(s)" [disabled]="busy()" title="Remove" aria-label="Remove">✕</button>
+              }
+            }
+            @if (canEdit() && (s.version > 1)) {
+              <button class="icon" (click)="toggleHistory(s)" title="What was changed" aria-label="History">📜</button>
+            }
+          </span>
+        </div>
+        @if (history(); as h) {
+          @if (h.id === s.id) {
+            <ul class="changes">
+              @for (c of h.changes; track $index) {
+                <li>{{ day(c.at) }} · {{ c.by }}: {{ c.action }}@if (changed(c); as t) { ({{ t }})}</li>
+              }
+            </ul>
+          }
+        }
+      </li>
+    } @empty {
+      <li class="empty">
+        @if (!page()) {
+          {{ error() ? '' : 'Loading…' }}
+        } @else if (removed()) {
+          Nothing has been removed.
+        } @else if (item() || kind() || member()) {
+          No sales match.
+        } @else {
+          No sales yet. Use ＋ Enter, or /sale in Discord.
+        }
+      </li>
+    }
+    @if (page()?.next) {
+      <li class="empty"><button (click)="load(true)">Show more</button></li>
+    }
+  </ul>
+
+  <div class="foot">
+    @if (page(); as p) {
+      <span title="Everything that matches, not just what's on screen">Sold {{ p.totals.sold.count }} · <b>{{ coin(p.totals.sold.copper) }}</b></span>
+      <span>Bought {{ p.totals.bought.count }} · <b>{{ coin(p.totals.bought.copper) }}</b></span>
+    }
+    <span class="flash" aria-live="polite">{{ flash() }}</span>
+    @if (canEdit()) {
+      <button class="icon" [class.on]="removed()" [attr.aria-pressed]="removed()" (click)="removed.set(!removed())" title="Undone and removed sales">Removed</button>
+    }
+  </div>
+</div>

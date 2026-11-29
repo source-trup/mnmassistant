@@ -294,6 +294,30 @@ dialog {
   }
 }
 
+/* Guild sign-in: who you are (☰), and a note when something's wrong. */
+.guild-who {
+  padding: 4px 10px 2px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.guild-note {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 30;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--dialog-bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  font-size: 0.88rem;
+}
+
 /* A panel that's in the pop-out window keeps its spot on the board. */
 .popped-slot {
   height: 100%;
@@ -429,6 +453,7 @@ dialog {
 }
 
 /* A little room between the lookups and the player lists. */
+.tool-wrap:not(.guild) + .tool-wrap.guild,
 .tool-wrap:not(.players) + .tool-wrap.players {
   margin-left: 10px;
 }

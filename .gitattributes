@@ -1,0 +1,2 @@
+# Shell scripts need Unix line endings to run.
+.githooks/* text eol=lf

@@ -1,0 +1,241 @@
+/* Shared by the guild panels (Guild Sales, Guild Bank). */
+:host {
+  display: block;
+  height: 100%;
+}
+
+.card {
+  height: 100%;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-2);
+  border-radius: 8px;
+  padding: 8px 10px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.filters {
+  display: flex;
+  gap: 4px;
+
+  input {
+    flex: 1;
+    min-width: 60px;
+  }
+  select {
+    width: auto;
+    max-width: 130px;
+  }
+  button {
+    flex: none;
+  }
+}
+
+/* A row of choices, one of them on. */
+.seg {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+
+  button {
+    border: none;
+    border-radius: 0;
+    padding: 3px 10px;
+    font-size: 0.82rem;
+
+    & + button {
+      border-left: 1px solid var(--border);
+    }
+    &.on {
+      background: var(--spirit-soft);
+      color: var(--spirit);
+      font-weight: 600;
+    }
+  }
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+  font-size: 0.85rem;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+
+  .seg {
+    align-self: flex-end;
+  }
+  &.end {
+    justify-content: flex-end;
+  }
+}
+.entry label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+
+  > span {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  &.grow {
+    flex: 1 1 110px;
+  }
+  &.qty {
+    width: 76px;
+  }
+}
+.hint {
+  padding-bottom: 5px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.problem {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--done) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--done) 50%, transparent);
+}
+
+.rows,
+.changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 2px;
+}
+.row {
+  flex: none;
+  padding: 4px 6px;
+  border-left: 2px solid var(--border);
+  border-radius: 0 4px 4px 0;
+
+  &:hover {
+    background: var(--panel-2);
+  }
+  &.gone .what,
+  &.gone .price {
+    text-decoration: line-through;
+    opacity: 0.7;
+  }
+  &.place {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+  }
+}
+.main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bone);
+}
+.price {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--named);
+}
+.tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  line-height: 16px;
+  color: var(--spirit);
+  background: var(--spirit-soft);
+
+  &[data-kind='bought'],
+  &[data-kind='out'] {
+    color: var(--paused);
+    background: color-mix(in srgb, var(--paused) 16%, transparent);
+  }
+}
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.by {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acts {
+  flex: none;
+  display: flex;
+
+  .icon {
+    font-size: 0.78rem;
+    padding: 1px 5px;
+  }
+}
+.changes {
+  padding: 2px 0 2px 8px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.empty {
+  padding: 8px 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-right: 14px; /* clear of the resize handle */
+  font-size: 0.78rem;
+  color: var(--muted);
+
+  b {
+    color: var(--text);
+  }
+  .flash {
+    flex: 1;
+    color: var(--spirit);
+  }
+  .icon.on {
+    color: var(--spirit);
+  }
+}

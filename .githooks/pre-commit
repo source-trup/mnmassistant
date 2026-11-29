@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stops a commit that looks like it contains a secret. Turned on with: git config core.hooksPath .githooks
+bad_files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)(\.dev\.vars(\..*)?|\.env(\..*)?|wiki-api-key\.txt)$|\.local\.json$|\.sqlite|^server/backups/' | grep -v '\.dev\.vars\.example$')
+# Discord bot tokens, a filled-in secret, a private key, a wiki partner key.
+bad_lines=$(git diff --cached -U0 --no-color | grep -E '^\+[^+]' | grep -E '[MNO][A-Za-z0-9_-]{22,28}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}|(DISCORD_BOT_TOKEN|DISCORD_CLIENT_SECRET|STATE_SECRET|CLOUDFLARE_API_TOKEN) *[=:] *["'"'"']?[A-Za-z0-9_.-]{24,}|BEGIN [A-Z ]*PRIVATE KEY|mnmp_[A-Za-z0-9]{16,}')
+if [ -n "$bad_files" ] || [ -n "$bad_lines" ]; then
+  echo "Commit stopped: this looks like it contains a secret or private data."
+  [ -n "$bad_files" ] && echo "Files: $bad_files"
+  # The lines themselves aren't printed, so a secret doesn't end up in a log.
+  [ -n "$bad_lines" ] && echo "Lines that look like secrets: $(echo "$bad_lines" | wc -l | tr -d ' ')"
+  exit 1
+fi

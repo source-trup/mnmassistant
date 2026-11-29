@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mnm-guild",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["17 9 * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mnm-guild-live",
+      // Not a secret.
+      "database_id": "ac0fec53-c017-4fa8-ae55-b7d2b67b9aa8",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Not secrets. The secrets (DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET, STATE_SECRET) are set with
+  // `wrangler secret put`, and for local work in the git-ignored .dev.vars.
+  "vars": {
+    "APP_URL": "https://source-trup.github.io/mnmassistant/",
+    "ALLOWED_ORIGINS": "https://source-trup.github.io",
+    "DISCORD_CLIENT_ID": "1576717928227807453",
+    "DISCORD_PUBLIC_KEY": "fe8014dd084d732b32747af70b3a8371921f1ae846af8d6852eb87f723e5c231"
+  }
+}

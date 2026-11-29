@@ -11,7 +11,7 @@
 
   <nav class="tools" aria-label="Tools">
     @for (t of tools(); track t.label; let i = $index) {
-      <span class="tool-wrap" [class.players]="t.group === 'players'">
+      <span class="tool-wrap" [class.players]="t.group === 'players'" [class.guild]="t.group === 'guild'">
         <button
           class="tool"
           [class.on]="t.shown"
@@ -176,10 +176,29 @@
     <button (click)="store.testSound()">Test sound &amp; voice</button>
     <button
       (click)="analytics.setEnabled(!analytics.enabled())"
-      title="Anonymous counts of page views and which tools get opened, so I know what to improve. No cookies, and nothing you type, track or save is ever sent."
+      title="Anonymous counts of page views and which tools get opened, so I know what to improve. No cookies, and nothing you type, track or save is included."
     >
       {{ analytics.enabled() ? '☑' : '☐' }} Share anonymous usage stats
     </button>
+    @if (guild.enabled) {
+      <hr />
+      @if (guild.me(); as me) {
+        <span class="guild-who" [title]="guild.current()?.name ?? ''">{{ guild.current()?.name ?? 'Guild' }} · {{ me.name }}</span>
+        <button (click)="guild.signOut()">Sign out of the guild</button>
+        <button (click)="guild.signOut(true)" title="Ends your guild sign-in in every browser">Sign out everywhere</button>
+      } @else if (guild.signedIn()) {
+        <span class="guild-who">{{ guild.problem() ? 'Guild: not connected' : 'Checking your guild sign-in…' }}</span>
+        <button (click)="guild.refreshMe()">Try again</button>
+        <button (click)="guild.signOut()">Sign out of the guild</button>
+      } @else {
+        <button (click)="guild.signIn()" title="For guild members: adds the Guild Sales and Guild Bank panels">🤝 Guild sign-in with Discord</button>
+        @if (guild.pretend) {
+          @for (r of pretendRanks; track r.role) {
+            <button (click)="guild.pretendSignIn(r)">🧪 Pretend to be {{ r.name }}</button>
+          }
+        }
+      }
+    }
     <hr />
     <button (click)="guide.open()">❔ Quick guide</button>
   </div>
@@ -320,6 +339,20 @@
               <div class="panel-loading"></div>
             }
           }
+          @case ('guildSales') {
+            @defer (on immediate) {
+              <app-guild-sales-card />
+            } @placeholder {
+              <div class="panel-loading"></div>
+            }
+          }
+          @case ('guildBank') {
+            @defer (on immediate) {
+              <app-guild-bank-card />
+            } @placeholder {
+              <div class="panel-loading"></div>
+            }
+          }
           @case ('wiki') {
             @defer (on immediate) {
               <app-wiki-card [panel]="p.item" />
@@ -380,6 +413,13 @@
     <button class="primary" (click)="themeDlg.close()">Done</button>
   </div>
 </dialog>
+
+@if (guild.problem(); as why) {
+  <div class="guild-note" role="status">
+    <span>🤝 {{ why }}</span>
+    <button class="icon" (click)="guild.problem.set('')" title="Dismiss" aria-label="Dismiss">✕</button>
+  </div>
+}
 
 <app-loot-prompt />
 <app-confirm-dialog />

@@ -1,0 +1,122 @@
+# Guild server
+
+A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
+The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
+
+| Rank | Sales | Bank |
+| --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations |
+
+## Try it on your own computer
+
+No accounts needed. From the repo: `npm ci`, then in `server/`:
+
+```sh
+npm ci
+cp .dev.vars.example .dev.vars
+npm run migrate:local
+node scripts/update-items.ts
+node scripts/setup-guild.ts guild.example.json
+npm run dev
+```
+
+In another window, at the top of the repo, `npx ng serve --port 4400`, then open <http://localhost:4400/?guild=local>.
+**☰ → Pretend to be…** signs you in as any rank. `?guild=off` turns it off again.
+
+Tests: `npm test` here (Node 24 or newer), `npm run typecheck`, and `node test/smoke.mjs` while `npm run dev` is running.
+
+## Going online
+
+Secrets are typed in by you, straight into Cloudflare, Discord or `.dev.vars`. Never put them in a file that isn't
+git-ignored, a chat or a screenshot. If one leaks, reset it at once (Discord: **Bot → Reset Token**).
+
+Turn on the check that stops a commit containing one: `git config core.hooksPath .githooks`.
+
+### 1. Cloudflare
+
+```sh
+npx wrangler login
+npx wrangler d1 create mnm-guild-live
+```
+
+Put the `database_id` it prints into `wrangler.jsonc` (it isn't a secret), then:
+
+```sh
+npm run migrate:remote
+npx wrangler secret put STATE_SECRET
+npx wrangler deploy
+```
+
+For `STATE_SECRET`, paste any long random text. `deploy` prints the server's address, like
+`https://mnm-guild.<you>.workers.dev`.
+
+### 2. Discord app
+
+At <https://discord.com/developers/applications>, **New Application**, then:
+
+- **General Information:** copy the Application ID and Public Key into `wrangler.jsonc` (`DISCORD_CLIENT_ID`,
+  `DISCORD_PUBLIC_KEY`). Neither is a secret.
+- **OAuth2 → Redirects:** add `https://<server address>/auth/discord/callback`.
+- **Bot:** no privileged intents. Reset the token and give it only to the command below.
+
+```sh
+npx wrangler secret put DISCORD_CLIENT_SECRET
+npx wrangler secret put DISCORD_BOT_TOKEN
+npx wrangler deploy
+```
+
+- **General Information → Interactions Endpoint URL:** `https://<server address>/discord/interactions`. Discord tests it
+  when you save, so this comes after the deploy.
+
+### 3. A Discord server
+
+Use a test server of your own first; the guild's later is the same.
+
+1. Install link (someone with **Manage Server** opens it; **Public Bot** must be on if that isn't the app's owner). It
+   asks for no permissions: `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot+applications.commands&permissions=0`
+2. With **Developer Mode** on (Settings → Advanced), copy the server id and each role's id.
+3. Copy `guild.example.json` to `guild.local.json` (git-ignored), fill it in, then
+   `node scripts/setup-guild.ts guild.local.json --remote`. Run it again whenever ranks change.
+4. Put `DISCORD_CLIENT_ID` and `DISCORD_BOT_TOKEN` in `.dev.vars`, then `node scripts/register-commands.ts <server id>`.
+
+### 4. The app
+
+The server's address is `SERVER` in `src/app/guild/guild-config.ts`. While `LIVE` is false there, the feature is off on the
+live site. To turn it on: `npx wrangler deploy` first, then `LIVE = true`. On localhost it's always off unless opened with
+`?guild=local`.
+
+## Item suggestions
+
+Discord suggests the guild's own items first, then every item in Worth the Camp's and MnMdb's lists, with key stats beside
+each name. Replies about one item (sales, bank changes, and lookups that find just one) carry its card. Drop rates and icons
+are left out: they come under other terms. To refresh it all:
+
+```sh
+node scripts/update-items.ts --remote
+```
+
+Run it when the game gets new items; every week or so is plenty, and never more than hourly.
+
+Item data is adapted from the
+[Monsters and Memories Wiki](https://monstersandmemories.miraheze.org/) through
+[Worth the Camp](https://worththecamp.com/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and from
+[MnMdb](https://mnm-db.com/) ([MIT](https://github.com/Boisteroux/mnm-tools/blob/main/LICENSE)).
+
+## Backups
+
+D1 keeps every minute of the last 7 days on the free plan: `npx wrangler d1 time-travel info mnm-guild-live`,
+and `… restore mnm-guild-live --timestamp=<when>`. For longer, `node scripts/backup.ts` saves a copy to `backups/` (git-ignored);
+keep those somewhere private. `sqlite3 check.sqlite < backups/<file>.sql` opens one to look at.
+
+## How it's kept straight
+
+- **Who you are:** Discord sign-in (`identify` only). Your Discord token isn't kept. The website gets a token good for 7
+  days; the database keeps only its hash.
+- **Your rank:** looked up with the app's own Discord access, remembered for 5 minutes, or up to 30 while Discord is
+  down. Commands carry your current roles, so those apply at once.
+- **The bank** changes only together with a history row, which the database won't let anyone rewrite. It refuses counts
+  below zero and corrections of a count that has since changed.
+- **Sales** are hidden when undone or removed, not erased. Every edit keeps the old values.
+- **Double clicks and retries** carry the same request id, so they count once.
+- **Every row has a guild**, and every query filters by it.
