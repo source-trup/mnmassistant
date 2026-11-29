@@ -45,6 +45,7 @@ export function mnmdbAuctions() {
     stats: {
       'iron ore': { name: 'Iron Ore', icon: null, flags: [], slot: null, stats: {}, resists: {}, zones: ['Glass Flats'], from: ['Iron Vein'], tradeskills: ['Smelting'] },
       'silver comb of house torvald': {
+        effect: { name: 'Blaze', trigger: 'Click', castTime: '10s', level: 40, detail: 'On Click. Must Equip. Level: 40' },
         name: 'Silver Comb of House Torvald',
         icon: null,
         flags: ['MAGIC', 'UNIQUE'],
@@ -53,7 +54,8 @@ export function mnmdbAuctions() {
         stats: { INT: 4, CHA: 3 },
         mana: 30,
         resists: {},
-        class: 'SHM CLR',
+        class: 'SHM <br> CLR<',
+        race: 'ALL\n| item_link_id-OLD = ip_fp_torvald_head_int_42',
         zones: ['Fallen Pass'],
         from: ['Handmaiden Mira'],
         tradeskills: [],
