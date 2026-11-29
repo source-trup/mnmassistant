@@ -15,6 +15,6 @@ const where = process.argv[2] === '--local' ? '--local' : '--remote';
 const file = `backups/mnm-guild-${where.slice(2)}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.sql`;
 mkdirSync(`${server}backups`, { recursive: true });
 const wrangler = fileURLToPath(new URL('../node_modules/wrangler/bin/wrangler.js', import.meta.url));
-const run = spawnSync(process.execPath, [wrangler, 'd1', 'export', 'mnm-guild', where, '--output', file], { stdio: 'inherit', cwd: server });
+const run = spawnSync(process.execPath, [wrangler, 'd1', 'export', 'mnm-guild-live', where, '--output', file], { stdio: 'inherit', cwd: server });
 if (run.status !== 0) throw new Error('The backup failed.');
 console.log(`Saved ${file} (${statSync(server + file).size.toLocaleString()} bytes)`);

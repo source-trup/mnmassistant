@@ -37,7 +37,7 @@ Turn on the check that stops a commit containing one: `git config core.hooksPath
 
 ```sh
 npx wrangler login
-npx wrangler d1 create mnm-guild
+npx wrangler d1 create mnm-guild-live
 ```
 
 Put the `database_id` it prints into `wrangler.jsonc` (it isn't a secret), then:
@@ -83,8 +83,8 @@ Use a test server of your own first; the guild's later is the same.
 ### 4. The app
 
 The server's address is `SERVER` in `src/app/guild/guild-config.ts`. While `LIVE` is false there, the feature is off on the
-live site, and can be tried from <http://localhost:4400/?guild=online> against a server deployed with `npm run deploy:test`
-(which accepts only that address). To go live: `LIVE = true`, and a plain `npx wrangler deploy`.
+live site. To turn it on: `npx wrangler deploy` first, then `LIVE = true`. On localhost it's always off unless opened with
+`?guild=local`.
 
 ## Item suggestions
 
@@ -105,8 +105,8 @@ Item data is adapted from the
 
 ## Backups
 
-D1 keeps every minute of the last 7 days on the free plan: `npx wrangler d1 time-travel info mnm-guild`, and
-`… restore mnm-guild --timestamp=<when>`. For longer, `node scripts/backup.ts` saves a copy to `backups/` (git-ignored);
+D1 keeps every minute of the last 7 days on the free plan: `npx wrangler d1 time-travel info mnm-guild-live`,
+and `… restore mnm-guild-live --timestamp=<when>`. For longer, `node scripts/backup.ts` saves a copy to `backups/` (git-ignored);
 keep those somewhere private. `sqlite3 check.sqlite < backups/<file>.sql` opens one to look at.
 
 ## How it's kept straight

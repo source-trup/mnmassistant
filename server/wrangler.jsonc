@@ -10,9 +10,9 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "mnm-guild",
+      "database_name": "mnm-guild-live",
       // Not a secret.
-      "database_id": "5a177b6d-a139-49fa-85f0-ff129a9b5e3e",
+      "database_id": "ac0fec53-c017-4fa8-ae55-b7d2b67b9aa8",
       "migrations_dir": "migrations"
     }
   ],

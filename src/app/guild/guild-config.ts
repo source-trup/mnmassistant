@@ -8,19 +8,18 @@ const LOCAL_SERVER = 'http://localhost:8787';
 const LOCAL_KEY = 'mnm-assistant.guild-api';
 
 /**
- * On localhost only, opening the app with ?guild=local uses a guild server running on this computer, and ?guild=online
- * the one on the internet (remembered until ?guild=off). The live site never takes the choice from anywhere but LIVE.
+ * On localhost the feature is off, unless the app is opened with ?guild=local: that uses a guild server running on this
+ * computer (remembered until ?guild=off). The live server only answers the live site, and the live site never takes the
+ * choice from anywhere but LIVE.
  */
 export function guildApiUrl(): string {
-  const usual = LIVE ? SERVER : '';
-  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return usual;
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return LIVE ? SERVER : '';
   try {
     const want = new URLSearchParams(location.search).get('guild');
-    if (want === 'local' || want === 'online') localStorage.setItem(LOCAL_KEY, want);
+    if (want === 'local') localStorage.setItem(LOCAL_KEY, want);
     else if (want === 'off') localStorage.removeItem(LOCAL_KEY);
-    const use = localStorage.getItem(LOCAL_KEY);
-    return use === 'local' ? LOCAL_SERVER : use === 'online' ? SERVER : usual;
+    return localStorage.getItem(LOCAL_KEY) === 'local' ? LOCAL_SERVER : '';
   } catch {
-    return usual;
+    return '';
   }
 }
