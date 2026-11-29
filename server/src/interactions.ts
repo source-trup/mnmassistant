@@ -6,6 +6,7 @@ import { HttpError, badRequest, bodyText, errorJson, forbidden, json, keyOf, not
 import { guildByDiscordId, rememberMember, type DiscordMember, type Guild, type Member } from './members.ts';
 import { addSale, editSale, listSales, removeSale, saleById, undoSale } from './sales.ts';
 import { verifyDiscord } from './crypto.ts';
+import { esc, itemChoices, itemEmbed, nameFromChoice } from './item-cards.ts';
 import { pickNames, suggestItems } from './item-names.ts';
 
 /** Slash commands. Discord sends each one here, signed, with the person's current roles. */
@@ -39,6 +40,8 @@ interface Interaction {
 interface Reply {
   content: string;
   undo?: string;
+  /** The item it's about, whose card goes under the reply. */
+  item?: string;
 }
 
 export async function interactions(ctx: Ctx, req: Request): Promise<Response> {
@@ -56,12 +59,12 @@ export async function interactions(ctx: Ctx, req: Request): Promise<Response> {
   try {
     const { guild, me } = await who(ctx, it);
     if (it.type === AUTOCOMPLETE) return json({ type: 8, data: { choices: await suggest(ctx, me, it) } });
-    if (it.type === COMMAND) return message(await command(ctx, guild, me, it));
+    if (it.type === COMMAND) return message(await command(ctx, guild, me, it), ctx);
     if (it.type === COMPONENT) {
       const m = /^undo:([\w-]{1,64})$/.exec(it.data?.custom_id ?? '');
       if (!m) throw badRequest("That button doesn't work any more.");
       const s = await undoSale(ctx, me, m[1], 'discord');
-      return json({ type: 7, data: { content: `↩️ Undone: ${saleLine(s)}`, components: [], allowed_mentions: { parse: [] } } });
+      return json({ type: 7, data: { content: `↩️ Undone: ${saleLine(s)}`, embeds: [], components: [], allowed_mentions: { parse: [] } } });
     }
     throw badRequest('Unknown request.');
   } catch (e) {
@@ -82,16 +85,29 @@ async function who(ctx: Ctx, it: Interaction): Promise<{ guild: Guild; me: Membe
 }
 
 /** A reply only the person who asked can see. */
-function message(r: Reply): Response {
+async function message(r: Reply, ctx?: Ctx): Promise<Response> {
   const content = r.content.length > 1900 ? `${r.content.slice(0, 1900)}…` : r.content;
   const components = r.undo ? [{ type: 1, components: [{ type: 2, style: 2, label: 'Undo', custom_id: `undo:${r.undo}` }] }] : [];
-  return json({ type: 4, data: { content, flags: 64, components, allowed_mentions: { parse: [] } } });
+  let embeds: object[] = [];
+  try {
+    const card = ctx && r.item ? await itemEmbed(ctx, r.item) : null;
+    if (card) embeds = [card];
+  } catch (e) {
+    // What was asked for is already done: say so, with or without the card.
+    console.error('item card', e instanceof Error ? e.message : e);
+  }
+  return json({ type: 4, data: { content, flags: 64, components, embeds, allowed_mentions: { parse: [] } } });
 }
 
 async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Promise<Reply> {
   const sub = it.data?.options?.[0];
   const opts = new Map((sub?.options ?? []).map((o) => [o.name, o.value]));
   const str = (name: string): string | undefined => (opts.has(name) ? String(opts.get(name)) : undefined);
+  // Editing a picked suggestion sends back its whole text, stats and all: only the name counts.
+  const item = (): string | undefined => {
+    const t = str('item');
+    return t === undefined ? undefined : nameFromChoice(t);
+  };
   const num = (name: string): number | undefined => (opts.has(name) ? Number(opts.get(name)) : undefined);
   const price = (): number | undefined => {
     const t = str('total');
@@ -110,7 +126,7 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
         {
           requestId: it.id,
           kind: sub!.name,
-          item: str('item'),
+          item: item(),
           quantity: num('quantity'),
           totalCopper: price(),
           otherParty: str('other'),
@@ -120,14 +136,15 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
         },
         'discord',
       );
-      return { content: `✅ ${saleLine(s)}`, undo: s.id };
+      return { content: `✅ ${saleLine(s)}`, undo: s.id, item: s.item };
     }
     case 'sale list': {
       const memberId = str('member') ? await namedMember(ctx, guild, me, it, str('member')) : undefined;
-      const page = await listSales(ctx, me, { item: str('item'), memberId, limit: 10 });
+      const page = await listSales(ctx, me, { item: item(), memberId, limit: 10 });
       if (!page.sales.length) return { content: 'No sales found.' };
       const t = page.totals;
       return {
+        item: onlyOne(item(), page.sales.map((s) => s.item)),
         content: [
           ...page.sales.map((s) => `${day(s.happenedAt)} ${saleLine(s)}`),
           `**All ${t.sold.count + t.bought.count}:** sold ${t.sold.count} for ${exactCoin(t.sold.copper)}, bought ${t.bought.count} for ${exactCoin(t.bought.copper)}`,
@@ -141,27 +158,27 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
     }
     case 'sale edit': {
       const old = await saleById(ctx, me, str('sale') ?? '');
-      const change = { item: str('item'), quantity: num('quantity'), totalCopper: price(), otherParty: str('other'), character: str('character'), note: str('note') };
+      const change = { item: item(), quantity: num('quantity'), totalCopper: price(), otherParty: str('other'), character: str('character'), note: str('note') };
       const given = Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined));
       if (!Object.keys(given).length) throw badRequest('Nothing to change: fill in at least one other box.');
       const s = await editSale(ctx, me, old.id, { version: old.version, ...given }, 'discord');
-      return { content: `✏️ Was: ${saleLine(old)}\nNow: ${saleLine(s)}` };
+      return { content: `✏️ Was: ${saleLine(old)}\nNow: ${saleLine(s)}`, item: s.item };
     }
     case 'sale remove':
       return { content: `🗑️ Removed: ${saleLine(await removeSale(ctx, me, str('sale') ?? '', 'discord'))}` };
 
     case 'bank find': {
       const bank = await getBank(ctx, me);
-      const q = keyOf(str('item') ?? '');
+      const q = item() ?? '';
       const where = new Map(bank.locations.map((l) => [l.id, l.name]));
-      const found = bank.stock.filter((s) => keyOf(s.item).includes(q));
-      if (!found.length) return { content: q ? `The bank has no ${esc(str('item')!)}.` : 'The bank is empty.' };
+      const found = bank.stock.filter((s) => keyOf(s.item).includes(keyOf(q)));
+      if (!found.length) return { content: q ? `The bank has no ${esc(q)}.` : 'The bank is empty.', item: q || undefined };
       const more = found.length > 25 ? [`…and ${found.length - 25} more. Give an item name to narrow it down.`] : [];
-      return { content: [...found.slice(0, 25).map((s) => `**${s.count}×** ${esc(s.item)} · ${esc(where.get(s.locationId) ?? '')}`), ...more].join('\n') };
+      return { item: onlyOne(q, found.map((s) => s.item)), content: [...found.slice(0, 25).map((s) => `**${s.count}×** ${esc(s.item)} · ${esc(where.get(s.locationId) ?? '')}`), ...more].join('\n') };
     }
     case 'bank history': {
-      const page = await bankMoves(ctx, me, { item: str('item'), limit: 12 });
-      return { content: page.moves.map((m) => `${day(m.at)} ${moveLine(m)}`).join('\n') || 'Nothing yet.' };
+      const page = await bankMoves(ctx, me, { item: item(), limit: 12 });
+      return { item: onlyOne(item(), page.moves.map((m) => m.item)), content: page.moves.map((m) => `${day(m.at)} ${moveLine(m)}`).join('\n') || 'Nothing yet.' };
     }
     case 'bank add':
     case 'bank remove':
@@ -170,8 +187,8 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
       const action = sub!.name as BankAction;
       const locationId = await locationNamed(ctx, me, str(action === 'move' ? 'from' : 'location'));
       const toLocationId = action === 'move' ? await locationNamed(ctx, me, str('to')) : undefined;
-      const moves = await bankOp(ctx, me, { requestId: it.id, action, item: str('item'), count: num('count'), locationId, toLocationId, reason: str('reason') }, 'discord');
-      return { content: `🏦 ${moves.map(moveLine).join('\n')}` };
+      const moves = await bankOp(ctx, me, { requestId: it.id, action, item: item(), count: num('count'), locationId, toLocationId, reason: str('reason') }, 'discord');
+      return { content: `🏦 ${moves.map(moveLine).join('\n')}`, item: moves[0]?.item };
     }
     case 'bank newlocation': {
       const l = await addLocation(ctx, me, { name: str('name') }, 'discord');
@@ -186,8 +203,8 @@ async function suggest(ctx: Ctx, me: Member, it: Interaction): Promise<{ name: s
   const focused = sub?.options?.find((o) => o.focused);
   if (!sub || !focused) return [];
   const q = keyOf(String(focused.value ?? ''));
-  const choices = (list: string[]) => list.map((n) => ({ name: n.slice(0, 100), value: n.slice(0, 100) }));
-  const names = (list: string[]) => choices(pickNames(list, String(focused.value ?? '')));
+  const typed = nameFromChoice(String(focused.value ?? ''));
+  const items = (list: string[]) => itemChoices(ctx, pickNames(list, typed));
 
   if (focused.name === 'sale') {
     // Undo offers your own; edit and remove offer everyone's, to those allowed.
@@ -202,14 +219,21 @@ async function suggest(ctx: Ctx, me: Member, it: Interaction): Promise<{ name: s
   if (focused.name === 'item') {
     // Entering something: any item there is. Looking something up: what the guild has.
     if (['sale sold', 'sale bought', 'sale edit', 'bank add'].includes(`${it.data?.name} ${sub.name}`)) {
-      return choices(await suggestItems(ctx, me.guildId, String(focused.value ?? '')));
+      return itemChoices(ctx, await suggestItems(ctx, me.guildId, typed));
     }
-    if (it.data?.name === 'bank' && sub.name !== 'history') return names([...new Set((await getBank(ctx, me)).stock.map((s) => s.item))]);
+    if (it.data?.name === 'bank' && sub.name !== 'history') return items([...new Set((await getBank(ctx, me)).stock.map((s) => s.item))]);
     const rows = await ctx.db.prepare('SELECT name FROM items WHERE guild_id = ?1').bind(me.guildId).all<{ name: string }>();
-    return names(rows.results.map((r) => r.name));
+    return items(rows.results.map((r) => r.name));
   }
-  if (['location', 'from', 'to'].includes(focused.name)) return names((await getBank(ctx, me)).locations.map((l) => l.name));
+  if (['location', 'from', 'to'].includes(focused.name)) {
+    return pickNames((await getBank(ctx, me)).locations.map((l) => l.name), typed).map((n) => ({ name: n, value: n }));
+  }
   return [];
+}
+
+/** The item a lookup was about, when one was asked for and only one was found. */
+function onlyOne(asked: string | undefined, found: string[]): string | undefined {
+  return asked && new Set(found.map(keyOf)).size === 1 ? found[0] : undefined;
 }
 
 async function locationNamed(ctx: Ctx, me: Member, name: string | undefined): Promise<string> {
@@ -254,7 +278,3 @@ function day(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** Text as typed, with Discord's formatting and mentions switched off. */
-function esc(s: string): string {
-  return s.replace(/[\\*_~`|>#[\]()<@]/g, '\\$&');
-}

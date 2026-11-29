@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { describe, test } from 'node:test';
 import { COMMANDS } from '../src/commands.ts';
+import { collectItems, updateSql } from '../src/item-build.ts';
 import { TestServer } from './support.ts';
 
 /** A pretend Discord, signing its requests with a real key pair. */
@@ -144,6 +145,74 @@ describe('commands', () => {
     for (const item of ['Raw Silk', 'Silk', 'Wool']) await b.run('1', ['member'], 'sale sold', { item, quantity: 1, total: '1s' });
     assert.deepEqual((await b.suggest('1', ['member'], 'sale sold', 'item', 'sil')).map((c) => c.value), ['Silk', 'Raw Silk']);
     assert.deepEqual(await b.suggest('9', [], 'sale sold', 'item', 'sil'), []);
+  });
+});
+
+describe('item cards in replies', () => {
+  function withItems(): Bot {
+    const b = new Bot();
+    const items = [
+      { name: 'Silk', drops: [{ npc: 'a spider', zone: 'Web Cave' }] },
+      { name: 'Silken Sash', slots: ['waist'], stats: { ac: 3 }, classes: [], races: [], flags: [] },
+    ];
+    b.s.d1.db.exec(updateSql(new Map(), collectItems({ auctions: {}, ea: {}, wtc: { items } })).sql.join('\n'));
+    return b;
+  }
+  const title = (r: any) => r.data.embeds?.[0]?.title;
+
+  test('suggestions show stats but send only the name', async () => {
+    const b = withItems();
+    assert.deepEqual(await b.suggest('1', ['member'], 'sale sold', 'item', 'silk'), [
+      { name: 'Silk · Web Cave', value: 'Silk' },
+      { name: 'Silken Sash · Waist · AC 3', value: 'Silken Sash' },
+    ]);
+    // A suggestion's text sent back whole, or searched again, still means the item.
+    const r = await b.run('1', ['member'], 'sale sold', { item: 'Silken Sash · Waist · AC 3', quantity: 1, total: '1g' });
+    assert.match(r.data.content, /1× Silken Sash for/);
+    assert.equal((await b.suggest('1', ['member'], 'sale sold', 'item', 'Silken Sash · Waist'))[0].value, 'Silken Sash');
+  });
+
+  test('sales: sold, bought and edit show it; undo takes it away', async () => {
+    const b = withItems();
+    const sold = await b.run('1', ['member'], 'sale sold', { item: 'silk', quantity: 1, total: '1g' });
+    assert.equal(title(sold), 'Silk');
+    assert.match(sold.data.embeds[0].description, /a spider/);
+    assert.equal(title(await b.run('1', ['member'], 'sale bought', { item: 'Silken Sash', quantity: 1, total: '1g' })), 'Silken Sash');
+    const [c] = await b.suggest('2', ['captain'], 'sale edit', 'sale', 'sash');
+    assert.equal(title(await b.run('2', ['captain'], 'sale edit', { sale: c.value, quantity: 2 })), 'Silken Sash');
+    const undone = await b.post('1', ['member'], { type: 3, data: { custom_id: sold.data.components[0].components[0].custom_id } });
+    assert.deepEqual(undone.data.embeds, []);
+  });
+
+  test('the bank: every change, and lookups of one item', async () => {
+    const b = withItems();
+    const go = (line: string, o: Record<string, string | number> = {}) => b.run('1', ['council'], line, o);
+    await go('bank newlocation', { name: 'Vault' });
+    await go('bank newlocation', { name: 'Mule' });
+    const at = { item: 'Silken Sash', location: 'Vault' };
+    assert.equal(title(await go('bank add', { ...at, count: 5 })), 'Silken Sash');
+    assert.equal(title(await go('bank remove', { ...at, count: 1 })), 'Silken Sash');
+    assert.equal(title(await go('bank move', { item: 'Silken Sash', count: 1, from: 'Vault', to: 'Mule' })), 'Silken Sash');
+    assert.equal(title(await go('bank set', { ...at, count: 9 })), 'Silken Sash');
+    assert.equal(title(await go('bank find', { item: 'sash' })), 'Silken Sash');
+    assert.equal(title(await go('bank history', { item: 'sash' })), 'Silken Sash');
+    assert.equal(title(await go('bank find')), undefined); // not about one item
+    await go('bank add', { item: 'Silk', location: 'Vault', count: 1 });
+    assert.equal(title(await go('bank find', { item: 'silk' })), undefined); // two match
+    assert.equal(title(await go('bank remove', { ...at, count: 99 })), undefined); // refused
+    assert.deepEqual((await b.suggest('1', ['council'], 'bank remove', 'item', 'sash'))[0], { name: 'Silken Sash · Waist · AC 3', value: 'Silken Sash' });
+  });
+
+  test('an unknown item is entered as before, and a broken card never hides what was done', async () => {
+    const b = withItems();
+    assert.deepEqual((await b.run('1', ['member'], 'sale sold', { item: 'Homemade', quantity: 1, total: '1g' })).data.embeds, []);
+    b.s.d1.db.exec("UPDATE known_items SET card = 'not json' WHERE key = 'silk'");
+    const error = console.error;
+    console.error = () => {};
+    const r = await b.run('1', ['member'], 'sale sold', { item: 'Silk', quantity: 1, total: '1g' });
+    console.error = error;
+    assert.match(r.data.content, /✅/);
+    assert.deepEqual(r.data.embeds, []);
   });
 });
 

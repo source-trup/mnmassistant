@@ -1,20 +1,20 @@
 /**
- * Refreshes the item names suggested in Discord, from Worth the Camp and MnMdb.
+ * Refreshes the items suggested in Discord (names, key stats and cards), from Worth the Camp and MnMdb.
  *
  *   node scripts/update-items.ts            the local database
  *   node scripts/update-items.ts --remote   the live one
  *
  *   … --from <folder>                      uses auctions.json, ea.json and wtc.json already downloaded there
  *
- * Downloads each file once (Worth the Camp asks for at most hourly; every week or so is plenty), keeps only the names,
- * and writes only what changed.
+ * Downloads each file once (Worth the Camp asks for at most hourly; every week or so is plenty), keeps only what's
+ * shown, and writes only what changed.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectNames, updateSql } from '../src/item-names.ts';
+import { collectItems, updateSql, type KnownItem } from '../src/item-build.ts';
 
 const where = process.argv.includes('--remote') ? '--remote' : '--local';
 const server = fileURLToPath(new URL('..', import.meta.url));
@@ -39,16 +39,16 @@ const [auctions, ea, wtc] = await Promise.all([
   load('ea.json', 'https://mnm-db.com/data-ea.json'),
   load('wtc.json', 'https://worththecamp.com/api/v1/items.json'),
 ]);
-const want = collectNames({ auctions, ea, wtc });
+const want = collectItems({ auctions, ea, wtc });
 
-const out = d1(['--command', 'SELECT key, name FROM known_items']);
-const rows = JSON.parse(out.slice(out.indexOf('[')))[0].results as { key: string; name: string }[];
-const had = new Map(rows.map((r) => [r.key, r.name]));
+const out = d1(['--command', 'SELECT key, name, label, card FROM known_items']);
+const rows = JSON.parse(out.slice(out.indexOf('[')))[0].results as ({ key: string } & KnownItem)[];
+const had = new Map(rows.map(({ key, ...i }) => [key, i]));
 
 // A source that's broken or half there shouldn't empty the list.
 if (want.size < 1000 || want.size < had.size * 0.8) throw new Error(`Only ${want.size} names found (there were ${had.size}). Nothing was changed.`);
 
-const { sql, added, removed, renamed } = updateSql(had, want);
+const { sql, added, removed, changed } = updateSql(had, want);
 if (!sql.length) console.log(`Up to date: ${want.size} items.`);
 else {
   const dir = mkdtempSync(join(tmpdir(), 'mnm-items-'));
@@ -59,5 +59,5 @@ else {
   } finally {
     rmSync(dir, { recursive: true });
   }
-  console.log(`${want.size} items: ${added} added, ${renamed} respelled, ${removed} removed.`);
+  console.log(`${want.size} items: ${added} added, ${changed} changed, ${removed} removed.`);
 }

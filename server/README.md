@@ -88,7 +88,9 @@ live site, and can be tried from <http://localhost:4400/?guild=online> against a
 
 ## Item suggestions
 
-Discord suggests the guild's own items first, then every item in Worth the Camp's and MnMdb's lists (names only):
+Discord suggests the guild's own items first, then every item in Worth the Camp's and MnMdb's lists, with key stats beside
+each name. Replies about one item (sales, bank changes, and lookups that find just one) carry its card. Drop rates and icons
+are left out: they come under other terms. To refresh it all:
 
 ```sh
 node scripts/update-items.ts --remote
