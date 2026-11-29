@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { codesText, effectText } from './mnmdb-text';
 export { coin } from './coin';
 
 /** MnMdb (https://mnm-db.com): a community economy database. Its data files are public JSON served with CORS. */
@@ -218,12 +219,12 @@ export class PriceService {
         haste: s.haste ?? null,
         resists: s.resists ?? {},
         weight: s.weight ?? null,
-        classes: s.class ?? null,
-        races: s.race ?? null,
+        classes: codesText(s.class),
+        races: codesText(s.race),
         tradeskills: Array.isArray(s.tradeskills) ? s.tradeskills : [],
         zones: Array.isArray(s.zones) ? s.zones : [],
         from: Array.isArray(s.from) ? s.from : [],
-        effect: s.effect ?? null,
+        effect: effectText(s.effect),
       };
     }
 

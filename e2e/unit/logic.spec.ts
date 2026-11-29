@@ -3,6 +3,7 @@ import { findFreeSpot, fitRect, makeRoom, overlaps, pushDown, pushSideways, size
 import { LEVEL_CHART, highestPartner, levelDiff, lowestPartner } from '../../src/app/level-range/level-range';
 import { formatItem, parseChecklist, parseLine } from '../../src/app/note-card/checklist-parse';
 import { coin } from '../../src/app/prices/coin';
+import { codesText, effectText } from '../../src/app/prices/mnmdb-text';
 import { dotWikiUrl, wikiPageKind } from '../../src/app/site-links/site-urls';
 import { formatAgo, formatDuration, parseDuration, spokenDuration } from '../../src/app/time';
 
@@ -81,6 +82,30 @@ test.describe('coin', () => {
     expect(coin(23_512)).toBe('2g 35s');
     expect(coin(1_040_000)).toBe('1p 4g');
     expect(coin(null)).toBe('–');
+  });
+});
+
+test.describe('text from MnMdb', () => {
+  test('class and race codes, without the wiki code in some of them', () => {
+    expect(codesText('SHM CLR')).toBe('SHM CLR');
+    expect(codesText('ALL\n| item_link_id-OLD = ip_gf_bandit_2h_cha_42')).toBe('ALL');
+    expect(codesText('ALL | item_link_id-OLD =')).toBe('ALL');
+    // A line break in the middle loses nothing.
+    expect(codesText('ROG SHD <br> SHM SPB')).toBe('ROG SHD SHM SPB');
+    expect(codesText('ROG SHD<br>\nSHM SPB')).toBe('ROG SHD SHM SPB');
+    expect(codesText('PAL RNG ROG SHD SHM<')).toBe('PAL RNG ROG SHD SHM');
+    expect(codesText('bRD CLR')).toBe('BRD CLR');
+    expect(codesText('All')).toBe('ALL');
+    for (const none of [null, undefined, '', ' ', '| x = y', 5, {}]) expect(codesText(none)).toBeNull();
+  });
+
+  test('effects as text, whether given in parts or already text', () => {
+    expect(effectText({ name: 'Blaze', trigger: 'Click', detail: 'On Click. Level: 40' })).toBe('Blaze (On Click. Level: 40)');
+    expect(effectText({ name: 'Aura', trigger: 'Worn', detail: null })).toBe('Aura (Worn)');
+    expect(effectText({ name: 'Prickly Barrier', trigger: null, detail: null })).toBe('Prickly Barrier');
+    expect(effectText({ name: null, detail: 'On Click' })).toBe('On Click');
+    expect(effectText('Blaze')).toBe('Blaze');
+    for (const none of [null, undefined, '', '  ', {}, 5, { name: 5 }]) expect(effectText(none)).toBeNull();
   });
 });
 

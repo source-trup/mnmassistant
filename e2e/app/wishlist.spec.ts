@@ -18,6 +18,7 @@ test.describe('item cards from MnMdb', () => {
     await expect(tip.locator('.head-stats')).toContainText(/Mana\s*\+30/);
     await expect(tip.locator('.attrs')).toContainText(/INT\s*\+4/);
     await expect(tip.locator('.who')).toContainText(/Class\s*Shaman, Cleric\s*Race\s*All/);
+    await expect(tip.locator('.effect')).toHaveText('Effect: Blaze (On Click. Must Equip. Level: 40)');
     await expect(tip.locator('.drop')).toContainText('Handmaiden Mira');
     await expect(tip.locator('.via')).toHaveText('Details: MnMdb');
     // Beside the panel, not over it.
@@ -66,6 +67,7 @@ test.describe('wishlist', () => {
     await expect(details.locator('.stats')).toContainText('AC 24');
     await expect(details.locator('.stats')).toContainText('INT +4');
     await expect(details.locator('.stats')).toContainText('UNIQUE');
+    await expect(details).toContainText('Effect: Blaze (On Click. Must Equip. Level: 40)');
     await expect(details.locator('.src')).toContainText(/Drops from\s*Handmaiden Mira/);
     await expect(details.getByRole('button', { name: '🧭 Fallen Pass' })).toBeVisible();
 
