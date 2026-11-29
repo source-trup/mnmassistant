@@ -3,6 +3,7 @@
  * megabytes doesn't fit in its time.
  */
 import { LIMITS } from '../../src/app/guild/shared/types.ts';
+import { codesText } from '../../src/app/prices/mnmdb-text.ts';
 import { keyOf } from './http.ts';
 import { wordStarts } from './item-names.ts';
 import type { ItemCard } from './item-cards.ts';
@@ -169,8 +170,8 @@ function fromMnmdb(name: string, i: any): Facts {
   for (const [k, v] of Object.entries(i.stats ?? {})) if (STATS.includes(k.toLowerCase() as Stat) && num(v)) stats[k.toLowerCase() as Stat] = num(v);
   for (const [k, v] of Object.entries(i.resists ?? {})) if (MNMDB_RESIST[k.toUpperCase()] && num(v)) stats[MNMDB_RESIST[k.toUpperCase()]] = num(v);
   const codes = (t: unknown) => {
-    const first = str(t).split(/[\n|]/)[0].trim(); // some have wiki markup after the codes
-    return !first || first.toUpperCase() === 'ALL' ? [] : first.split(/\s+/);
+    const c = codesText(t) ?? 'ALL';
+    return c === 'ALL' ? [] : c.split(' ');
   };
   const effect = typeof i.effect === 'string' ? str(i.effect) : [str(i.effect?.name), i.effect?.trigger ? `(${str(i.effect.trigger)})` : ''].filter(Boolean).join(' ');
   return {

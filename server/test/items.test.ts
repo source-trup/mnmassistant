@@ -133,7 +133,7 @@ describe('item cards', () => {
   });
 
   test('MnMdb alone, with the wiki markup some of its entries carry', () => {
-    const i = one({ auctions: { stats: { a: { name: 'Signet', slot: 'FINGER', ac: 2, stats: { STA: 2 }, resists: { FR: 1 }, race: 'OGR TRL\n| item_link_id-OLD = x', class: 'CLR FTR', from: ['Warden'], zones: [] } } } });
+    const i = one({ auctions: { stats: { a: { name: 'Signet', slot: 'FINGER', ac: 2, stats: { STA: 2 }, resists: { FR: 1 }, race: 'OGR TRL\n| item_link_id-OLD = x', class: 'CLR <br>\nFTR<', from: ['Warden'], zones: [] } } } });
     assert.equal(i.label, 'Finger · AC 2 · STA +2 · FR +1');
     const c = JSON.parse(i.card) as ItemCard;
     assert.deepEqual([c.races, c.classes, c.from], ['Ogre, Troll', 'Cleric, Fighter', 'mnmdb']);

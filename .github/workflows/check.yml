@@ -30,4 +30,11 @@ jobs:
 
       - run: npx playwright test
 
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
       - run: npx ng build --configuration production --base-href /mnmassistant/

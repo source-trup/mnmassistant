@@ -19,7 +19,7 @@ export default defineConfig({
   // Locally, a few browsers at a time (Playwright's default is half the CPU cores, which can be 16 Edge windows at
   // once and makes the computer stutter). Override with --workers=N when you want it faster.
   workers: CI ? 2 : 3,
-  reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {
