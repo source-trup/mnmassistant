@@ -208,6 +208,11 @@ select {
     padding: 2px 3px;
     flex: none;
   }
+  a.icon {
+    font-size: 0.9rem;
+    text-decoration: none;
+    color: var(--icon);
+  }
   .tag {
     flex: none;
   }
@@ -357,7 +362,8 @@ dialog {
 }
 
 /* Inside the pop-out window: panels can't be dragged there. */
-.popout-body {
+.popout-body,
+.own-tab-page {
   .grip {
     display: none;
   }

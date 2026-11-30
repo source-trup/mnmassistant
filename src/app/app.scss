@@ -304,6 +304,7 @@ h1 {
 }
 .guild-menu {
   position-anchor: --guild-btn;
+  min-width: min(340px, calc(100vw - 16px));
 
   .count {
     flex: none;
@@ -326,6 +327,30 @@ h1 {
 
     &.ready {
       color: var(--done);
+    }
+  }
+  .tool-row {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+
+    .item {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+  .own-tab {
+    display: grid;
+    place-items: center;
+    padding: 0 9px;
+    border-radius: 6px;
+    text-decoration: none;
+    color: var(--muted);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--spirit);
+      background: var(--spirit-soft);
     }
   }
   .timer-item:disabled {

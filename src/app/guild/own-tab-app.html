@@ -1,0 +1,73 @@
+<app-backdrop />
+
+<header class="strip" [class.guild-styled]="!!guild.style()" [style]="guild.styleVars()">
+  <span class="who">
+    <app-guild-mascot [size]="28" />
+    <b>{{ guild.current()?.name ?? 'MnM Assistant' }}</b>
+  </span>
+  <nav aria-label="Guild panels">
+    @for (l of links(); track l.kind) {
+      <a [href]="l.href" [class.on]="l.kind === PANEL" [attr.aria-current]="l.kind === PANEL ? 'page' : null"
+        >{{ l.title }}@if (l.badge) { <span class="badge">{{ l.badge }}</span>}</a
+      >
+    }
+  </nav>
+  <span class="end">
+    @if (guild.me()) {
+      <span class="me">{{ guild.myName() }}</span>
+      <button class="link" (click)="guild.signOut()">Sign out</button>
+    }
+    <a [href]="board" title="The whole app">Open the board</a>
+  </span>
+</header>
+
+<main>
+  @if (allowed()) {
+    <div class="panel sheet">
+      @switch (PANEL) {
+        @case ('sales') { <app-guild-sales-card /> }
+        @case ('bank') { <app-guild-bank-card /> }
+        @case ('crafters') { <app-guild-crafters-card /> }
+        @case ('requests') { <app-guild-requests-card /> }
+        @case ('notes') { <app-guild-notes-card /> }
+        @case ('players') { <app-guild-players-card /> }
+      }
+    </div>
+  } @else {
+    <section class="gate" aria-live="polite">
+      <h1>{{ title }}</h1>
+      @if (!guild.enabled) {
+        <p>The guild features aren't set up in this copy of the app.</p>
+      } @else if (guild.me()) {
+        <p>Your Discord rank doesn't have access to this panel.</p>
+      } @else if (guild.signedIn()) {
+        <p>{{ guild.problem() || 'Checking your guild sign-in…' }}</p>
+        @if (guild.problem()) {
+          <button class="primary" (click)="guild.refreshMe()">Try again</button>
+        }
+      } @else {
+        <p>This is for guild members. Sign in with Discord to see it; you'll come straight back here.</p>
+        <button class="primary" (click)="guild.signIn()">🤝 Guild sign-in with Discord</button>
+        @if (guild.pretend) {
+          @for (r of pretendRanks; track r.role) {
+            <button (click)="guild.pretendSignIn(r)">🧪 Pretend to be {{ r.name }}</button>
+          }
+        }
+        @if (guild.problem()) {
+          <p class="problem" role="alert">{{ guild.problem() }}</p>
+        }
+      }
+    </section>
+  }
+</main>
+
+@if (allowed() && guild.problem(); as why) {
+  <div class="note" role="status">
+    <span>🤝 {{ why }}</span>
+    <button class="icon" (click)="guild.problem.set('')" title="Dismiss" aria-label="Dismiss">✕</button>
+  </div>
+}
+
+<app-confirm-dialog />
+<app-item-tip-layer />
+<app-item-editor />

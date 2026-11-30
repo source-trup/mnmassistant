@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TrackerStore } from '../tracker.store';
 import { guildApiUrl } from './guild-config';
+import { OWN_TAB, rememberReturn, tabHref } from './own-tab';
 import { guildStyleOf, guildVars } from './guild-style';
 import type { ApiError, GuildArea, Me, Permission, Pulse, SharedTimer } from './shared/types';
 
@@ -49,6 +50,9 @@ export class GuildError extends Error {
 export class GuildService {
   private readonly store = inject(TrackerStore);
   private readonly api = guildApiUrl();
+
+  /** Showing one panel in a tab of its own, rather than the board. */
+  readonly ownTab = OWN_TAB !== null;
 
   /** Whether this copy of the app has a guild server at all. */
   readonly enabled = !!this.api;
@@ -101,6 +105,16 @@ export class GuildService {
     });
   }
 
+  /** "Request" was pressed on something in the bank: opens Bank Requests with it filled in. */
+  requestItem(item: string): void {
+    if (this.ownTab) {
+      location.href = new URL(tabHref('requests', location.search, { item }), document.baseURI).href;
+      return;
+    }
+    this.requestDraft.set({ item });
+    this.store.openGuildPanel('requests');
+  }
+
   can(permission: Permission): boolean {
     return this.current()?.permissions.includes(permission) ?? false;
   }
@@ -110,6 +124,7 @@ export class GuildService {
   async signIn(): Promise<void> {
     const verifier = randomText();
     write(sessionStorage, VERIFIER_KEY, verifier);
+    rememberReturn();
     location.href = `${this.api}/auth/discord/start?challenge=${await sha256(verifier)}`;
   }
 

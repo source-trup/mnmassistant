@@ -31,6 +31,8 @@ import { GuildTimers, type GuildTimerView } from './guild/guild-timers.service';
 import { GuildMascot } from './guild/guild-mascot';
 import { GuildSalesCard } from './guild/guild-sales-card';
 import { GuildService, PRETEND_RANKS } from './guild/guild.service';
+import { BoardLink } from './guild/board-link.service';
+import { tabHref } from './guild/own-tab';
 import type { GuildArt } from './guild/guild-style';
 import { QuickGuide } from './quick-guide/quick-guide';
 import { FitHeader } from './fit-header';
@@ -175,7 +177,7 @@ export class App {
     const s = this.store;
     const access = s.guildAccess();
     const panels = s.guildPanels();
-    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: (kind === 'crafters' ? 'crafting' : kind) as GuildArt, icon, label, hint, badge: 0, badgeHint: 'open', shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
+    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: (kind === 'crafters' ? 'crafting' : kind) as GuildArt, icon, label, hint, badge: 0, badgeHint: 'open', shown: panels[kind].shown, href: tabHref(kind, location.search), toggle: () => s.toggleGuildPanel(kind) });
     return [
       tool('sales', '🤝', 'Guild Sales', "Members' sales and purchases"),
       tool('bank', '🏦', 'Guild Bank', 'What it holds, where, and its history'),
@@ -281,6 +283,7 @@ export class App {
 
   constructor() {
     this.trackUsage();
+    inject(BoardLink).listen();
     afterNextRender(() => {
       const el = this.board().nativeElement;
       const update = () => this.store.cols.set(Math.max(15, Math.floor(el.clientWidth / GRID)));

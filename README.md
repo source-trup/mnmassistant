@@ -475,6 +475,12 @@ when open). Everyone else's app is unchanged.
 | **📜 Guild Notes** | Notes everyone can read and edit, and notes only the leaders can see. Every save is kept in **History**. If someone saves while you're writing, you see theirs and choose; nothing is lost. |
 | **⚖️ Naughty & Nice** | The guild's own two lists, side by side when the panel is wide: players to avoid and players to group with again, each with a reason. Type a name to check it against both, or to add it. Anyone can add; entries show right away, marked **Not reviewed** until an officer approves them (officers' own need no review). Changing your entry after it was approved means it's reviewed again. One entry per player: open it to add a note, or **Copy to mine** for your own list. You edit and remove your own entries; officers can change anyone's, see the **History**, and have a **To review** list (the number in the guild menu). Your own Naughty and Nice lists stay private; when you check a name there, they also tell you what the guild's say. |
 
+**In its own tab.** **↗** on a guild panel's title bar, or beside it in the guild menu, opens the panel in a browser tab of its own,
+filling the window. The address can be bookmarked (`?panel=bank`, `sales`, `requests`, `crafters`, `notes` or `players`); if you're
+signed out there, signing in brings you back to it. It keeps itself up to date like the panel does. Your board stays the board's: the
+tab runs no timers or alerts and never saves it, so it can't overwrite anything. **Copy to mine** and **☑ List** are handed to the board,
+which has to be open in another tab.
+
 **Shared timers.** Signed in, your Timers and Named / PH timers have a **👥** button: **Share with** your guild puts the timer in
 everyone's guild menu, and **Others can control it** (on to start with) lets them start, pause and adjust it and log kills. What
 they do shows on yours within a few seconds, and kills they log go into your kill history, so the respawn estimate and drop

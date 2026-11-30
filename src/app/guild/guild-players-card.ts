@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { BoardLink } from './board-link.service';
+import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { GuildPlayers, PLAYER_LIST_INFO, guildNameKey } from './guild-players.service';
@@ -24,13 +26,14 @@ const ACTIONS: Record<string, string> = { edit: 'Changed', approve: 'Approved', 
 /** The guild's naughty and nice lists. Anyone adds; entries show at once, and say so until an officer has approved them. */
 @Component({
   selector: 'app-guild-players-card',
-  imports: [GuildMascot],
+  imports: [GuildHeadButtons, GuildMascot],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-players-card.html',
   styleUrls: ['./guild-card.scss', './guild-players-card.scss'],
 })
 export class GuildPlayersCard extends GuildPanelBase {
   protected readonly players = inject(GuildPlayers);
+  private readonly board = inject(BoardLink);
   protected readonly INFO = PLAYER_LIST_INFO;
   protected readonly LISTS: readonly PlayerList[] = ['naughty', 'nice'];
 
@@ -189,8 +192,8 @@ export class GuildPlayersCard extends GuildPanelBase {
       const ok = await this.confirm.ask(`Move ${p.name}?`, `${p.name} is on your own ${PLAYER_LIST_INFO[had.kind].name} list. Move them to your ${PLAYER_LIST_INFO[p.list].name} list?`, 'Move', 'primary');
       if (!ok) return;
     }
-    this.store.addPlayer(p.list, p.name);
-    if (!this.store.findPlayer(p.name)?.entry.note) this.store.setPlayerNote(p.list, p.name, p.reason);
+    if (!this.guild.ownTab) this.store.copyPlayer(p.list, p.name, p.reason);
+    else if (!(await this.board.ask({ do: 'player', list: p.list, name: p.name, note: p.reason }))) return this.show('Open your board in another tab first');
     this.show(`Now on your own ${PLAYER_LIST_INFO[p.list].name} list`);
   }
 }

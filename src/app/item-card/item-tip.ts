@@ -191,8 +191,14 @@ export class ItemTipLayer {
       if (left + card.width > vw - 8) left = f.left - gap - card.width;
       // No room on either side of the panel: beside the name instead.
       if (left < 8) left = a.right + gap + card.width <= vw - 8 ? a.right + gap : a.left - gap - card.width;
+      let top = a.top - 6;
+      if (left < 8) {
+        // Nor beside the name: under it, or above it near the bottom of the window, so it never covers what's pointed at.
+        left = a.left + 24;
+        top = a.bottom + 6 + card.height <= vh - 8 ? a.bottom + 6 : a.top - 6 - card.height;
+      }
       left = Math.max(8, Math.min(left, vw - card.width - 8));
-      const top = Math.max(8, Math.min(a.top - 6, vh - card.height - 8));
+      top = Math.max(8, Math.min(top, vh - card.height - 8));
       const next = { left: Math.round(left), top: Math.round(top), placed: true };
       const cur = this.pos();
       if (cur.left !== next.left || cur.top !== next.top || !cur.placed) this.pos.set(next);

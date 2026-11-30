@@ -1,10 +1,10 @@
 <div class="card">
-  <div class="head drag-handle" title="Drag to move">
+  <div class="head drag-handle" [attr.title]="guild.ownTab ? null : 'Drag to move'">
     <span class="grip">⠿</span>
     <app-guild-mascot art="bank" [size]="26" />
     <span class="name">@if (!guild.style()) {🏦 }Guild Bank</span>
     <button class="icon" (click)="load()" title="Refresh">↻</button>
-    <button class="icon" (click)="store.toggleGuildPanel('bank')" title="Hide (show it again from the guild menu)">✕</button>
+    <app-guild-head-buttons kind="bank" />
   </div>
 
   <div class="bar">

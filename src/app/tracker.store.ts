@@ -2,6 +2,7 @@ import { LEVEL_CAP } from './level-range/level-range';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AlertsService } from './alerts.service';
 import { PANEL_MIN, PANEL_SIZE, Rect, findFreeSpot, overlaps, sizeOf } from './layout';
+import { OWN_TAB } from './guild/own-tab';
 import { GRID } from './layout';
 import { gearClassName } from './gear/gear';
 import { dotWikiUrl } from './site-links/site-urls';
@@ -1067,13 +1068,17 @@ export class TrackerStore {
   private readonly buffFaded = new Set<string>();
 
   constructor() {
+    effect(() => applyTheme(themeById(this.theme())));
+    if (OWN_TAB) {
+      this.follow();
+      return;
+    }
     this.load();
     this.settleCamps();
     this.placeUnplaced();
     this.repairOverlaps();
     this.primeAlerts();
     effect(() => this.save());
-    effect(() => applyTheme(themeById(this.theme())));
     setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -2548,6 +2553,12 @@ export class TrackerStore {
     return found ? 'moved' : 'added';
   }
 
+  /** Puts someone on a list, with a note unless there's one already. */
+  copyPlayer(kind: PlayerListKind, name: string, note: string): void {
+    this.addPlayer(kind, name);
+    if (!this.findPlayer(name)?.entry.note) this.setPlayerNote(kind, name, note);
+  }
+
   /** Removes a player; returns the entry so it can be restored (undo). */
   removePlayer(kind: PlayerListKind, name: string): PlayerEntry | null {
     const key = playerKey(name);
@@ -2824,6 +2835,30 @@ export class TrackerStore {
     this.buffSets.set(state.buffSets);
     this.soundOn.set(state.soundOn);
     this.theme.set(state.theme);
+  }
+
+  /**
+   * A guild panel in its own tab. The board's tab keeps and saves what's yours; this only looks, at the little these
+   * panels show of it (your look, your lists and your items), and looks again whenever the board saves. Nothing here is
+   * ever saved, and there are no timers to run or sound.
+   */
+  private follow(): void {
+    const look = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const state = raw ? normalizeState(JSON.parse(raw)) : null;
+        if (!state) return;
+        this.players.set(state.players);
+        this.customItems.set(state.customItems);
+        this.theme.set(state.theme);
+      } catch {
+        // Corrupt or unavailable storage: the panel works without.
+      }
+    };
+    look();
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) look();
+    });
   }
 
   private save(): void {

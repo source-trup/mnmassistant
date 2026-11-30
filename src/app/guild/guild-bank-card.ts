@@ -26,6 +26,7 @@ import {
   type StatFilter,
   type StatKey,
 } from './bank-ledger';
+import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { GuildError, newRequestId } from './guild.service';
@@ -72,7 +73,7 @@ const CHOICES = 30;
 /** The guild bank's ledger: what it holds, where, and what each thing is; and its permanent history. */
 @Component({
   selector: 'app-guild-bank-card',
-  imports: [GuildMascot, ItemTip],
+  imports: [GuildHeadButtons, GuildMascot, ItemTip],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-bank-card.html',
   styleUrls: ['./guild-card.scss', './guild-bank-card.scss'],
@@ -429,10 +430,8 @@ export class GuildBankCard extends GuildPanelBase {
     }, this.formError);
   }
 
-  /** Opens the Requests panel with this item filled in. */
   protected request(item: string): void {
-    this.guild.requestDraft.set({ item });
-    this.store.openGuildPanel('requests');
+    this.guild.requestItem(item);
   }
 
   /** The history of one item. */

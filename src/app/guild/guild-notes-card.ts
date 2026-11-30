@@ -1,4 +1,5 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { GuildError, newRequestId } from './guild.service';
@@ -18,7 +19,7 @@ interface Draft {
 /** The guild's notes, and (for those allowed) the leaders' own. */
 @Component({
   selector: 'app-guild-notes-card',
-  imports: [GuildMascot],
+  imports: [GuildHeadButtons, GuildMascot],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-notes-card.html',
   styleUrl: './guild-card.scss',
@@ -52,6 +53,12 @@ export class GuildNotesCard extends GuildPanelBase {
 
   constructor() {
     super('notes');
+    if (this.guild.ownTab) {
+      // Closing the tab, or following a link out of it, with something unsaved: the browser asks first.
+      const ask = (e: BeforeUnloadEvent) => this.dirty() && e.preventDefault();
+      window.addEventListener('beforeunload', ask);
+      inject(DestroyRef).onDestroy(() => window.removeEventListener('beforeunload', ask));
+    }
   }
 
   protected async fetch(): Promise<void> {

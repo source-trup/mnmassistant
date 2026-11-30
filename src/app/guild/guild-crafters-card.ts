@@ -1,5 +1,7 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { parseChecklist } from '../note-card/checklist-parse';
+import { BoardLink } from './board-link.service';
+import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { newRequestId } from './guild.service';
@@ -34,12 +36,13 @@ interface Form {
 /** Who in the guild can make what: skills and levels, things they feature, and how those are made. */
 @Component({
   selector: 'app-guild-crafters-card',
-  imports: [GuildMascot],
+  imports: [GuildHeadButtons, GuildMascot],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-crafters-card.html',
   styleUrl: './guild-card.scss',
 })
 export class GuildCraftersCard extends GuildPanelBase {
+  private readonly board = inject(BoardLink);
   protected readonly SKILLS = CRAFT_SKILLS;
   protected readonly crafters = signal<Crafter[] | null>(null);
   protected readonly members = signal<{ id: string; name: string }[]>([]);
@@ -106,8 +109,10 @@ export class GuildCraftersCard extends GuildPanelBase {
   }
 
   /** A checklist of your own, with what this takes to make. */
-  protected toChecklist(i: CraftItem): void {
-    this.store.addChecklist(i.item, i.recipe.map((r) => ({ text: r.text, qty: r.qty })));
+  protected async toChecklist(i: CraftItem): Promise<void> {
+    const items = i.recipe.map((r) => ({ text: r.text, qty: r.qty }));
+    if (!this.guild.ownTab) this.store.addChecklist(i.item, items);
+    else if (!(await this.board.ask({ do: 'checklist', title: i.item, items }))) return this.show('Open your board in another tab first');
     this.show('Added a checklist to your board');
   }
 

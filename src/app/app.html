@@ -59,6 +59,7 @@
       <span class="menu-title">{{ guild.current()?.name }}</span>
     </div>
     @for (t of guildTools(); track t.kind) {
+      <span class="tool-row">
       <button class="item" [class.on]="t.shown" [attr.aria-pressed]="t.shown" (click)="t.toggle(); guildMenu.hidePopover()" [title]="t.shown ? 'Showing: click to hide' : 'Click to show'">
         <span class="ic" aria-hidden="true">
           @if (guild.style()) {
@@ -76,6 +77,8 @@
         }
         <span class="check" aria-hidden="true">{{ t.shown ? '✓' : '' }}</span>
       </button>
+      <a class="own-tab" [href]="t.href" target="_blank" rel="noopener" (click)="guildMenu.hidePopover()" [attr.aria-label]="'Open ' + t.label + ' in its own tab'" title="Open in its own tab (a link you can bookmark)">↗</a>
+      </span>
     }
     @if (sharedTimers().length) {
       <hr />

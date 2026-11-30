@@ -1,6 +1,7 @@
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { ItemTip } from '../item-card/item-tip';
 import { bankCard, ledgerOf } from './bank-ledger';
+import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { newRequestId } from './guild.service';
@@ -27,7 +28,7 @@ interface Answer {
 /** Asking for things from the guild bank. Officers see everyone's and answer them; others see their own. */
 @Component({
   selector: 'app-guild-requests-card',
-  imports: [GuildMascot, ItemTip],
+  imports: [GuildHeadButtons, GuildMascot, ItemTip],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-requests-card.html',
   styleUrl: './guild-card.scss',
