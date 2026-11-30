@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ConfirmService } from '../confirm.service';
 import { PriceService } from '../prices/price.service';
 import { TrackerStore } from '../tracker.store';
+import { GuildMascot } from './guild-mascot';
 import { GuildError, GuildService, newRequestId } from './guild.service';
 import { LIMITS, type Bank, type BankAction, type BankLocation, type BankMove, type BankMovesPage } from './shared/types';
 
@@ -26,6 +27,8 @@ interface Row {
 /** The guild bank: what it holds and where, its permanent history, and (for officers) every change to it. */
 @Component({
   selector: 'app-guild-bank-card',
+  imports: [GuildMascot],
+  host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-bank-card.html',
   styleUrl: './guild-card.scss',
 })

@@ -296,9 +296,37 @@ h1 {
 /* The guild's menu, under its tile in the toolbar. */
 .guild-btn {
   anchor-name: --guild-btn;
+
+  /* A light edge, so a dark mascot doesn't sink into a dark header. */
+  app-guild-mascot {
+    filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.7)) drop-shadow(0 0 4px color-mix(in srgb, var(--bone) 35%, transparent));
+  }
 }
 .guild-menu {
   position-anchor: --guild-btn;
+
+  .guild-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  &.guild-styled {
+    border-left: 3px solid var(--accent-2);
+    background:
+      radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 60%),
+      var(--dialog-bg);
+
+    .menu-title {
+      padding-left: 0;
+      font-size: 1.02rem;
+      letter-spacing: 0.08em;
+      color: var(--bone);
+      text-shadow: 0 0 14px var(--accent-2);
+    }
+    .ic {
+      width: 30px;
+    }
+  }
 
   @supports (position-anchor: --a) {
     position-try-fallbacks: flip-inline;

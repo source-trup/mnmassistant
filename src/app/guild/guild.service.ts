@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TrackerStore } from '../tracker.store';
 import { guildApiUrl } from './guild-config';
+import { guildStyleOf, guildVars } from './guild-style';
 import type { ApiError, Me, Permission } from './shared/types';
 
 const TOKEN_KEY = 'mnm-assistant.guild';
@@ -60,6 +61,9 @@ export class GuildService {
   readonly current = computed(() => this.me()?.guilds[0] ?? null);
   /** Stays the same across refreshes, unlike current(). */
   readonly guildId = computed(() => this.current()?.id ?? '');
+  /** The guild's own look for its panels and menu, if it has one, and that look's colors. */
+  readonly style = computed(() => guildStyleOf(this.guildId()));
+  readonly styleVars = computed(() => guildVars(this.style()));
   /** Your name in the guild's Discord server. */
   readonly myName = computed(() => this.current()?.memberName || (this.me()?.name ?? ''));
   readonly memberId = computed(() => this.current()?.memberId ?? '');

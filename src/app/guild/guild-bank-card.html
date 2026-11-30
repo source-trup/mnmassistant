@@ -1,7 +1,8 @@
 <div class="card">
   <div class="head drag-handle" title="Drag to move">
     <span class="grip">⠿</span>
-    <span class="name">🏦 Guild Bank</span>
+    <app-guild-mascot art="bank" [size]="26" />
+    <span class="name">@if (!guild.style()) {🏦 }Guild Bank</span>
     <button class="icon" (click)="load()" title="Refresh">↻</button>
     <button class="icon" (click)="store.toggleGuildPanel('bank')" title="Hide (show it again from the toolbar)">✕</button>
   </div>
@@ -128,6 +129,7 @@
             } @else if (search() || place()) {
               Nothing matches.
             } @else {
+              <app-guild-mascot class="big" art="bank" [size]="96" />
               The bank is empty.
             }
           </li>
@@ -188,6 +190,7 @@
     }
   }
 
+  <app-guild-mascot class="corner" art="bank" [size]="72" />
   <div class="foot">
     @if (bank(); as b) {
       <span>{{ rows().length }} {{ rows().length === 1 ? 'item' : 'items' }} · {{ b.locations.length }} {{ b.locations.length === 1 ? 'location' : 'locations' }}</span>

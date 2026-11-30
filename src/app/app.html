@@ -33,12 +33,18 @@
     @if (guildTools().length) {
       <span class="tool-wrap guild" [class.open]="guildMenuOpen()">
         <button class="tool guild-btn" [class.on]="guildPanelOpen()" popovertarget="guild-menu" aria-haspopup="true" aria-describedby="tool-tip-guild">
-          <span class="ic" aria-hidden="true">🌑</span>
+          <span class="ic" aria-hidden="true">
+            @if (guild.style()) {
+              <app-guild-mascot [size]="24" />
+            } @else {
+              🌑
+            }
+          </span>
           <span class="cap" aria-hidden="true"><span class="cap-name">{{ guild.current()?.name }}</span> ▾</span>
           <span class="tl">{{ guild.current()?.name }} guild panels</span>
         </button>
         <span class="tool-tip" role="tooltip" id="tool-tip-guild">
-          <b>🌑 {{ guild.current()?.name }}</b>
+          <b>{{ guild.current()?.name }}</b>
           <span>Your guild's panels: {{ guildToolNames() }}.</span>
           <small>Click to choose</small>
         </span>
@@ -47,11 +53,20 @@
   </nav>
 
   <!-- The guild's menu. Beside the toolbar rather than in it, so it can be placed freely. -->
-  <div #guildMenu id="guild-menu" class="menu anchored guild-menu" popover (toggle)="onGuildMenuToggle($event)">
-    <span class="menu-title">{{ guild.current()?.name }}</span>
+  <div #guildMenu id="guild-menu" class="menu anchored guild-menu" popover [class.guild-styled]="!!guild.style()" [style]="guild.styleVars()" (toggle)="onGuildMenuToggle($event)">
+    <div class="guild-head">
+      <app-guild-mascot [size]="44" />
+      <span class="menu-title">{{ guild.current()?.name }}</span>
+    </div>
     @for (t of guildTools(); track t.kind) {
       <button class="item" [class.on]="t.shown" [attr.aria-pressed]="t.shown" (click)="t.toggle(); guildMenu.hidePopover()" [title]="t.shown ? 'Showing: click to hide' : 'Click to show'">
-        <span class="ic" aria-hidden="true">{{ t.icon }}</span>
+        <span class="ic" aria-hidden="true">
+          @if (guild.style()) {
+            <app-guild-mascot [art]="t.art" [size]="30" />
+          } @else {
+            {{ t.icon }}
+          }
+        </span>
         <span class="txt">
           <span class="nm">{{ t.label }}</span>
           <span class="sub">{{ t.hint }}</span>

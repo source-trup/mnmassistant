@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ConfirmService } from '../confirm.service';
 import { PriceService } from '../prices/price.service';
 import { TrackerStore } from '../tracker.store';
+import { GuildMascot } from './guild-mascot';
 import { GuildError, GuildService, newRequestId } from './guild.service';
 import { eachCopper, exactCoin, parseCoin } from './shared/money';
 import { LIMITS, type Sale, type SaleChange, type SaleKind, type SalesPage } from './shared/types';
@@ -24,6 +25,8 @@ interface Form {
 /** Guild members' sales and purchases: enter yours, look through everyone's, and (for officers) correct them. */
 @Component({
   selector: 'app-guild-sales-card',
+  imports: [GuildMascot],
+  host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-sales-card.html',
   styleUrl: './guild-card.scss',
 })

@@ -22,6 +22,7 @@ import { WikiCard } from './community-wiki/wiki-card';
 import { WishlistCard } from './wishlist/wishlist-card';
 import { GearCard } from './gear/gear-card';
 import { GuildBankCard } from './guild/guild-bank-card';
+import { GuildMascot } from './guild/guild-mascot';
 import { GuildSalesCard } from './guild/guild-sales-card';
 import { GuildService, PRETEND_RANKS } from './guild/guild.service';
 import { QuickGuide } from './quick-guide/quick-guide';
@@ -108,7 +109,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -166,7 +167,7 @@ export class App {
     const s = this.store;
     const access = s.guildAccess();
     const panels = s.guildPanels();
-    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, icon, label, hint, shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
+    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: kind, icon, label, hint, shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
     return [
       tool('sales', '🤝', 'Guild Sales', "Members' sales and purchases"),
       tool('bank', '🏦', 'Guild Bank', 'What it holds, where, and its history'),

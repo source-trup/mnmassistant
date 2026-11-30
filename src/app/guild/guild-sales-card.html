@@ -1,7 +1,8 @@
 <div class="card">
   <div class="head drag-handle" title="Drag to move">
     <span class="grip">⠿</span>
-    <span class="name">🤝 Guild Sales</span>
+    <app-guild-mascot art="sales" [size]="26" />
+    <span class="name">@if (!guild.style()) {🤝 }Guild Sales</span>
     <button class="icon" (click)="load()" title="Refresh">↻</button>
     <button class="icon" (click)="store.toggleGuildPanel('sales')" title="Hide (show it again from the toolbar)">✕</button>
   </div>
@@ -152,6 +153,7 @@
         } @else if (item() || kind() || member()) {
           No sales match.
         } @else {
+          <app-guild-mascot class="big" art="sales" [size]="96" />
           No sales yet. Use ＋ Enter, or /sale in Discord.
         }
       </li>
@@ -161,6 +163,7 @@
     }
   </ul>
 
+  <app-guild-mascot class="corner" art="sales" [size]="72" />
   <div class="foot">
     @if (page(); as p) {
       <span title="Everything that matches, not just what's on screen">Sold {{ p.totals.sold.count }} · <b>{{ coin(p.totals.sold.copper) }}</b></span>

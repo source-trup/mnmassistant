@@ -51,6 +51,24 @@
   --grid-dot: color-mix(in srgb, var(--spirit) 10%, var(--bg));
   --grid-dot-strong: color-mix(in srgb, var(--spirit) 32%, var(--bg));
 }
+/*
+ * A guild's own look (guild-style.ts), on its panels and menu only. Variables worked out from others are worked out where
+ * they're declared, so the ones above have to be declared again here to follow the guild's base colors.
+ */
+.guild-styled {
+  color: var(--text);
+  --panel: color-mix(in srgb, var(--surface) 93%, transparent);
+  --panel-2: color-mix(in srgb, var(--surface) 88%, var(--bone));
+  --button-bg: color-mix(in srgb, var(--bone) 7%, transparent);
+  --input-bg: color-mix(in srgb, var(--bg) 88%, var(--surface));
+  --dialog-bg: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  --border: color-mix(in srgb, var(--bone) 17%, transparent);
+  --title-glow: color-mix(in srgb, var(--accent-2) 55%, transparent);
+  --icon: color-mix(in srgb, var(--spirit) 45%, var(--muted));
+  --spirit-soft: color-mix(in srgb, var(--spirit) 15%, transparent);
+  --spirit-line: color-mix(in srgb, var(--spirit) 55%, transparent);
+  --card-glow: color-mix(in srgb, var(--accent-2) 14%, transparent);
+}
 * {
   box-sizing: border-box;
 }

@@ -470,6 +470,10 @@ when open). Everyone else's app is unchanged.
 | **🤝 Guild Sales** | Members' sales and purchases: item, how many, total price, who, and optionally the character, the other person, the date and a note. **＋ Enter** adds yours; **Undo** takes back one you entered. Filter by item, sold or bought, and member; the totals cover everything that matches. Officers can also edit, remove and restore, see what was changed (📜), and enter sales for others. |
 | **🏦 Guild Bank** | What the bank holds and where, and a permanent **History** of every change. Officers add, take out, move and correct items, and manage **Locations**. |
 
+A guild can have its own look: colors and a mascot on its panels and menu, while the rest of the app keeps your theme.
+The mascot keeps still until you use the panel, and always if your computer is set to show less motion. Looks are in
+`src/app/guild/guild-style.ts`, with their pictures in `public/guild/`.
+
 Prices need units (`2g 35s`), because a bare number could mean anything. The same things can be done from Discord with
 **/sale** and **/bank**.
 

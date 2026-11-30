@@ -353,6 +353,61 @@ test.describe('the guild menu', () => {
   });
 });
 
+test.describe("the guild's own look", () => {
+  test('its colors are on its panels and menu, and nowhere else', async ({ page }) => {
+    await withServer(page, pretendServer());
+    await signInAs(page, 'Council');
+    await toolButton(page, 'Wiki').click();
+    const accent = (sel: string) => page.locator(sel).evaluate((e) => getComputedStyle(e).getPropertyValue('--spirit').trim());
+    expect(await accent('app-guild-sales-card')).toBe('#3fd8e4');
+    expect(await accent('#guild-menu')).toBe('#3fd8e4');
+    for (const other of ['app-wiki-card', 'header', 'body']) expect(await accent(other), other).not.toBe('#3fd8e4');
+    // Colors worked out from the base ones follow, too.
+    const soft = (sel: string) => page.locator(sel).evaluate((e) => getComputedStyle(e).getPropertyValue('--spirit-soft'));
+    expect(await soft('app-guild-sales-card')).not.toBe(await soft('app-wiki-card'));
+  });
+
+  test('the mascot is still until you use the panel, then moves; never for people who prefer less motion', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => r.url().includes('/guild/darkness/') && asked.push(r.url().split('/').pop()!));
+    await withServer(page, pretendServer());
+    await signInAs(page, 'Council');
+    const head = sales(page).locator('.head app-guild-mascot');
+    await page.mouse.move(1650, 950);
+    await expect(head.locator('.still')).toBeVisible();
+    await expect(head.locator('.moving')).toHaveCount(0);
+    expect(asked.filter((f) => f === 'mug.webp')).toEqual([]); // not even downloaded
+
+    await sales(page).locator('.card').hover();
+    await expect(head.locator('.moving')).toBeVisible();
+    await expect(head.locator('.still')).not.toBeVisible();
+    await page.mouse.move(1650, 950);
+    await expect(head.locator('.moving')).toHaveCount(0);
+    await expect(head.locator('.still')).toBeVisible();
+    // Working in it with the keyboard counts as using it.
+    await sales(page).getByLabel('Find an item').focus();
+    await expect(head.locator('.moving')).toBeVisible();
+    await page.locator('body').evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect(head.locator('.moving')).toHaveCount(0);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await sales(page).locator('.card').hover();
+    await page.waitForTimeout(300);
+    await expect(head.locator('.moving')).toHaveCount(0);
+  });
+
+  test('the mascot never takes a click or hides a row', async ({ page }) => {
+    await withServer(page, pretendServer());
+    await signInAs(page, 'Council');
+    await enterSale(page, 'Wool', '1', '1g');
+    await expect(sales(page).locator('.big img')).toHaveCount(0);
+    for (const m of await sales(page).locator('app-guild-mascot').all()) expect(await m.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+    const corner = sales(page).locator('.corner');
+    await expect(corner.locator('.still, .moving').first()).toBeAttached();
+    expect(await corner.evaluate((e) => getComputedStyle(e).zIndex)).toBe('-1');
+  });
+});
+
 test.describe('guild panels on the board', () => {
   test('the toolbar stays on one row with the guild tools too, and refits as they come and go', async ({ page }) => {
     await withServer(page, pretendServer());
