@@ -125,13 +125,15 @@ export async function timerOp(ctx: Ctx, me: Member, id: string, v: Record<string
       const had = await ctx.db.prepare('SELECT 1 FROM shared_timer_kills WHERE guild_id = ?1 AND request_id = ?2').bind(me.guildId, rid).first();
       if (had) return t;
       const next = { ...t, endsAt: ctx.now + t.durationMs, pausedMs: null, ph: t.ph + (op === 'ph' ? 1 : 0), named: t.named + (op === 'named' ? 1 : 0), phSince: op === 'ph' ? t.phSince + 1 : 0 };
-      const done = await tryWrite(ctx, me, t, t.version, next, [
+      // The kill is logged only if this very change took effect.
+      const change = crypto.randomUUID();
+      const done = await tryWrite(ctx, me, t, t.version, next, change, [
         ctx.db
           .prepare(
             `INSERT INTO shared_timer_kills (guild_id, timer_id, type, at, member_id, request_id)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6 FROM shared_timers WHERE id = ?2 AND version = ?7 AND updated_by = ?5 AND updated_at = ?4`,
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6 FROM shared_timers WHERE id = ?2 AND last_op = ?7`,
           )
-          .bind(me.guildId, id, op, ctx.now, me.id, rid, t.version + 1),
+          .bind(me.guildId, id, op, ctx.now, me.id, rid, change),
       ]);
       if (done) return done;
     } else {
@@ -180,15 +182,15 @@ async function write(ctx: Ctx, me: Member, t: SharedTimer, version: number, s: T
 }
 
 /** Null when it has moved on from that version. */
-async function tryWrite(ctx: Ctx, me: Member, t: SharedTimer, version: number, s: TimerState, more: D1PreparedStatement[] = []): Promise<SharedTimer | null> {
+async function tryWrite(ctx: Ctx, me: Member, t: SharedTimer, version: number, s: TimerState, change: string = crypto.randomUUID(), more: D1PreparedStatement[] = []): Promise<SharedTimer | null> {
   const [done] = await ctx.db.batch([
     ctx.db
       .prepare(
         `UPDATE shared_timers SET name = ?4, duration_ms = ?5, ends_at = ?6, paused_ms = ?7, repeat = ?8, warn_ms = ?9, ph = ?10, named = ?11, ph_since = ?12,
-           version = version + 1, updated_at = ?13, updated_by = ?14
+           version = version + 1, updated_at = ?13, updated_by = ?14, last_op = ?15
          WHERE guild_id = ?1 AND id = ?2 AND version = ?3 AND ended_at IS NULL`,
       )
-      .bind(me.guildId, t.id, version, s.name, s.durationMs, s.endsAt, s.pausedMs, s.repeat ? 1 : 0, s.warnMs, s.ph, s.named, s.phSince, ctx.now, me.id),
+      .bind(me.guildId, t.id, version, s.name, s.durationMs, s.endsAt, s.pausedMs, s.repeat ? 1 : 0, s.warnMs, s.ph, s.named, s.phSince, ctx.now, me.id, change),
     ...more,
   ]);
   return done.meta.changes ? timerById(ctx, me, t.id) : null;

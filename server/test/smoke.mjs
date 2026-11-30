@@ -16,7 +16,7 @@ const api = (token, method, path, body) => call(method, `/api/guilds/demo/${path
 
 const member = await login('Smoke Member', 'role-member');
 const officer = await login('Smoke Officer', 'role-captain');
-assert.deepEqual((await call('GET', '/api/me', member)).body.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view']);
+assert.deepEqual((await call('GET', '/api/me', member)).body.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit']);
 
 const sale = { requestId: rid(), kind: 'sold', item: 'Iron Ore', quantity: 3, totalCopper: 23512 };
 const twice = await Promise.all([api(member, 'POST', 'sales', sale), api(member, 'POST', 'sales', sale)]);
@@ -43,3 +43,28 @@ assert.equal((await api(member, 'POST', 'bank/moves', { requestId: rid(), action
 assert.equal((await call('POST', '/discord/interactions', null, { type: 1 })).status, 401);
 assert.equal((await call('GET', '/api/me', null)).status, 401);
 console.log('smoke: all good');
+
+// Timers, crafters, requests and notes.
+const council = await login('Smoke Council', 'role-council');
+const p0 = (await api(member, 'GET', 'pulse')).body;
+assert.ok(Math.abs(p0.now - Date.now()) < 10_000);
+const st = (await api(member, 'POST', 'timers', { requestId: rid(), kind: 'camp', name: 'Smoke', durationMs: 60_000 })).body;
+const presses = await Promise.all(Array.from({ length: 4 }, () => api(officer, 'POST', `timers/${st.id}/op`, { op: 'ph', requestId: rid() })));
+const counted = (await api(member, 'GET', 'pulse')).body.timers.find((t) => t.id === st.id);
+assert.equal(counted.ph, presses.filter((r) => r.status === 200).length);
+assert.equal(counted.kills.length, counted.ph);
+assert.equal((await api(member, 'DELETE', `timers/${st.id}`)).status, 200);
+const cr = (await api(member, 'POST', 'crafters', { requestId: rid(), name: 'Smoke', skills: [{ skill: 'Smithing', level: 5 }] })).body;
+assert.equal((await api(officer, 'DELETE', `crafters/${cr.id}`)).status, 200);
+const loc2 = (await api(officer, 'POST', 'bank/locations', { name: `${name} 2` })).body.id;
+await api(officer, 'POST', 'bank/moves', { requestId: rid(), action: 'add', item: `${name} r`, count: 5, locationId: loc2 });
+const rq = (await api(member, 'POST', 'requests', { requestId: rid(), item: `${name} r`, count: 3 })).body;
+await Promise.all([officer, council].map((t) => api(t, 'POST', `requests/${rq.id}/decide`, { decision: 'approved', locationId: loc2 })));
+assert.equal((await api(member, 'GET', 'bank')).body.stock.find((s) => s.locationId === loc2).count, 2);
+const nt = (await api(council, 'POST', 'notes', { requestId: rid(), scope: 'leaders', title: 'Smoke', body: 'x' })).body;
+assert.equal((await api(officer, 'GET', `notes/${nt.id}`)).status, 404);
+assert.equal((await api(council, 'PATCH', `notes/${nt.id}`, { version: 1, body: 'y' })).body.version, 2);
+assert.equal((await api(council, 'DELETE', `notes/${nt.id}`)).status, 200);
+const p1 = (await api(member, 'GET', 'pulse')).body;
+for (const a of ['bank', 'crafters', 'requests', 'notes']) assert.ok(p1.revs[a] > (p0.revs[a] ?? 0), a);
+console.log('smoke: new features good');

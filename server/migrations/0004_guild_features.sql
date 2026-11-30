@@ -35,6 +35,7 @@ CREATE TABLE shared_timers (
   ended_at INTEGER,
   ended_by TEXT REFERENCES members(id),
   request_id TEXT NOT NULL,
+  last_op TEXT NOT NULL DEFAULT '', -- the id of the change that last took effect
   UNIQUE (guild_id, request_id),
   CHECK (ends_at IS NULL OR paused_ms IS NULL)
 );

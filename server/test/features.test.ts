@@ -118,6 +118,13 @@ describe('shared timers', () => {
     const now = (await pulse(s, r.member)).timers[0];
     assert.deepEqual([now.ph, now.named, now.phSince, now.endsAt], [7, 1, 5, s.now + 6 * MIN]);
     assert.deepEqual(now.kills.map((k: any) => k.type), ['ph', 'ph', 'ph']);
+    // Even by one person, in the very same millisecond.
+    s.d1.overlap = true;
+    const burst = await Promise.all(Array.from({ length: 4 }, () => s.api(r.veteran, 'POST', `timers/${t.id}/op`, { op: 'ph', requestId: s.rid() })));
+    const ok = burst.filter((x) => x.status === 200).length;
+    assert.ok(ok >= 2);
+    const busy = (await pulse(s, r.member)).timers[0];
+    assert.deepEqual([busy.ph, busy.kills.length], [7 + ok, 3 + ok]);
     await s.api(r.veteran, 'POST', `timers/${t.id}/op`, { op: 'named', requestId: s.rid() });
     const after = (await pulse(s, r.member)).timers[0];
     assert.deepEqual([after.named, after.phSince, after.kills.at(-1).type], [2, 0, 'named']);

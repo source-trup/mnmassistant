@@ -38,6 +38,8 @@ class Statement {
 
 export class FakeD1 {
   db = new DatabaseSync(':memory:');
+  /** Makes writes take a moment, so requests sent together overlap: each reads before any has written, as can really happen. */
+  overlap = false;
   constructor() {
     this.db.exec('PRAGMA foreign_keys = ON');
     // Run from server/ (its own tests) or from the repo (the app's browser tests).
@@ -48,6 +50,7 @@ export class FakeD1 {
     return new Statement(this.db, sql);
   }
   async batch(stmts: Statement[]) {
+    if (this.overlap) await new Promise((r) => setTimeout(r, 5));
     this.db.exec('BEGIN');
     try {
       const out = stmts.map((s) => s.exec());
