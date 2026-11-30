@@ -74,6 +74,14 @@ await Promise.all([officer, council].map((t) => api(t, 'POST', `players/${pl.id}
 assert.equal((await api(member, 'PATCH', `players/${pl.id}`, { version: 1, reason: 'changed' })).body.reviewed, null);
 assert.deepEqual((await api(council, 'GET', `players/${pl.id}/history`)).body.map((h) => h.action), ['edit', 'approve']);
 assert.equal((await api(member, 'DELETE', `players/${pl.id}`)).status, 200);
+const made = { item: `${name} crown`, version: 0, facts: { slots: ['head'], stats: { wis: 9 } } };
+assert.equal((await api(member, 'POST', 'bank/items', made)).status, 403);
+assert.deepEqual((await Promise.all([api(officer, 'POST', 'bank/items', made), api(officer, 'POST', 'bank/items', made)])).map((r) => r.status), [200, 200]);
+assert.equal((await api(council, 'POST', 'bank/items', { ...made, facts: { stats: { wis: 1 } } })).status, 409);
+await api(officer, 'POST', 'bank/moves', { requestId: rid(), action: 'add', item: made.item, count: 1, locationId: loc2 });
+const crown = (await api(member, 'GET', 'bank')).body.items.find((i) => i.item === made.item);
+assert.deepEqual([JSON.parse(crown.own).stats.wis, crown.version], [9, 1]);
+assert.equal((await api(member, 'GET', `lookup?q=${encodeURIComponent(made.item)}`)).body[0].item, made.item);
 const p1 = (await api(member, 'GET', 'pulse')).body;
 for (const a of ['bank', 'crafters', 'requests', 'notes', 'players']) assert.ok(p1.revs[a] > (p0.revs[a] ?? 0), a);
 console.log('smoke: new features good');

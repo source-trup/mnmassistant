@@ -315,7 +315,7 @@ function normalizeWikiPanel(raw: any): WikiPanel {
 
 function defaultGuildPanels(): Record<GuildPanelKind, GuildPanel> {
   const panel = (kind: GuildPanelKind, shown = false): GuildPanel => ({ kind, shown, ...PANEL_SIZE.guild, ...UNPLACED });
-  return { sales: panel('sales', true), bank: panel('bank'), crafters: panel('crafters'), requests: panel('requests'), notes: panel('notes'), players: { ...panel('players'), w: 32 } }; // wide enough for both lists side by side
+  return { sales: panel('sales', true), bank: { ...panel('bank'), w: 34 }, crafters: panel('crafters'), requests: panel('requests'), notes: panel('notes'), players: { ...panel('players'), w: 32 } }; // wide enough for both lists side by side
 }
 
 function normalizeGuildPanels(raw: any): Record<GuildPanelKind, GuildPanel> {

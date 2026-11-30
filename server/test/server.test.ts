@@ -181,7 +181,7 @@ describe('who may do what', () => {
     assert.equal((await s.api(theirs, 'POST', `sales/${entered.id}/remove`, {}, 'rivals')).status, 404);
     assert.equal((await s.api(theirs, 'POST', 'sales', sale(s, { memberId: entered.member.id }), 'rivals')).status, 400);
     assert.equal((await s.api(theirs, 'POST', 'bank/moves', { requestId: s.rid(), action: 'add', item: 'Silk', count: 5, locationId: loc.id }, 'rivals')).status, 400);
-    assert.deepEqual((await s.api(theirs, 'GET', 'bank', undefined, 'rivals')).body, { locations: [], stock: [] });
+    assert.deepEqual((await s.api(theirs, 'GET', 'bank', undefined, 'rivals')).body, { locations: [], stock: [], items: [], last: null });
     assert.equal((await s.api(ours, 'GET', 'bank')).body.stock[0].count, 5);
   });
 });

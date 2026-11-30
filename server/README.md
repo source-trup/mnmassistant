@@ -97,7 +97,9 @@ are left out: they come under other terms. To refresh it all:
 node scripts/update-items.ts --remote
 ```
 
-Run it when the game gets new items; every week or so is plenty, and never more than hourly.
+Run it when the game gets new items; every week or so is plenty, and never more than hourly. It's also where the Guild Bank's
+stats come from. Items a guild has used are never dropped, even if the sources drop them; a guild's own items and corrections are kept
+separately and always win.
 
 Item data is adapted from the
 [Monsters and Memories Wiki](https://monstersandmemories.miraheze.org/) through
@@ -119,6 +121,7 @@ npx wrangler secret put WEBHOOK_FEED_DARKNESS
   the roles must allow being mentioned, or the channel must be one they follow.
 - **`WEBHOOK_FEED_…`**: what goes in and out of the bank, and answers to requests.
 
+Both can be the same address, to have everything in one channel. Adding them in Cloudflare's dashboard (as secrets) works too.
 Without one, that alert is simply off. Posts mention nobody but those roles, whatever anyone types.
 
 ## Backups

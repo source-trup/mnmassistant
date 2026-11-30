@@ -21,7 +21,9 @@ export interface ItemCard {
   recipes?: KnownRecipe[];
   /** Its page, and whose data this is. */
   url?: string;
-  from: 'wtc' | 'mnmdb' | 'both';
+  /** Where it comes from, in the guild's words. */
+  source?: string;
+  from: 'wtc' | 'mnmdb' | 'both' | 'guild';
 }
 
 /** Discord's limit for one suggestion. */
@@ -31,6 +33,7 @@ const SEPARATOR = ' · ';
 const COLOR = 0x66f2ae;
 
 const CREDIT: Record<ItemCard['from'], string> = {
+  guild: "The guild's own entry",
   wtc: 'Adapted from the [M&M Wiki](https://monstersandmemories.miraheze.org/) by [Worth the Camp](https://worththecamp.com/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)',
   mnmdb: 'From [MnMdb](https://mnm-db.com/), [MIT](https://github.com/Boisteroux/mnm-tools/blob/main/LICENSE)',
   both: 'Adapted from the [M&M Wiki](https://monstersandmemories.miraheze.org/) by [Worth the Camp](https://worththecamp.com/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and from [MnMdb](https://mnm-db.com/), [MIT](https://github.com/Boisteroux/mnm-tools/blob/main/LICENSE)',
@@ -62,11 +65,6 @@ export async function itemChoices(ctx: Ctx, names: string[]): Promise<{ name: st
   return names.map((n) => ({ name: choiceName(n, labels.get(keyOf(n)) ?? ''), value: n.slice(0, CHOICE_MAX) }));
 }
 
-export async function itemEmbed(ctx: Ctx, name: string): Promise<object | null> {
-  const row = await ctx.db.prepare('SELECT name, card FROM known_items WHERE key = ?1').bind(keyOf(name)).first<{ name: string; card: string }>();
-  return row?.card ? embedOf(row.name, JSON.parse(row.card) as ItemCard) : null;
-}
-
 /** The app's item card, as near as Discord's formatting gets. */
 export function embedOf(name: string, c: ItemCard): object {
   const fact = (label: string, value: string | undefined) => (value ? [`**${label}** ${esc(value)}`] : []);
@@ -82,6 +80,7 @@ export function embedOf(name: string, c: ItemCard): object {
         ]
       : [],
     fact('Found in', c.zones?.join(', ')),
+    fact('From', c.source),
     [...fact('Crafted', c.crafted), ...fact('Materials', c.recipes?.[0]?.items.map((i) => `${i.alternative ? 'or ' : ''}${i.qty}× ${i.name}`).join(', '))],
     [`-# ${CREDIT[c.from]}`],
   ];

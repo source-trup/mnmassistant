@@ -6,7 +6,8 @@ import { HttpError, badRequest, bodyText, errorJson, forbidden, json, keyOf, not
 import { guildByDiscordId, rememberMember, type DiscordMember, type Guild, type Member } from './members.ts';
 import { addSale, editSale, listSales, removeSale, saleById, undoSale } from './sales.ts';
 import { verifyDiscord } from './crypto.ts';
-import { esc, itemChoices, itemEmbed, nameFromChoice } from './item-cards.ts';
+import { itemEmbed } from './bank-items.ts';
+import { esc, itemChoices, nameFromChoice } from './item-cards.ts';
 import { pickNames, suggestItems } from './item-names.ts';
 
 /** Slash commands. Discord sends each one here, signed, with the person's current roles. */
@@ -59,7 +60,7 @@ export async function interactions(ctx: Ctx, req: Request): Promise<Response> {
   try {
     const { guild, me } = await who(ctx, it);
     if (it.type === AUTOCOMPLETE) return json({ type: 8, data: { choices: await suggest(ctx, me, it) } });
-    if (it.type === COMMAND) return message(await command(ctx, guild, me, it), ctx);
+    if (it.type === COMMAND) return message(await command(ctx, guild, me, it), ctx, guild.id);
     if (it.type === COMPONENT) {
       const m = /^undo:([\w-]{1,64})$/.exec(it.data?.custom_id ?? '');
       if (!m) throw badRequest("That button doesn't work any more.");
@@ -85,12 +86,12 @@ async function who(ctx: Ctx, it: Interaction): Promise<{ guild: Guild; me: Membe
 }
 
 /** A reply only the person who asked can see. */
-async function message(r: Reply, ctx?: Ctx): Promise<Response> {
+async function message(r: Reply, ctx?: Ctx, guildId = ''): Promise<Response> {
   const content = r.content.length > 1900 ? `${r.content.slice(0, 1900)}…` : r.content;
   const components = r.undo ? [{ type: 1, components: [{ type: 2, style: 2, label: 'Undo', custom_id: `undo:${r.undo}` }] }] : [];
   let embeds: object[] = [];
   try {
-    const card = ctx && r.item ? await itemEmbed(ctx, r.item) : null;
+    const card = ctx && r.item ? await itemEmbed(ctx, guildId, r.item) : null;
     if (card) embeds = [card];
   } catch (e) {
     // What was asked for is already done: say so, with or without the card.

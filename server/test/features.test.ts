@@ -36,7 +36,10 @@ describe('checking in', () => {
     const t = (await s.api(r.member, 'POST', 'timers', { requestId: s.rid(), kind: 'timer', name: 'A', durationMs: MIN })).body;
     const n = (await s.api(r.member, 'POST', 'notes', { requestId: s.rid(), scope: 'all', title: 'N', body: 'x' })).body;
     const c = (await s.api(r.member, 'POST', 'crafters', { requestId: s.rid(), name: 'C' })).body;
+    const vault = (await s.api(r.council, 'POST', 'bank/locations', { name: 'Vault' })).body.id;
+    await s.api(r.council, 'POST', 'bank/moves', { requestId: s.rid(), action: 'add', item: 'Wool', count: 1, locationId: vault });
     const q = (await s.api(r.member, 'POST', 'requests', { requestId: s.rid(), item: 'Wool', count: 1 })).body;
+    assert.ok(q.id);
     const rival = await s.signIn('9', ['rival']);
     const there = (m: string, p: string, b?: unknown) => s.api(rival, m, p, b, 'rivals').then((x) => x.status);
     assert.deepEqual((await s.api(rival, 'GET', 'pulse', undefined, 'rivals')).body.timers, []);
@@ -238,13 +241,33 @@ describe('bank requests', () => {
     assert.equal((await s.api(r.member, 'GET', 'requests')).body[0].status, 'approved');
     const move = (await s.api(r.council, 'GET', 'bank/moves')).body.moves[0];
     assert.deepEqual([move.delta, move.reason], [-4, 'Request by Mem']);
-    const much = await ask(r.member, { count: 50 });
+    const given = await ask(r.member, { count: 1 });
+    const much = await ask(r.member, { count: 6 });
+    await s.api(r.council, 'POST', 'bank/moves', { requestId: s.rid(), action: 'remove', item: 'Silk', count: 2, locationId: vault }); // gone since it was asked for
     assert.equal((await s.api(r.captain, 'POST', `requests/${much.id}/decide`, { decision: 'approved', locationId: vault })).status, 409);
     assert.equal((await s.api(r.member, 'GET', 'requests')).body.find((x: any) => x.id === much.id).status, 'open');
-    assert.equal((await s.api(r.captain, 'POST', `requests/${much.id}/decide`, { decision: 'approved', locationId: vault, count: 6 })).status, 200); // part of it
+    assert.equal((await s.api(r.captain, 'POST', `requests/${much.id}/decide`, { decision: 'approved', locationId: vault, count: 4 })).status, 200); // part of it
     assert.equal(await stock(), 0);
-    const given = await ask(r.member, { count: 1 });
     assert.equal((await s.api(r.captain, 'POST', `requests/${given.id}/decide`, { decision: 'approved' })).status, 200); // no withdrawal
+  });
+
+  test('only what the bank has can be asked for, and no more than it has', async () => {
+    const { s, r, vault } = await setup();
+    const post = (more: object) => s.api(r.member, 'POST', 'requests', { requestId: s.rid(), item: 'Silk', count: 1, ...more });
+    assert.match((await post({ item: 'Wool' })).body.message, /The bank has no Wool/);
+    await s.api(r.member, 'POST', 'sales', { requestId: s.rid(), kind: 'sold', item: 'Wool', quantity: 1, totalCopper: 1 });
+    assert.equal((await post({ item: 'Wool' })).status, 409); // known to the guild, but not in the bank
+    assert.match((await post({ count: 11 })).body.message, /only has 10 Silk/);
+    // Counted across every location, however it's typed.
+    const chest = (await s.api(r.council, 'POST', 'bank/locations', { name: 'Chest' })).body.id;
+    await s.api(r.council, 'POST', 'bank/moves', { requestId: s.rid(), action: 'add', item: 'Silk', count: 5, locationId: chest });
+    const body = { requestId: s.rid(), item: ' SILK ', count: 15 };
+    const a = await s.api(r.member, 'POST', 'requests', body);
+    assert.deepEqual([a.status, a.body.item], [201, 'Silk']);
+    for (const [l, count] of [[vault, 10], [chest, 5]]) await s.api(r.council, 'POST', 'bank/moves', { requestId: s.rid(), action: 'remove', item: 'Silk', count, locationId: l });
+    assert.equal((await post({})).status, 409); // all gone
+    assert.equal((await s.api(r.member, 'POST', 'requests', body)).body.id, a.body.id); // sent again: the same request
+    assert.equal((await s.api(r.veteran, 'POST', 'requests', body)).status, 409);
   });
 
   test('Council and Captains are told in Discord, once, and nobody else is mentioned', async () => {
@@ -274,11 +297,19 @@ describe('bank requests', () => {
     const on = await setup({ WEBHOOK_FEED_DEMO: HOOK } as object);
     await on.s.settle();
     assert.match(on.s.posts[0].content, /\*\*\+10\*\* Silk · Vault \(0 → 10\) by Council/);
+    const spaced = await setup({ WEBHOOK_FEED_DEMO: ` ${HOOK}\n` } as object); // as it's easily pasted
+    await spaced.s.settle();
+    assert.deepEqual(spaced.s.posts.map((p) => p.url), [HOOK]);
+    const said: string[] = [];
+    const error = console.error;
+    console.error = (...a) => said.push(a.join(' '));
     for (const bad of ['https://evil.example/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz', 'http://discord.com/api/webhooks/1/a', 'https://discord.com.evil.example/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz', '']) {
       const x = await setup({ WEBHOOK_FEED_DEMO: bad } as object);
       await x.s.settle();
       assert.equal(x.s.posts.length, 0, bad);
     }
+    console.error = error;
+    assert.deepEqual([...new Set(said)], ["WEBHOOK_FEED_DEMO isn't a Discord webhook address"]); // and not the address
   });
 
   test('a limit on open requests; cancelling makes room', async () => {

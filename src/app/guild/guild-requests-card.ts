@@ -1,4 +1,6 @@
 import { Component, computed, effect, signal, untracked } from '@angular/core';
+import { ItemTip } from '../item-card/item-tip';
+import { bankCard, ledgerOf } from './bank-ledger';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { newRequestId } from './guild.service';
@@ -6,6 +8,8 @@ import type { Bank, BankRequest } from './shared/types';
 
 interface Form {
   requestId: string;
+  /** What's being looked for in the bank, until one is picked. */
+  find: string;
   item: string;
   count: string;
   note: string;
@@ -23,7 +27,7 @@ interface Answer {
 /** Asking for things from the guild bank. Officers see everyone's and answer them; others see their own. */
 @Component({
   selector: 'app-guild-requests-card',
-  imports: [GuildMascot],
+  imports: [GuildMascot, ItemTip],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-requests-card.html',
   styleUrl: './guild-card.scss',
@@ -38,16 +42,31 @@ export class GuildRequestsCard extends GuildPanelBase {
   protected readonly canDecide = computed(() => this.guild.can('requests.manage'));
   protected readonly shown = computed(() => (this.requests() ?? []).filter((r) => this.view() === 'all' || r.status === 'open'));
   protected readonly openCount = computed(() => (this.requests() ?? []).filter((r) => r.status === 'open').length);
-  protected readonly suggestions = computed(() => {
-    const typed = this.form()?.item ?? '';
-    const q = typed.trim().toLowerCase();
-    // What the bank has comes first.
-    const inBank = q.length < 2 ? [] : [...new Set((this.bank()?.stock ?? []).map((s) => s.item))].filter((n) => n.toLowerCase().includes(q) && n.toLowerCase() !== q);
-    return [...new Set([...inBank, ...this.suggest(typed)])].slice(0, 12);
+  /** What the bank has, and how many, by item. */
+  protected readonly stock = computed(() => {
+    const totals = new Map<string, number>();
+    for (const s of this.bank()?.stock ?? []) totals.set(s.item, (totals.get(s.item) ?? 0) + s.count);
+    return [...totals].map(([item, count]) => ({ item, count }));
+  });
+  private readonly cards = computed(() => new Map((this.bank() ? ledgerOf(this.bank()!) : []).map((r) => [r.item, bankCard(r)])));
+  protected card(item: string) {
+    return this.cards().get(item);
+  }
+  /** Those matching what's typed. */
+  protected readonly choices = computed(() => {
+    const q = this.form()?.find.trim().toLowerCase() ?? '';
+    return this.stock().filter((s) => s.item.toLowerCase().includes(q));
   });
 
   constructor() {
     super('requests');
+    // What can be asked for changes with the bank.
+    let first = true;
+    effect(() => {
+      this.guild.rev('bank');
+      if (!first) untracked(() => void this.load());
+      first = false;
+    });
     // "Request" was pressed on an item in the bank.
     effect(() => {
       const draft = this.guild.requestDraft();
@@ -81,9 +100,22 @@ export class GuildRequestsCard extends GuildPanelBase {
   }
 
   protected openForm(item = ''): void {
-    void this.loadItems();
     this.formError.set('');
-    this.form.set({ requestId: newRequestId(), item, count: '1', note: '' });
+    this.form.set({ requestId: newRequestId(), find: '', item, count: '1', note: '' });
+  }
+
+  /** Picks what to ask for. */
+  protected pick(item: string): void {
+    this.formError.set('');
+    this.form.update((f) => f && { ...f, item, find: '' });
+  }
+
+  /** Enter in the search: the one that's left, or the one typed in full. */
+  protected pickTyped(): void {
+    const q = this.form()?.find.trim().toLowerCase();
+    const all = this.choices();
+    const one = all.length === 1 ? all[0] : all.find((s) => s.item.toLowerCase() === q);
+    if (q && one) this.pick(one.item);
   }
 
   protected set<K extends keyof Form>(key: K, value: Form[K]): void {
@@ -94,8 +126,11 @@ export class GuildRequestsCard extends GuildPanelBase {
     const f = this.form();
     if (!f) return;
     const count = Number(f.count);
-    if (!f.item.trim()) return this.formError.set('Which item?');
+    const has = this.inBank(f.item);
+    if (!f.item) return this.formError.set('Pick something the bank has.');
+    if (!has) return this.formError.set(`The bank has no ${f.item} any more.`);
     if (!Number.isInteger(count) || count < 1) return this.formError.set('How many? A whole number, 1 or more.');
+    if (count > has) return this.formError.set(`The bank only has ${has}.`);
     await this.run(async () => {
       await this.guild.guildRequest('POST', 'requests', { requestId: f.requestId, item: f.item, count, note: f.note });
       this.form.set(null);

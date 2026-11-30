@@ -82,6 +82,9 @@ export class ItemEditor {
 
   protected readonly draft = signal<Draft>(blank());
   protected readonly error = signal('');
+  protected readonly busy = signal(false);
+  /** Set while it's for another list than your own items. */
+  protected readonly target = computed(() => this.editor.request()?.target ?? null);
 
   constructor() {
     // Open (or switch item) when someone asks.
@@ -93,12 +96,13 @@ export class ItemEditor {
           if (el.open) el.close();
           return;
         }
+        this.busy.set(false);
         const mine = r.id !== undefined ? this.store.customItems().find((c) => c.id === r.id) : undefined;
-        this.draft.set(mine ? fromItem(mine) : blank(r.name?.trim() ?? '', r.slot));
+        this.draft.set(r.target ? { ...fromItem({ ...r.target.draft, id: -1, added: 0 }), id: undefined } : mine ? fromItem(mine) : blank(r.name?.trim() ?? '', r.slot));
         this.error.set('');
         this.picking.set(false);
         if (!el.open) el.showModal();
-        setTimeout(() => el.querySelector<HTMLInputElement>('.name-box')?.focus());
+        setTimeout(() => el.querySelector<HTMLInputElement>(r.target?.lockName ? '.nums input' : '.name-box')?.focus());
       });
     });
   }
@@ -152,11 +156,27 @@ export class ItemEditor {
     this.picking.set(false);
   }
 
-  protected save(): void {
+  /** Starts from one of your own items. */
+  protected copyMine(select: HTMLSelectElement): void {
+    const mine = this.store.customItems().find((c) => String(c.id) === select.value);
+    select.value = '';
+    if (!mine) return;
+    const name = this.target()?.lockName ? this.draft().name : mine.name;
+    this.draft.set({ ...fromItem(mine), id: undefined, name });
+    this.error.set('');
+  }
+
+  protected async save(): Promise<void> {
     const d = this.draft();
     const name = d.name.trim();
     if (!name) {
       this.error.set('Give it a name.');
+      return;
+    }
+    const target = this.target();
+    if (target) {
+      const { id: _, ...item } = { ...d, name, source: d.source.trim() };
+      await this.send(() => target.save(item), { ...item, id: -1, added: Date.now() });
       return;
     }
     if (this.store.customItems().some((c) => c.id !== d.id && c.name.toLowerCase() === name.toLowerCase())) {
@@ -182,6 +202,24 @@ export class ItemEditor {
 
   protected cancel(): void {
     this.editor.finish(null);
+  }
+
+  protected async revert(): Promise<void> {
+    const r = this.target()?.revert;
+    if (r) await this.send(() => r.run(), null);
+  }
+
+  /** Saves to the target, and closes if that worked (and it's still open on the same thing). */
+  private async send(work: () => Promise<string>, saved: CustomItem | null): Promise<void> {
+    if (this.busy()) return;
+    const request = this.editor.request();
+    this.busy.set(true);
+    this.error.set('');
+    const problem = await work();
+    if (this.editor.request() !== request) return;
+    this.busy.set(false);
+    if (problem) this.error.set(problem);
+    else this.editor.finish(saved);
   }
 
   // ---------- the icon picker ----------

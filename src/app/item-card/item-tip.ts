@@ -8,9 +8,9 @@ import { ItemLookupService } from './item-lookup';
 
 /**
  * An item from either source (Worth the Camp's for the Gear Planner, MnMdb's for the Price Checker), or just a name
- * to look up (the Wishlist), which shows a "no item data" card when nothing knows it.
+ * to look up (the Wishlist), or a card that's ready. A name shows a "no item data" card when nothing knows it.
  */
-export type TipItem = GearItem | PriceItem | string;
+export type TipItem = GearItem | PriceItem | CardData | string;
 
 /** How long the pointer rests on an item name before its card shows (moving to another name while one shows is instant). */
 const SHOW_DELAY_MS = 350;
@@ -151,6 +151,7 @@ export class ItemTipLayer {
     const item = this.tips.tip()?.item;
     if (!item) return null;
     if (typeof item === 'string') return this.lookup.cardFor(item);
+    if ('headline' in item) return item;
     return 'listings' in item ? cardFromMnmdb(item) : cardFromGear(item, this.gear.npcs());
   });
 

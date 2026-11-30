@@ -1,4 +1,5 @@
 import { GEAR_CLASSES, GearItem, NpcLevel, RACES, SLOT_LABEL, STATS, STAT_LABEL, Stat, SlotType, dropInfo, itemIconUrl } from '../gear/gear';
+import { EXTRA_STATS, type ExtraStat, type ItemFacts } from '../guild/shared/item-facts';
 import { PriceItem, itemSources } from '../prices/price.service';
 
 /**
@@ -32,6 +33,8 @@ export interface CardData {
   source: string;
   /** Nothing is known about it: the card just says so. */
   missing?: boolean;
+  /** What can be done about that, if not the usual. */
+  missingHint?: string;
 }
 
 export interface StatLine {
@@ -110,6 +113,37 @@ export function cardFromGear(item: GearItem, npcs: ReadonlyMap<string, NpcLevel>
     crafted: item.crafted,
     note: item.custom?.source ?? '',
     source: item.custom ? 'your own item' : 'Worth the Camp',
+  };
+}
+
+// ---------- the guild's items ----------
+
+/** A card for an item as the guild server knows it. */
+export function cardFromFacts(name: string, f: ItemFacts, own: boolean): CardData {
+  const stats = (test: (s: Stat) => boolean) => STATS.filter((s) => test(s) && f.stats?.[s]).map((s) => line(STAT_LABEL[s], f.stats![s], s === 'ac'));
+  const extras = (Object.keys(EXTRA_STATS) as ExtraStat[]).filter((k) => f.stats?.[k]).map((k) => `${EXTRA_STATS[k]} ${k === 'haste' ? `${f.stats![k]}%` : `+${f.stats![k]}`}`);
+  if (f.level) extras.push(`Level ${f.level}`);
+  if (f.weight) extras.push(`Weight ${f.weight}`);
+  const from = f.from ? { wtc: 'Worth the Camp', mnmdb: 'MnMdb', both: 'Worth the Camp and MnMdb' }[f.from] : '';
+  return {
+    name,
+    icon: f.icon ?? null,
+    flags: f.flags ?? [],
+    slots: [...new Set((f.slots ?? []).map((s) => SLOT_LABEL[s as SlotType] ?? title(s)))].join(', ') || 'Not worn',
+    weapon: f.dmg && f.delay ? { dmg: f.dmg, delay: f.delay, ratio: (f.dmg / f.delay).toFixed(2), note: f.twoHand ? 'two-handed' : '' } : null,
+    headline: stats((s) => HEADLINE.includes(s)),
+    attributes: stats((s) => !HEADLINE.includes(s) && !isResist(s)),
+    resists: stats(isResist),
+    extras,
+    effect: f.effect ?? null,
+    classes: classList(f.classes ?? []),
+    races: raceList(f.races ?? []),
+    drops: (f.drops ?? []).slice(0, DROPS_SHOWN).map((d) => ({ key: `${d.name}|${d.zone}`, name: d.name, levels: '', zone: d.zone, raid: false, rate: '' })),
+    moreDrops: (f.more ?? 0) + Math.max(0, (f.drops?.length ?? 0) - DROPS_SHOWN),
+    zones: f.zones ?? [],
+    crafted: f.crafted ?? null,
+    note: f.source ?? '',
+    source: own ? (from ? `${from}, corrected by the guild` : "the guild's own entry") : from,
   };
 }
 

@@ -1,3 +1,4 @@
+import { bankItemsQuery } from './bank-items.ts';
 import { LIMITS, type Bank, type BankAction, type BankLocation, type BankMove, type BankMovesPage, type BankOp, type Source } from '../../src/app/guild/shared/types.ts';
 import type { Ctx } from './env.ts';
 import { badRequest, conflict, contains, keyOf, notFound, oneOf, requestId, text, whole } from './http.ts';
@@ -10,9 +11,10 @@ import { ensureItem } from './sales.ts';
 const PAGE = 50;
 const ACTIONS: readonly BankAction[] = ['add', 'remove', 'move', 'set'];
 
-export async function getBank(ctx: Ctx, me: Member): Promise<Bank> {
+/** What's where; and, for the app, what's known about each item. */
+export async function getBank(ctx: Ctx, me: Member, withItems = false): Promise<Bank> {
   need(me, 'bank.view');
-  const [locations, stock] = await ctx.db.batch([
+  const [locations, stock, items, last] = await ctx.db.batch([
     ctx.db.prepare('SELECT id, name FROM bank_locations WHERE guild_id = ?1 AND archived_at IS NULL ORDER BY name COLLATE NOCASE').bind(me.guildId),
     ctx.db
       .prepare(
@@ -20,9 +22,16 @@ export async function getBank(ctx: Ctx, me: Member): Promise<Bank> {
          WHERE s.guild_id = ?1 AND s.count > 0 ORDER BY i.name COLLATE NOCASE`,
       )
       .bind(me.guildId),
+    ...(withItems ? [bankItemsQuery(ctx, me.guildId), ctx.db.prepare(`${LAST} WHERE v.guild_id = ?1 ORDER BY v.id DESC LIMIT 1`).bind(me.guildId)] : []),
   ]);
-  return { locations: locations.results as unknown as Bank['locations'], stock: stock.results as unknown as Bank['stock'] };
+  return {
+    locations: locations.results as unknown as Bank['locations'],
+    stock: stock.results as unknown as Bank['stock'],
+    ...(withItems ? { items: items.results as unknown as Bank['items'], last: (last.results[0] as unknown as Bank['last']) ?? null } : {}),
+  };
 }
+
+const LAST = 'SELECT i.name AS item, v.delta, m.name AS "by", v.at FROM bank_moves v JOIN items i ON i.id = v.item_id JOIN members m ON m.id = v.member_id';
 
 type MoveRow = BankMove & { memberId: string; locationId: string };
 

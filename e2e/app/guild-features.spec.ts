@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { collectItems, updateSql } from '../../server/src/item-build';
 import { addPanel, addTimer, expect, guildTool, loadState, openGuildTool, openTool, savedState, test } from '../support/fixtures';
 import { checkIn, pretendServer, signInAs, signOut, someoneElse, withServer } from '../support/guild';
 
@@ -213,6 +214,13 @@ test.describe('shared timers', () => {
 
 test.describe('bank requests', () => {
   const card = (page: Page) => page.locator('app-guild-requests-card');
+  /** Puts things in the bank. */
+  async function stock(server: ReturnType<typeof pretendServer>, items: Record<string, number>) {
+    const council = await someoneElse(server, 'Council', 'role-council');
+    const vault: string = (await council('POST', 'bank/locations', { name: 'Vault' })).body.id;
+    for (const [item, count] of Object.entries(items)) await council('POST', 'bank/moves', { requestId: server.rid(), action: 'add', item, count, locationId: vault });
+    return { council, vault };
+  }
 
   test('a member asks from the bank panel; an officer approves and it leaves the bank', async ({ page }) => {
     const server = pretendServer();
@@ -224,8 +232,11 @@ test.describe('bank requests', () => {
     await openGuildTool(page, 'Guild Bank');
     await page.locator('app-guild-bank-card').getByLabel('Request Silk').click();
     const form = card(page).getByRole('form', { name: 'Request' });
-    await expect(form.getByLabel('Item')).toHaveValue('Silk');
+    await expect(form.locator('.picked')).toContainText('Silk');
     await expect(form).toContainText('10 in the bank');
+    await form.getByLabel('How many').fill('11');
+    await form.getByRole('button', { name: 'Request' }).click();
+    await expect(form.getByRole('alert')).toContainText('only has 10');
     await form.getByLabel('How many').fill('4');
     await form.getByLabel('Note').fill('For a robe');
     await form.getByRole('button', { name: 'Request' }).click();
@@ -252,20 +263,59 @@ test.describe('bank requests', () => {
   test('members see only their own, and can take one back', async ({ page }) => {
     const server = pretendServer();
     const vet = await someoneElse(server, 'Vet', 'role-veteran');
+    await stock(server, { Wool: 5, Silk: 5 });
     await vet('POST', 'requests', { requestId: server.rid(), item: 'Wool', count: 1 });
     await withServer(page, server);
     await signInAs(page, 'Member');
     await openGuildTool(page, 'Bank Requests');
     await expect(card(page)).toContainText('No open requests');
     await card(page).getByRole('button', { name: '＋ Request' }).click();
-    await card(page).getByRole('form').getByLabel('Item').fill('Silk');
+    await card(page).getByRole('form').getByRole('button', { name: 'Silk' }).click();
     await card(page).getByRole('form').getByRole('button', { name: 'Request' }).click();
     await card(page).locator('.row').getByRole('button', { name: 'Cancel' }).click();
     await expect(card(page)).toContainText('No open requests');
   });
 
+  test('only what the bank has can be picked, as it is now', async ({ page }) => {
+    const server = pretendServer();
+    const { council, vault } = await stock(server, { Silk: 10, 'Silk Thread': 3, Wool: 4 });
+    await withServer(page, server);
+    await signInAs(page, 'Member');
+    await openGuildTool(page, 'Bank Requests');
+    await card(page).getByRole('button', { name: '＋ Request' }).click();
+    const form = card(page).getByRole('form', { name: 'Request' });
+    const choices = form.locator('.choices button');
+    await expect(choices).toHaveText(['Silk10', 'Silk Thread3', 'Wool4']);
+    await expect(form.getByRole('button', { name: 'Request' })).toHaveCount(0); // nothing picked yet
+    const find = form.getByLabel('Find something in the bank');
+    await find.fill('Iron Ore');
+    await expect(form).toContainText("The bank doesn't have that");
+    await find.press('Enter');
+    await expect(form.locator('.picked')).toHaveCount(0);
+    await find.fill('silk');
+    await expect(choices).toHaveCount(2);
+    await find.press('Enter'); // the one typed in full
+    await expect(form.locator('.picked')).toContainText('Silk');
+    await form.getByRole('button', { name: 'Change' }).click();
+    // Someone puts more in, and takes something out: the list follows by itself.
+    await council('POST', 'bank/moves', { requestId: server.rid(), action: 'add', item: 'Amber', count: 2, locationId: vault });
+    await council('POST', 'bank/moves', { requestId: server.rid(), action: 'remove', item: 'Wool', count: 4, locationId: vault });
+    await checkIn(page);
+    await expect(choices).toHaveText(['Amber2', 'Silk10', 'Silk Thread3']);
+    await form.getByRole('button', { name: 'Amber' }).click();
+    await form.getByLabel('How many').fill('2');
+    // Gone before it's sent, which the app hasn't heard yet: the server says so.
+    await council('POST', 'bank/moves', { requestId: server.rid(), action: 'remove', item: 'Amber', count: 1, locationId: vault });
+    await form.getByRole('button', { name: 'Request' }).click();
+    await expect(form.getByRole('alert')).toContainText('only has 1 Amber');
+    await form.getByLabel('How many').fill('1');
+    await form.getByRole('button', { name: 'Request' }).click();
+    await expect(card(page).locator('.row')).toContainText('1× Amber');
+  });
+
   test('a new request shows up by itself', async ({ page }) => {
     const server = pretendServer();
+    await stock(server, { Wool: 5 });
     await withServer(page, server);
     await signInAs(page, 'Council');
     await openGuildTool(page, 'Bank Requests');
@@ -274,6 +324,250 @@ test.describe('bank requests', () => {
     await vet('POST', 'requests', { requestId: server.rid(), item: 'Wool', count: 2 });
     await checkIn(page);
     await expect(card(page).locator('.row')).toContainText('2× Wool');
+  });
+});
+
+test.describe('the bank ledger', () => {
+  const card = (page: Page) => page.locator('app-guild-bank-card');
+  const row = (page: Page, item: string) => card(page).getByRole('article', { name: item, exact: true });
+  const names = (page: Page) => card(page).locator('.it .txt > .what');
+  const tip = (page: Page) => page.locator('app-item-tip-layer app-item-card');
+  const form = (page: Page) => card(page).getByRole('form', { name: 'Bank entry' });
+  const editor = (page: Page) => page.locator('dialog.item-editor');
+  const num = (page: Page, label: string) => editor(page).locator('label', { has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) }).locator('input');
+
+  const WTC = [
+    { name: 'Robe of Insight', slots: ['chest'], stats: { ac: 6, int: 4, wis: 3 }, classes: ['Wizard'], races: [], flags: ['MAGIC'], weight: 2 },
+    { name: 'Oracle Vest', slots: ['chest'], stats: { ac: 9, wis: 7 }, classes: [], races: [], flags: [] },
+    { name: 'Deacon Ring', slots: ['finger'], stats: { wis: 5, int: 1 }, classes: [], races: [], flags: ['NO DROP'] },
+    { name: 'Steel Maul', slots: ['primary'], stats: { damage: 26, delay: 50 }, skill: 'BLG 2H', classes: ['Fighter'], races: [], flags: [] },
+    { name: 'Oracle Cap', slots: ['head'], stats: { wis: 2 }, classes: [], races: [], flags: [] },
+    { name: 'Iron Ore', slots: [], stats: {}, drops: [{ npc: 'Iron Vein', zone: 'Glass Flats' }] },
+  ];
+
+  async function setup(page: Page, rank: string) {
+    const server = pretendServer();
+    server.d1.db.exec(updateSql(new Map(), collectItems({ auctions: {}, ea: {}, wtc: { items: WTC } })).sql.join('\n'));
+    const council = await someoneElse(server, 'Council', 'role-council');
+    const place = async (name: string): Promise<string> => (await council('POST', 'bank/locations', { name })).body.id;
+    const vault = await place('Vault');
+    const mule = await place('Mule');
+    const put = (item: string, count: number, locationId: string) => council('POST', 'bank/moves', { requestId: server.rid(), action: 'add', item, count, locationId });
+    for (const [item, count, at] of [['Robe of Insight', 1, vault], ['Oracle Vest', 2, mule], ['Deacon Ring', 1, vault], ['Deacon Ring', 3, mule], ['Steel Maul', 1, vault], ['Iron Ore', 40, mule], ['Mystery Orb', 1, vault]] as const) await put(item, count, at);
+    await withServer(page, server);
+    await signInAs(page, rank);
+    await openGuildTool(page, 'Guild Bank');
+    await expect(names(page)).toHaveCount(6);
+    return { server, council, put, vault, mule };
+  }
+
+  test('find things by what they are: words, filters, and sorted by the stat', async ({ page }) => {
+    await setup(page, 'Member');
+    await expect(names(page)).toHaveText(['Deacon Ring', 'Iron Ore', 'Mystery Orb', 'Oracle Vest', 'Robe of Insight', 'Steel Maul']);
+    await expect(row(page, 'Robe of Insight').locator('.mini')).toHaveText('Chest · AC 6 · INT +4 · WIS +3');
+    await expect(row(page, 'Deacon Ring').locator('.spot')).toHaveText(['Mule 3', 'Vault 1']);
+    await expect(card(page).locator('.foot')).toContainText('6 items · 49 in all');
+    await expect(card(page).locator('.foot .last')).toContainText('Last entry: Council, +1 Mystery Orb');
+
+    // Every item with wisdom, the most first; the other way round; by name.
+    const search = card(page).getByLabel('Search the bank');
+    await search.fill('all items with wisdom');
+    await expect(names(page)).toHaveText(['Oracle Vest', 'Deacon Ring', 'Robe of Insight']);
+    await expect(card(page).locator('.meaning')).toHaveText('Showing: has WIS');
+    await expect(row(page, 'Oracle Vest').locator('.num.sorted')).toHaveText('+7');
+    await card(page).getByRole('button', { name: /^WIS/ }).click();
+    await expect(names(page)).toHaveText(['Robe of Insight', 'Deacon Ring', 'Oracle Vest']);
+    await card(page).getByRole('button', { name: /^Item/ }).click();
+    await expect(names(page)).toHaveText(['Deacon Ring', 'Oracle Vest', 'Robe of Insight']);
+    // Chest items with intellect; and nothing.
+    await card(page).getByRole('button', { name: 'Clear' }).click();
+    await search.fill('chest items with intellect');
+    await expect(names(page)).toHaveText(['Robe of Insight']);
+    await search.fill('chest charisma');
+    await expect(card(page)).toContainText('Nothing matches');
+    await card(page).getByRole('button', { name: 'Show everything' }).click();
+    await expect(names(page)).toHaveCount(6);
+
+    // The same with the lists, plus a least amount, plus who can use it.
+    await card(page).getByLabel('Slot').selectOption('Chest (2)');
+    await expect(names(page)).toHaveCount(2);
+    await card(page).getByLabel('Has a stat').selectOption('WIS');
+    await expect(names(page)).toHaveText(['Oracle Vest', 'Robe of Insight']); // sorted by it
+    await card(page).getByLabel('Least WIS').fill('5');
+    await expect(names(page)).toHaveText(['Oracle Vest']);
+    await card(page).getByLabel('Least WIS').fill('');
+    await card(page).getByLabel('Has a stat').selectOption('INT');
+    await expect(names(page)).toHaveText(['Robe of Insight']);
+    await expect(row(page, 'Robe of Insight').locator('.cells > .num')).toHaveText(['+3', '+4', '1']);
+    await card(page).getByLabel('Stop filtering by INT').click();
+    await card(page).getByLabel('Usable by').selectOption('Fighter');
+    await expect(names(page)).toHaveText(['Oracle Vest']);
+    await card(page).getByRole('button', { name: 'Clear' }).click();
+    await card(page).getByLabel('Slot').selectOption('Not worn (2)');
+    await expect(names(page)).toHaveText(['Iron Ore', 'Mystery Orb']);
+    await card(page).getByRole('button', { name: 'Clear' }).click();
+    await card(page).getByRole('button', { name: /^Qty/ }).click();
+    await expect(names(page).first()).toHaveText('Iron Ore');
+  });
+
+  test('where things are: a location at a time, or all of them side by side; cards and details', async ({ page }) => {
+    const { put, vault } = await setup(page, 'Member');
+    const shelf = (name: string) => card(page).locator('.shelves button', { hasText: name });
+    await expect(card(page).locator('.shelves button')).toHaveText(['Everywhere', 'Mule 3', 'Vault 4']);
+    await shelf('Mule').click();
+    await expect(names(page)).toHaveText(['Deacon Ring', 'Iron Ore', 'Oracle Vest']);
+    await expect(row(page, 'Deacon Ring').locator('.price')).toHaveText('3');
+    // The counts are of what's being looked for.
+    await card(page).getByLabel('Search the bank').fill('wis');
+    await expect(card(page).locator('.shelves button')).toHaveText(['Everywhere', 'Mule 2', 'Vault 2']);
+    await card(page).getByRole('button', { name: 'Clear' }).click();
+    await card(page).getByLabel('Group by').selectOption('By location');
+    await expect(card(page).locator('h4')).toHaveText(['Mule 3 items · 45 in all', 'Vault 4 items · 4 in all']);
+    await card(page).getByLabel('Group by').selectOption('By slot');
+    await expect(card(page).locator('h4').first()).toContainText('Chest');
+    await card(page).getByLabel('Group by').selectOption('One list');
+
+    await row(page, 'Robe of Insight').locator('.who').hover();
+    await expect(tip(page)).toContainText('Robe of Insight');
+    await expect(tip(page).locator('.via')).toHaveText('Details: Worth the Camp');
+    await page.mouse.move(5, 990);
+    await row(page, 'Mystery Orb').locator('.who').hover();
+    await expect(tip(page)).toContainText('No item data available');
+    await page.mouse.move(5, 990);
+    // Members can't change it, and can ask for it.
+    await row(page, 'Robe of Insight').locator('.who').click();
+    await expect(row(page, 'Robe of Insight').getByRole('button', { name: /Add|Take|Move|stats/ })).toHaveCount(0);
+    await row(page, 'Robe of Insight').getByRole('button', { name: 'History' }).click();
+    await expect(card(page).locator('.row')).toHaveCount(1);
+    await expect(card(page).locator('.row')).toContainText('+1 Robe of Insight');
+    await expect(card(page).locator('.ledger h4')).toHaveCount(1); // the day
+    await card(page).getByRole('button', { name: 'Inventory' }).click();
+    await expect(names(page)).toHaveCount(6);
+    // It follows what others do.
+    await put('Robe of Insight', 4, vault);
+    await checkIn(page);
+    await expect(row(page, 'Robe of Insight').locator('.price')).toHaveText('5');
+  });
+
+  test('entering: looked up as you type, with its stats; ones nobody knows can be made', async ({ page }) => {
+    const { council, server } = await setup(page, 'Captain');
+    await card(page).getByRole('button', { name: '＋ Entry' }).click();
+    const item = form(page).getByLabel('Item', { exact: true });
+    await item.fill('orac');
+    const choices = form(page).locator('.choices button');
+    await expect(choices.locator('.what')).toHaveText(['Oracle Vest', 'Oracle Cap']); // what the guild has comes first
+    await expect(choices.last().locator('.mini')).toHaveText('Head · WIS +2');
+    await choices.last().hover();
+    await expect(tip(page)).toContainText('Oracle Cap');
+    await choices.last().click();
+    await expect(item).toHaveValue('Oracle Cap');
+    await expect(choices).toHaveCount(0);
+    await expect(form(page).locator('.known')).toContainText('Head · WIS +2');
+    await form(page).getByRole('button', { name: 'Save' }).click();
+    await expect(row(page, 'Oracle Cap').locator('.mini')).toHaveText('Head · WIS +2');
+
+    // Taking out offers only what's there.
+    await card(page).getByRole('button', { name: '＋ Entry' }).click();
+    await form(page).getByRole('button', { name: 'Take out' }).click();
+    await form(page).getByLabel('From').selectOption('Mule');
+    await expect(choices.locator('.what')).toHaveText(['Deacon Ring', 'Iron Ore', 'Oracle Cap', 'Oracle Vest']);
+    await item.fill('iron');
+    await item.press('Enter'); // picks it, rather than saving half a name
+    await expect(item).toHaveValue('Iron Ore');
+    await form(page).getByRole('button', { name: 'Cancel' }).click();
+
+    // Nobody knows it: make it, as in the Gear Planner.
+    await card(page).getByRole('button', { name: '＋ Entry' }).click();
+    await item.fill('Bone Crown');
+    await expect(form(page).locator('.known')).toContainText("isn't in the item databases");
+    await form(page).getByRole('button', { name: 'Create it' }).click();
+    await expect(editor(page).locator('h3')).toHaveText('🛠 Demo Guild item');
+    await expect(editor(page).locator('.name-box')).toHaveValue('Bone Crown');
+    await editor(page).getByRole('button', { name: 'Choose icon' }).click();
+    await editor(page).locator('.grid button').first().click();
+    await editor(page).locator('.chip', { hasText: /^Head$/ }).click();
+    await num(page, 'WIS').fill('9');
+    await editor(page).getByPlaceholder('e.g. Grimfang, Fallen Pass').fill('Grimfang');
+    await expect(editor(page).locator('app-item-card .attrs').first()).toContainText(/WIS\s*\+9/);
+    await editor(page).getByRole('button', { name: 'Add item' }).click();
+    await expect(editor(page)).toBeHidden();
+    await expect(form(page).locator('.known')).toContainText('Head · WIS +9');
+    await form(page).getByRole('button', { name: 'Save' }).click();
+    await expect(row(page, 'Bone Crown').locator('.mini')).toHaveText('Head · WIS +9');
+    await card(page).getByLabel('Search the bank').fill('head wis');
+    await expect(names(page)).toHaveText(['Bone Crown', 'Oracle Cap']);
+    await card(page).getByRole('button', { name: 'Clear' }).click();
+    // It's the guild's, not in this browser or your own items.
+    const state = await savedState(page);
+    expect(state.customItems).toEqual([]);
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('Bone Crown');
+    expect((await council('GET', 'bank')).body.items.find((i: any) => i.item === 'Bone Crown').editedBy).toBe('Pretend Captain');
+    void server;
+  });
+
+  test('entering and correcting stats, going back, and two officers at once', async ({ page }) => {
+    const { council } = await setup(page, 'Council');
+    const open = async (item: string, button: RegExp) => {
+      if (!(await row(page, item).locator('.details').isVisible())) await row(page, item).locator('.who').click();
+      await row(page, item).getByRole('button', { name: button }).click();
+      await expect(editor(page)).toBeVisible();
+    };
+    await row(page, 'Mystery Orb').locator('.who').click();
+    await expect(row(page, 'Mystery Orb')).toContainText('No stats on record');
+    await open('Mystery Orb', /Enter its stats/);
+    await expect(editor(page).locator('.name-box')).toHaveAttribute('readonly', '');
+    await num(page, 'WIS').fill('12');
+    await editor(page).getByRole('button', { name: 'Save' }).click();
+    await expect(row(page, 'Mystery Orb').locator('.mini')).toHaveText('WIS +12');
+    await expect(row(page, 'Mystery Orb')).toContainText('Stats entered by Pretend Council');
+
+    // A known one: what's entered replaces its stats, and the rest stays.
+    await open('Robe of Insight', /Edit stats/);
+    await expect(num(page, 'INT')).toHaveValue('4');
+    await num(page, 'INT').fill('6');
+    await editor(page).getByRole('button', { name: 'Save' }).click();
+    await expect(row(page, 'Robe of Insight').locator('.mini')).toHaveText('Chest · AC 6 · INT +6 · WIS +3');
+    await card(page).getByLabel('Usable by').selectOption('Fighter');
+    await expect(row(page, 'Robe of Insight')).toHaveCount(0); // still for wizards
+    await card(page).getByRole('button', { name: 'Clear' }).click();
+
+    // Someone else changes it while it's open.
+    await open('Robe of Insight', /Edit stats/);
+    await council('POST', 'bank/items', { item: 'Robe of Insight', version: 1, facts: { slots: ['chest'], stats: { int: 8 } } });
+    await num(page, 'INT').fill('1');
+    await editor(page).getByRole('button', { name: 'Save' }).click();
+    await expect(editor(page).getByRole('alert')).toContainText('changed this item in the meantime');
+    await editor(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(row(page, 'Robe of Insight').locator('.mini')).toHaveText('Chest · INT +8');
+    await open('Robe of Insight', /Edit stats/);
+    await editor(page).getByRole('button', { name: "Use the database's" }).click();
+    await expect(editor(page)).toBeHidden();
+    await expect(row(page, 'Robe of Insight').locator('.mini')).toHaveText('Chest · AC 6 · INT +4 · WIS +3');
+  });
+
+  test('nothing spills out of the panel, narrow or wide', async ({ page }) => {
+    const { put, vault, council } = await setup(page, 'Council');
+    await put('A'.repeat(80), 123456, vault);
+    await council('POST', 'bank/locations', { name: 'L'.repeat(60) });
+    const state = await savedState(page);
+    for (const w of [18, 24, 34, 48]) {
+      await loadState(page, { ...state, guildPanels: { bank: { shown: true, w, h: 32, x: 0, y: 0 } } });
+      await expect(names(page)).toHaveCount(7);
+      await card(page).getByLabel('Has a stat').selectOption('WIS');
+      await card(page).getByLabel('Has a stat').selectOption('INT');
+      await card(page).getByLabel('Stop filtering by INT').click();
+      await card(page).getByLabel('Stop filtering by WIS').click();
+      await row(page, 'Deacon Ring').locator('.who').click();
+      const spills = () =>
+        card(page).locator('.card').evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return [...el.querySelectorAll('button, input, select, .num, .spot, .foot span')].filter((x) => x.checkVisibility() && x.getBoundingClientRect().right > box.right + 0.5).map((x) => `${x.className} ${x.textContent}`);
+        });
+      expect(await spills(), String(w)).toEqual([]);
+      await card(page).getByRole('button', { name: '＋ Entry' }).click();
+      await expect(form(page)).toBeVisible();
+      expect(await spills(), String(w)).toEqual([]);
+    }
   });
 });
 

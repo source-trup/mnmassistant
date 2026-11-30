@@ -217,7 +217,7 @@ test.describe('guild bank', () => {
     }
     await bank(page).getByRole('button', { name: 'Inventory' }).click();
     await expect(bank(page)).toContainText('The bank is empty');
-    await bank(page).getByRole('button', { name: '＋ Change' }).click();
+    await bank(page).getByRole('button', { name: '＋ Entry' }).click();
     const form = bank(page).getByRole('form');
     const fill = async (o: Record<string, string>) => {
       for (const [k, v] of Object.entries(o)) await form.getByLabel(k).fill(v);
@@ -228,20 +228,20 @@ test.describe('guild bank', () => {
     const row = bank(page).locator('.row');
     await expect(row.locator('.price')).toHaveText('10');
 
-    await row.getByLabel('Move Silk').click();
+    await row.locator('.who').click();
+    await row.getByLabel('Move Silk at Vault').click();
     await fill({ 'How many': '4' });
     await form.getByLabel(/^To/).selectOption('Mule');
     await form.getByRole('button', { name: 'Save' }).click();
-    await expect(row).toContainText('Mule · 4');
-    await expect(row).toContainText('Vault · 6');
+    await expect(row.locator('.spot')).toHaveText(['Mule 4', 'Vault 6']);
 
-    await row.getByLabel('Take out Silk').last().click();
+    await row.getByLabel('Take out Silk at Vault').click();
     await fill({ 'How many': '99' });
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(form.getByRole('alert')).toContainText("aren't that many");
     await form.getByRole('button', { name: 'Cancel' }).click();
 
-    await bank(page).getByRole('button', { name: 'History' }).click();
+    await bank(page).getByRole('group', { name: 'View' }).getByRole('button', { name: 'History' }).click();
     await expect(bank(page).locator('.row')).toHaveCount(3);
     await expect(bank(page).locator('.row').last()).toContainText('+10 Silk');
     await expect(bank(page).locator('.row').last()).toContainText('Pretend Council · Raid');
@@ -260,7 +260,7 @@ test.describe('guild bank', () => {
     await page.getByRole('button', { name: 'Sign out of the guild' }).click();
     await signInAs(page, 'Veteran');
     await expect(bank(page)).toContainText('The bank is empty');
-    await expect(bank(page).getByRole('button', { name: '＋ Change' })).toHaveCount(0);
+    await expect(bank(page).getByRole('button', { name: '＋ Entry' })).toHaveCount(0);
     await expect(bank(page).getByRole('button', { name: 'Locations' })).toHaveCount(0);
   });
 });

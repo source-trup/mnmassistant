@@ -110,9 +110,27 @@ export interface BankStock {
   count: number;
 }
 
+/** What's known about an item: JSON text (ItemFacts and OwnFacts, see item-facts.ts), empty when there's nothing. */
+export interface LookupItem {
+  item: string;
+  known: string;
+  own: string;
+  /** Of the guild's own details; 0 when there are none. */
+  version: number;
+}
+
+export interface BankItem extends LookupItem {
+  editedBy: string | null;
+  editedAt: number | null;
+}
+
 export interface Bank {
   locations: BankLocation[];
   stock: BankStock[];
+  /** Details of everything in stock. Missing from an older server. */
+  items?: BankItem[];
+  /** The latest entry in the history. */
+  last?: { item: string; delta: number; by: string; at: number } | null;
 }
 
 export interface BankOp {

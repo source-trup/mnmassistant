@@ -4,7 +4,6 @@ import type { Ctx } from './env.ts';
 import { conflict, forbidden, keyOf, notFound, oneOf, requestId, text, whole } from './http.ts';
 import { need, type Member } from './members.ts';
 import { esc, notify } from './notify.ts';
-import { ensureItem } from './sales.ts';
 
 /** Asking for things from the guild bank, and officers' answers. */
 
@@ -67,26 +66,41 @@ async function requestById(ctx: Ctx, me: Member, id: string): Promise<BankReques
   return toRequest(row);
 }
 
+async function byRequestId(ctx: Ctx, me: Member, rid: string): Promise<Row | null> {
+  const row = await ctx.db.prepare(`${SELECT} WHERE r.guild_id = ?1 AND r.request_id = ?2`).bind(me.guildId, rid).first<Row>();
+  if (row && row.member_id !== me.id) throw conflict('That request was already used.');
+  return row;
+}
+
+/** Asks for something the bank has, and no more than it has. Nothing is set aside: others may ask for the same. */
 export async function addRequest(ctx: Ctx, me: Member, v: Record<string, unknown>): Promise<BankRequest> {
   need(me, 'requests.add');
+  need(me, 'bank.view');
   const rid = requestId(v['requestId']);
   const item = text(v['item'], 'Item', LIMITS.item, true);
   const count = whole(v['count'], 'How many', 1, LIMITS.quantity);
   const note = text(v['note'], 'Note', LIMITS.note);
+  // Sent again: the bank may have changed since, but it was asked for already.
+  const had = await byRequestId(ctx, me, rid);
+  if (had) return toRequest(had);
+  const stock = await ctx.db
+    .prepare('SELECT i.id, i.name, SUM(s.count) AS n FROM bank_stock s JOIN items i ON i.id = s.item_id WHERE s.guild_id = ?1 AND i.key = ?2 GROUP BY i.id')
+    .bind(me.guildId, keyOf(item))
+    .first<{ id: string; name: string; n: number }>();
+  if (!stock?.n) throw conflict(`The bank has no ${item}.`);
+  if (count > stock.n) throw conflict(`The bank only has ${stock.n} ${stock.name}.`);
   const open = await ctx.db.prepare("SELECT COUNT(*) AS n FROM bank_requests WHERE guild_id = ?1 AND member_id = ?2 AND status = 'open'").bind(me.guildId, me.id).first<{ n: number }>();
   if ((open?.n ?? 0) >= 30) throw conflict('You have 30 open requests already. Cancel some first.');
   const id = crypto.randomUUID();
-  await ctx.db.batch([
-    ensureItem(ctx, me.guildId, item),
-    ctx.db
-      .prepare(
-        `INSERT INTO bank_requests (id, guild_id, item_id, count, note, member_id, created_at, request_id)
-         VALUES (?1, ?2, (SELECT id FROM items WHERE guild_id = ?2 AND key = ?3), ?4, ?5, ?6, ?7, ?8) ON CONFLICT (guild_id, request_id) DO NOTHING`,
-      )
-      .bind(id, me.guildId, keyOf(item), count, note, me.id, ctx.now, rid),
-  ]);
-  const row = await ctx.db.prepare(`${SELECT} WHERE r.guild_id = ?1 AND r.request_id = ?2`).bind(me.guildId, rid).first<Row>();
-  if (!row || row.member_id !== me.id) throw conflict('That request was already used.');
+  await ctx.db
+    .prepare(
+      `INSERT INTO bank_requests (id, guild_id, item_id, count, note, member_id, created_at, request_id)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (guild_id, request_id) DO NOTHING`,
+    )
+    .bind(id, me.guildId, stock.id, count, note, me.id, ctx.now, rid)
+    .run();
+  const row = await byRequestId(ctx, me, rid);
+  if (!row) throw conflict('That request was already used.');
   // Once, however many times it's sent.
   if (row.id === id) {
     notify(ctx, me.guildId, 'requests', `📜 **${esc(me.name)}** asks for **${count}× ${esc(row.item)}** from the guild bank.${note ? `\n> ${esc(note)}` : ''}`, await deciders(ctx, me.guildId));

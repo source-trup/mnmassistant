@@ -18,34 +18,42 @@
 
   @if (form(); as f) {
     <form class="entry" (submit)="$event.preventDefault(); save()" aria-label="Request">
-      <div class="line">
-        <label class="qty">
-          <span>How many</span>
-          <input inputmode="numeric" [value]="f.count" (input)="set('count', $any($event.target).value)" />
+      @if (f.item) {
+        <div class="line">
+          <label class="qty">
+            <span>How many</span>
+            <input inputmode="numeric" [value]="f.count" (input)="set('count', $any($event.target).value)" />
+          </label>
+          <div class="picked">
+            <b>{{ f.item }}</b>
+            <span class="hint">{{ inBank(f.item) }} in the bank</span>
+            <button type="button" class="icon" (click)="pick('')" title="Pick something else">Change</button>
+          </div>
+        </div>
+        <label class="line-label">
+          <span>Note</span>
+          <input placeholder="Optional: what it's for" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
         </label>
-        <label class="grow">
-          <span>Item</span>
-          <input list="guild-request-items" [attr.maxlength]="LIMITS.item" [value]="f.item" (input)="set('item', $any($event.target).value)" autocomplete="off" spellcheck="false" />
-        </label>
-        <datalist id="guild-request-items">
-          @for (n of suggestions(); track n) {
-            <option [value]="n"></option>
+      } @else {
+        <input type="search" placeholder="Find something in the bank…" aria-label="Find something in the bank" [value]="f.find" (input)="set('find', $any($event.target).value)" (keydown.enter)="$event.preventDefault(); pickTyped()" autocomplete="off" spellcheck="false" />
+        <ul class="choices" aria-label="In the bank">
+          @for (c of choices(); track c.item) {
+            <li>
+              <button type="button" (click)="pick(c.item)" [appItemTip]="card(c.item)"><span class="what">{{ c.item }}</span><span class="price">{{ c.count }}</span></button>
+            </li>
+          } @empty {
+            <li class="empty">{{ !bank() ? 'Loading…' : stock().length ? "The bank doesn't have that." : 'The bank is empty.' }}</li>
           }
-        </datalist>
-        @if (f.item.trim()) {
-          <span class="hint">{{ inBank(f.item.trim()) }} in the bank</span>
-        }
-      </div>
-      <label class="line-label">
-        <span>Note</span>
-        <input placeholder="Optional: what it's for" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
-      </label>
+        </ul>
+      }
       @if (formError()) {
         <p class="problem" role="alert">{{ formError() }}</p>
       }
       <div class="line end">
         <button type="button" (click)="form.set(null)">Cancel</button>
-        <button type="submit" class="primary" [disabled]="busy()">Request</button>
+        @if (f.item) {
+          <button type="submit" class="primary" [disabled]="busy()">Request</button>
+        }
       </div>
     </form>
   }
@@ -59,7 +67,7 @@
       <li class="row">
         <div class="main">
           <span class="tag" [attr.data-kind]="r.status">{{ { open: 'Open', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' }[r.status] }}</span>
-          <span class="what"><b>{{ r.count }}×</b> {{ r.item }}</span>
+          <span class="what" [appItemTip]="card(r.item)"><b>{{ r.count }}×</b> {{ r.item }}</span>
           @if (r.status === 'open' && bank()) {
             <span class="hint" title="How many the bank has">{{ inBank(r.item) }} in bank</span>
           }

@@ -7,7 +7,7 @@ import type { Ctx } from '../src/env.ts';
 import { TestServer } from './support.ts';
 
 const NAMES = ['Silk', 'Raw Silk', 'Silken Sash', "Arcane Set Priest's Faceguard", 'Bracer of the Fallen', 'Fallen Star', 'Two-Handed Axe', 'Iron Ore', '100%'];
-const asMap = (names: string[]) => new Map<string, KnownItem>(names.map((n) => [n.toLowerCase(), { name: n, label: '', card: '' }]));
+const asMap = (names: string[]) => new Map<string, KnownItem>(names.map((n) => [n.toLowerCase(), { name: n, label: '', card: '', facts: '' }]));
 
 function server(names = NAMES): { s: TestServer; suggest: (typed: string, guild?: string) => Promise<string[]> } {
   const s = new TestServer();
@@ -81,13 +81,16 @@ describe('filling the list', () => {
     const all = (sql: string) => s.d1.db.prepare(sql).all().map((r) => Object.values(r).join('|'));
     const first = asMap(['Silk', 'Raw Silk', "Priest's Robe"]);
     s.d1.db.exec(updateSql(new Map(), first).sql.join('\n'));
-    const next = new Map([...asMap(['Raw Silk', 'Wool']), ...new Map([['silk', { name: 'SILK', label: 'Cloth', card: '' }]])]);
+    const next = new Map([...asMap(['Raw Silk', 'Wool']), ...new Map([['silk', { name: 'SILK', label: 'Cloth', card: '', facts: '' }]])]);
     const u = updateSql(first, next);
     assert.deepEqual([u.added, u.changed, u.removed], [1, 1, 1]);
     s.d1.db.exec(u.sql.join('\n'));
     assert.deepEqual(all('SELECT name FROM known_items ORDER BY key'), ['Raw Silk', 'SILK', 'Wool']);
     assert.deepEqual(all('SELECT word, key FROM known_item_words ORDER BY word, key'), ['raw silk|raw silk', 'silk|raw silk', 'silk|silk', 'wool|wool']);
     assert.equal(updateSql(next, next).sql.length, 0);
+    // One a guild has is kept, with its stats, when the sources drop it.
+    const kept = updateSql(next, asMap(['Raw Silk', 'SILK']), new Set(['wool']));
+    assert.equal(kept.removed, 0);
   });
 
   test('word starts', () => {
@@ -132,6 +135,18 @@ describe('item cards', () => {
     assert.match(d, /Worth the Camp.*MnMdb/);
   });
 
+  test('facts to search and sort by: numbers, icons only from the item sites, and nothing empty', () => {
+    const wtc = { items: [{ ...WTC, icon_url: 'https://worththecamp.com/icons/Itemicon0098AA.png', icon_placeholder: false, required_level: 20 }] };
+    const f = JSON.parse(one({ wtc, auctions: { stats: { a: { name: WTC.name, haste: 10, hpRegen: 2, icon: 'https://static.wikitide.net/monstersandmemorieswiki/thumb/a/a4/I.png/64px-I.png' } } } }).facts);
+    assert.deepEqual(f.stats, { ac: 8, hp: 10, str: 3, sta: 2, cha: -1, sv_fire: 4, haste: 10, hp_regen: 2 });
+    assert.deepEqual([f.slots, f.classes, f.races, f.level, f.weight, f.more, f.from], [['waist'], ['Fighter', 'Paladin'], ['Ogr'], 20, 1.5, 2, 'both']);
+    assert.equal(f.icon, 'https://worththecamp.com/icons/Itemicon0098AA.png');
+    assert.ok(!('effect' in f) && !('dmg' in f) && !('zones' in f));
+    const icon = (url: string, more = {}) => JSON.parse(one({ wtc: { items: [{ ...WTC, icon_url: url, ...more }] } }).facts).icon;
+    assert.equal(icon('https://worththecamp.com/icons/placeholder.png', { icon_placeholder: true }), undefined);
+    assert.equal(icon('https://evil.example/x.png'), undefined);
+  });
+
   test('MnMdb alone, with the wiki markup some of its entries carry', () => {
     const i = one({ auctions: { stats: { a: { name: 'Signet', slot: 'FINGER', ac: 2, stats: { STA: 2 }, resists: { FR: 1 }, race: 'OGR TRL\n| item_link_id-OLD = x', class: 'CLR <br>\nFTR<', from: ['Warden'], zones: [] } } } });
     assert.equal(i.label, 'Finger · AC 2 · STA +2 · FR +1');
@@ -144,7 +159,7 @@ describe('item cards', () => {
     assert.equal(ore.label, 'Glass Flats · Fallen Pass');
     assert.match((embedOf('Iron Ore', JSON.parse(ore.card)) as any).description, /Iron Vein \(Glass Flats\)[^]*\*\*Found in\*\* Fallen Pass/);
     assert.ok(!(embedOf('Iron Ore', JSON.parse(ore.card)) as any).description.includes('Class'));
-    assert.deepEqual(one({ ea: { items: [{ name: 'Mystery' }] } }), { name: 'Mystery', label: '', card: '' });
+    assert.deepEqual(one({ ea: { items: [{ name: 'Mystery' }] } }), { name: 'Mystery', label: '', card: '', facts: '' });
   });
 
   test("a suggestion keeps whole parts and fits Discord's limit", () => {

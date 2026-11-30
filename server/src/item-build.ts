@@ -2,42 +2,23 @@
  * Makes the item list from MnMdb's and Worth the Camp's files (scripts/update-items.ts). Not part of the Worker: parsing
  * megabytes doesn't fit in its time.
  */
+import type { ItemFacts } from '../../src/app/guild/shared/item-facts.ts';
 import { LIMITS, type KnownRecipe } from '../../src/app/guild/shared/types.ts';
 import { codesText } from '../../src/app/prices/mnmdb-text.ts';
 import { keyOf } from './http.ts';
 import { wordStarts } from './item-names.ts';
-import type { ItemCard } from './item-cards.ts';
+import { ICON, MNMDB_CLASS, STATS, cardOf, slotText, statTexts, type Stat } from './item-facts.ts';
+export { GEAR_CLASSES, RACES, SLOT_LABEL, STAT_LABEL } from './item-facts.ts';
 
 export interface KnownItem {
   name: string;
   label: string;
-  /** JSON, or empty when only the name is known. */
+  /** JSON, or empty when only the name is known: the card Discord shows, and what the app searches and sorts by. */
   card: string;
+  facts: string;
 }
 
-// The app's names for these (src/app/gear/gear.ts, which needs a browser). e2e/unit/guild-items.spec.ts keeps them the same.
-export const SLOT_LABEL: Record<string, string> = {
-  head: 'Head', face: 'Face', ear: 'Ear', neck: 'Neck', shoulders: 'Shoulders', back: 'Back', chest: 'Chest', shirt: 'Shirt', wrist: 'Wrist',
-  hands: 'Hands', finger: 'Finger', waist: 'Waist', legs: 'Legs', feet: 'Feet', primary: 'Primary', offhand: 'Offhand', ranged: 'Ranged', ammo: 'Ammo',
-}; // prettier-ignore
-export const STAT_LABEL = {
-  ac: 'AC', hp: 'HP', mana: 'Mana', str: 'STR', sta: 'STA', agi: 'AGI', dex: 'DEX', int: 'INT', wis: 'WIS', cha: 'CHA',
-  sv_magic: 'MR', sv_fire: 'FR', sv_cold: 'CR', sv_poison: 'PR', sv_disease: 'DR', sv_corruption: 'CoR', sv_electric: 'ER', sv_holy: 'HR',
-}; // prettier-ignore
-export const RACES: Record<string, string> = {
-  DEF: 'Deep Elf', DDF: 'Deep Dwarf', DGN: 'Deep Gnome', DWF: 'Dwarf', GNM: 'Gnome', GOB: 'Goblin', HFL: 'Halfling', HIE: 'High Elf', HUM: 'Human',
-  OGR: 'Ogre', TRL: 'Troll', VAR: 'Varánai', ELF: 'Wood Elf',
-}; // prettier-ignore
-type Stat = keyof typeof STAT_LABEL;
-const STATS = Object.keys(STAT_LABEL) as Stat[];
-
 const DROPS_SHOWN = 4;
-const HEADLINE: readonly Stat[] = ['ac', 'hp', 'mana'];
-const MNMDB_CLASS: Record<string, string> = {
-  ARC: 'Archer', BRD: 'Bard', BST: 'Beastmaster', CLR: 'Cleric', DRU: 'Druid', ELE: 'Elementalist', ENC: 'Enchanter', FTR: 'Fighter', INQ: 'Inquisitor',
-  MNK: 'Monk', NEC: 'Necromancer', PAL: 'Paladin', RNG: 'Ranger', ROG: 'Rogue', SHD: 'Shadowknight', SHM: 'Shaman', SPB: 'Spellblade', WIZ: 'Wizard',
-}; // prettier-ignore
-export const GEAR_CLASSES = Object.values(MNMDB_CLASS);
 const MNMDB_SLOT: Record<string, string> = { secondary: 'offhand', range: 'ranged' };
 const MNMDB_RESIST: Record<string, Stat> = { MR: 'sv_magic', FR: 'sv_fire', CR: 'sv_cold', PR: 'sv_poison', DR: 'sv_disease', COR: 'sv_corruption', ER: 'sv_electric', HR: 'sv_holy' };
 
@@ -49,7 +30,11 @@ interface Facts {
   dmg: number;
   delay: number;
   twoHand: boolean;
-  extras: string[];
+  /** Haste and the like, which only MnMdb has. */
+  extra: Record<string, number>;
+  weight: number;
+  level: number;
+  icon: string;
   effect: string;
   classes: string[];
   races: string[];
@@ -85,56 +70,54 @@ export function collectItems(files: { auctions: any; ea: any; wtc: any }): Map<s
   }
   return new Map(
     [...names].map(([key, name]) => {
-      const { label, card } = describe(name, wtc.get(key), mnmdb.get(key));
-      return [key, { name, label, card: card ? JSON.stringify(card) : '' }];
+      return [key, { name, ...describe(name, wtc.get(key), mnmdb.get(key)) }];
     }),
   );
 }
 
-function describe(name: string, w: any, m: any): { label: string; card: ItemCard | null } {
+function describe(name: string, w: any, m: any): Omit<KnownItem, 'name'> {
   const a = w ? fromWtc(w) : null;
   const b = m ? fromMnmdb(name, m) : null;
   // Worth the Camp's details, plus what only MnMdb has (effects, haste and the like).
-  const usedB = !!b && (!a || !!b.effect || b.extras.some((e) => !e.startsWith('Weight')));
-  const f = a ? { ...a, effect: b?.effect ?? '', extras: b && usedB ? [...b.extras.filter((e) => !e.startsWith('Weight')), ...a.extras] : a.extras } : b;
-  if (!f) return { label: '', card: null };
+  const usedB = !!b && (!a || !!b.effect || Object.keys(b.extra).length > 0);
+  const f = a ? { ...a, effect: b?.effect ?? '', extra: b?.extra ?? {}, icon: a.icon || b?.icon || '' } : b;
+  if (!f) return { label: '', card: '', facts: '' };
 
-  const stat = (keys: readonly Stat[]) =>
-    keys.filter((s) => f.stats[s]).map((s) => {
-      const v = f.stats[s]!;
-      return `${STAT_LABEL[s]} ${s === 'ac' ? v : v > 0 ? `+${v}` : `−${-v}`}`;
-    });
-  const headline = stat(HEADLINE);
-  const attributes = stat(STATS.filter((s) => !HEADLINE.includes(s) && !s.startsWith('sv_')));
-  const resists = stat(STATS.filter((s) => s.startsWith('sv_')));
-  const slot = [...new Set(f.slots.map((s) => SLOT_LABEL[s] ?? title(s)))].join(', ');
-  const weapon = f.dmg > 0 && f.delay > 0;
-  const worthShowing = slot || weapon || headline.length || attributes.length || resists.length || f.effect || f.drops.length || f.zones.length || f.crafted || f.recipes.length;
-  if (!worthShowing) return { label: '', card: null };
-
-  const extras = f.extras;
-  const card: ItemCard = {
+  const stats = { ...f.stats, ...f.extra } as Record<string, number>;
+  const facts: ItemFacts = {
+    ...(f.icon ? { icon: f.icon } : {}),
     ...(f.flags.length ? { flags: f.flags } : {}),
-    ...(slot ? { slot } : {}),
-    ...(weapon ? { weapon: `${f.dmg} dmg · ${f.delay} delay (${(f.dmg / f.delay).toFixed(2)})${f.twoHand ? ' · two-handed' : ''}` } : {}),
-    stats: [headline.join(' · '), attributes.join(' · '), resists.join(' · '), extras.join(' · ')].filter(Boolean),
+    ...(f.slots.length ? { slots: f.slots } : {}),
+    ...(Object.keys(stats).length ? { stats } : {}),
+    ...(f.dmg ? { dmg: f.dmg } : {}),
+    ...(f.delay ? { delay: f.delay } : {}),
+    ...(f.twoHand ? { twoHand: true } : {}),
+    ...(f.level ? { level: f.level } : {}),
+    ...(f.weight ? { weight: f.weight } : {}),
     ...(f.effect ? { effect: f.effect } : {}),
-    // Who can use it only means something for things that are worn or wielded.
-    ...(slot ? { classes: classList(f.classes), races: f.races.length ? f.races.map(raceName).join(', ') : 'All' } : {}),
+    ...(f.classes.length ? { classes: f.classes } : {}),
+    ...(f.races.length ? { races: f.races } : {}),
     ...(f.drops.length ? { drops: f.drops.slice(0, DROPS_SHOWN) } : {}),
     ...(f.drops.length > DROPS_SHOWN ? { more: f.drops.length - DROPS_SHOWN } : {}),
     ...(f.zones.length ? { zones: f.zones.slice(0, 6) } : {}),
     ...(f.crafted ? { crafted: f.crafted } : {}),
-    ...(f.recipes.length ? { recipes: f.recipes } : {}),
-    ...(f.url ? { url: f.url } : {}),
     from: a && usedB ? 'both' : a ? 'wtc' : 'mnmdb',
   };
-  if (!card.stats?.length) delete card.stats;
+  const bare = cardOf(facts);
+  const card = bare || f.recipes.length ? { ...(bare ?? { from: facts.from! }), ...(f.recipes.length ? { recipes: f.recipes } : {}), ...(f.url ? { url: f.url } : {}) } : null;
 
+  const { headline, attributes, resists, extras } = statTexts(facts);
+  const slot = slotText(facts);
+  const weapon = f.dmg > 0 && f.delay > 0;
   const parts = slot || weapon
     ? [slot, weapon ? `${f.dmg}/${f.delay}${f.twoHand ? ' 2H' : ''}` : '', ...headline, ...attributes, ...resists, ...extras.filter((e) => !e.startsWith('Weight')), f.effect]
     : [f.crafted.replace(/ \(.*/, ''), ...[...new Set([...f.drops.map((d) => d.zone), ...f.zones])].filter(Boolean).slice(0, 2)];
-  return { label: parts.filter(Boolean).join(' · ').slice(0, 160), card };
+  return {
+    label: card ? parts.filter(Boolean).join(' · ').slice(0, 160) : '',
+    card: card ? JSON.stringify(card) : '',
+    // Just whose data it is says nothing.
+    facts: Object.keys(facts).length > 1 ? JSON.stringify(facts) : '',
+  };
 }
 
 function fromWtc(i: any): Facts {
@@ -155,7 +138,10 @@ function fromWtc(i: any): Facts {
     dmg: num(i.stats?.damage),
     delay: num(i.stats?.delay),
     twoHand: /2H/.test(str(i.skill)),
-    extras: num(i.weight) > 0 ? [`Weight ${i.weight}`] : [],
+    extra: {},
+    weight: num(i.weight) > 0 ? i.weight : 0,
+    level: num(i.required_level) > 0 ? i.required_level : 0,
+    icon: i.icon_placeholder === true ? '' : icon(i.icon_url),
     effect: '',
     classes: list(i.classes).map(str).filter(Boolean),
     races: list(i.races).map(str).filter(Boolean),
@@ -196,12 +182,14 @@ function fromMnmdb(name: string, i: any): Facts {
     dmg: num(i.dmg),
     delay: num(i.delay),
     twoHand: /2H|two/i.test(str(i.handed)) || /2H/i.test(str(i.skill)),
-    extras: [
-      ...(num(i.haste) ? [`Haste ${i.haste}%`] : []),
-      ...(num(i.hpRegen) ? [`HP regen +${i.hpRegen}`] : []),
-      ...(num(i.manaRegen) ? [`Mana regen +${i.manaRegen}`] : []),
-      ...(num(i.weight) ? [`Weight ${i.weight}`] : []),
-    ],
+    extra: {
+      ...(num(i.haste) ? { haste: i.haste } : {}),
+      ...(num(i.hpRegen) ? { hp_regen: i.hpRegen } : {}),
+      ...(num(i.manaRegen) ? { mana_regen: i.manaRegen } : {}),
+    },
+    weight: num(i.weight) > 0 ? i.weight : 0,
+    level: 0,
+    icon: icon(i.icon),
     effect,
     classes: codes(i.class).map((c) => MNMDB_CLASS[c.toUpperCase()] ?? c),
     races: codes(i.race),
@@ -213,8 +201,11 @@ function fromMnmdb(name: string, i: any): Facts {
   };
 }
 
-/** SQL that turns the stored list into the new one, touching only what changed. */
-export function updateSql(had: ReadonlyMap<string, KnownItem>, want: ReadonlyMap<string, KnownItem>): { sql: string[]; added: number; removed: number; changed: number } {
+/**
+ * SQL that turns the stored list into the new one, touching only what changed. Items in `keep` (ones a guild has) stay
+ * even if the sources drop them, so a bank never loses an item's stats.
+ */
+export function updateSql(had: ReadonlyMap<string, KnownItem>, want: ReadonlyMap<string, KnownItem>, keep: ReadonlySet<string> = new Set()): { sql: string[]; added: number; removed: number; changed: number } {
   const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
   const sql: string[] = [];
   let added = 0;
@@ -225,16 +216,16 @@ export function updateSql(had: ReadonlyMap<string, KnownItem>, want: ReadonlyMap
     if (!old) {
       added++;
       const words = wordStarts(i.name).map((w) => `(${q(w)}, ${q(key)})`);
-      sql.push(`INSERT OR REPLACE INTO known_items (key, name, label, card) VALUES (${q(key)}, ${q(i.name)}, ${q(i.label)}, ${q(i.card)});`);
+      sql.push(`INSERT OR REPLACE INTO known_items (key, name, label, card, facts) VALUES (${q(key)}, ${q(i.name)}, ${q(i.label)}, ${q(i.card)}, ${q(i.facts)});`);
       if (words.length) sql.push(`INSERT OR IGNORE INTO known_item_words (word, key) VALUES ${words.join(', ')};`);
-    } else if (old.name !== i.name || old.label !== i.label || old.card !== i.card) {
+    } else if (old.name !== i.name || old.label !== i.label || old.card !== i.card || old.facts !== i.facts) {
       // Same key, so the same words: only what's shown differs.
       changed++;
-      sql.push(`UPDATE known_items SET name = ${q(i.name)}, label = ${q(i.label)}, card = ${q(i.card)} WHERE key = ${q(key)};`);
+      sql.push(`UPDATE known_items SET name = ${q(i.name)}, label = ${q(i.label)}, card = ${q(i.card)}, facts = ${q(i.facts)} WHERE key = ${q(key)};`);
     }
   }
   for (const [key, i] of had) {
-    if (want.has(key)) continue;
+    if (want.has(key) || keep.has(key)) continue;
     removed++;
     for (const w of wordStarts(i.name)) sql.push(`DELETE FROM known_item_words WHERE word = ${q(w)} AND key = ${q(key)};`);
     sql.push(`DELETE FROM known_items WHERE key = ${q(key)};`);
@@ -242,18 +233,7 @@ export function updateSql(had: ReadonlyMap<string, KnownItem>, want: ReadonlyMap
   return { sql, added, removed, changed };
 }
 
-/** "All", a short list, or "All except …" when that's shorter. */
-function classList(names: string[]): string {
-  if (!names.length || names.length >= GEAR_CLASSES.length) return 'All';
-  const missing = GEAR_CLASSES.filter((c) => !names.includes(c));
-  return missing.length < names.length ? `All except ${missing.join(', ')}` : names.join(', ');
-}
-
-function raceName(code: string): string {
-  return RACES[code.toUpperCase()] ?? code;
-}
-
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+\n|\n/g, '\n').trim() : '');
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-const title = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+const icon = (v: unknown): string => (ICON.test(str(v)) ? str(v) : '');

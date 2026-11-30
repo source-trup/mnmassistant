@@ -15,8 +15,13 @@ const WEBHOOK = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhoo
 
 export function notify(ctx: Ctx, guildId: string, channel: Channel, content: string, mentionRoles: string[] = []): void {
   const secret = `WEBHOOK_${channel}_${guildId.replace(/-/g, '_')}`.toUpperCase();
-  const url = (ctx.env as unknown as Record<string, unknown>)[secret];
-  if (typeof url !== 'string' || !WEBHOOK.test(url)) return;
+  const set = (ctx.env as unknown as Record<string, unknown>)[secret];
+  const url = typeof set === 'string' ? set.trim() : '';
+  if (!url) return;
+  if (!WEBHOOK.test(url)) {
+    console.error(`${secret} isn't a Discord webhook address`); // never the address itself
+    return;
+  }
   const roles = mentionRoles.filter((r) => /^\d{5,25}$/.test(r)).slice(0, 20);
   const mentions = roles.map((r) => `<@&${r}>`).join(' ');
   ctx.defer(

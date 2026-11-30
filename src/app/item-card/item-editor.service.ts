@@ -2,11 +2,29 @@ import { Injectable, signal } from '@angular/core';
 import { SlotType } from '../gear/gear';
 import { CustomItem } from '../models';
 
+/** What's entered about an item. */
+export type ItemDraft = Omit<CustomItem, 'id' | 'added'>;
+
+/** Saves somewhere other than your own items (the guild's). */
+export interface EditorTarget {
+  title: string;
+  lead: string;
+  draft: ItemDraft;
+  /** It's an item that's there already: its name stays. */
+  lockName: boolean;
+  saveLabel: string;
+  /** Saves it. Resolves with what went wrong, or nothing. */
+  save(item: ItemDraft): Promise<string>;
+  /** Going back to what was there before. */
+  revert?: { label: string; hint: string; run(): Promise<string> };
+}
+
 /** What to open the item editor on: one of your items (by id), or a new one with a name and slot filled in. */
 export interface ItemEditorOptions {
   id?: number;
   name?: string;
   slot?: SlotType;
+  target?: EditorTarget;
 }
 
 interface EditorRequest extends ItemEditorOptions {

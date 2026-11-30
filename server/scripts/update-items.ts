@@ -61,14 +61,16 @@ const [auctions, ea, wtc] = await Promise.all([
 ]);
 const want = collectItems({ auctions, ea, wtc });
 
-const out = d1(['--command', 'SELECT key, name, label, card FROM known_items']);
+const out = d1(['--command', 'SELECT key, name, label, card, facts FROM known_items']);
 const rows = JSON.parse(out.slice(out.indexOf('[')))[0].results as ({ key: string } & KnownItem)[];
 const had = new Map(rows.map(({ key, ...i }) => [key, i]));
 
 // A source that's broken or half there shouldn't empty the list.
 if (want.size < 1000 || want.size < had.size * 0.8) throw new Error(`Only ${want.size} names found (there were ${had.size}). Nothing was changed.`);
 
-const { sql, added, removed, changed } = updateSql(had, want);
+const inUse = d1(['--command', 'SELECT DISTINCT key FROM items']);
+const keep = new Set((JSON.parse(inUse.slice(inUse.indexOf('[')))[0].results as { key: string }[]).map((r) => r.key));
+const { sql, added, removed, changed } = updateSql(had, want, keep);
 if (!sql.length) console.log(`Up to date: ${want.size} items.`);
 else {
   const dir = mkdtempSync(join(tmpdir(), 'mnm-items-'));

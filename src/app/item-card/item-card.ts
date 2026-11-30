@@ -29,7 +29,7 @@ import { CardData } from './card-data';
 
     @if (c.missing) {
       <p class="missing">No item data available.</p>
-      <p class="missing-hint">None of the item sites know it yet. Make it yourself with 🛠 My items (in the Gear Planner or Wishlist).</p>
+      <p class="missing-hint">{{ c.missingHint ?? 'None of the item sites know it yet. Make it yourself with 🛠 My items (in the Gear Planner or Wishlist).' }}</p>
     } @else {
     <dl class="facts">
       <dt>Slot</dt>

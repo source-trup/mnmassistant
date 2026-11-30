@@ -3,6 +3,7 @@ import { HttpError, bodyJson, errorJson, forbidden, json, notFound } from './htt
 import { cleanUp, devLogin, exchange, finishLogin, sessionOf, signOut, startLogin } from './auth.ts';
 import { allGuilds, guildById, memberOf, need, type Member } from './members.ts';
 import { addSale, editSale, listSales, removeSale, restoreSale, saleById, saleHistory, undoSale } from './sales.ts';
+import { lookupItems, saveItemDetails } from './bank-items.ts';
 import { addLocation, archiveLocation, bankMoves, bankOp, getBank, renameLocation } from './bank.ts';
 import { interactions } from './interactions.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
@@ -139,11 +140,12 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
   }
 
   if (what === 'bank') {
-    if (!a && m === 'GET') return json(await getBank(ctx, me));
+    if (!a && m === 'GET') return json(await getBank(ctx, me, true));
     if (a === 'moves' && !b) {
       if (m === 'GET') return json(await bankMoves(ctx, me, { item: q.get('item'), locationId: q.get('location'), cursor: q.get('cursor') }));
       if (m === 'POST') return json(await bankOp(ctx, me, await bodyJson(req), 'web'), 201);
     }
+    if (a === 'items' && !b && m === 'POST') return json(await saveItemDetails(ctx, me, await bodyJson(req)));
     if (a === 'locations') {
       if (!b && m === 'POST') return json(await addLocation(ctx, me, await bodyJson(req), 'web'), 201);
       if (b && m === 'PATCH') return json(await renameLocation(ctx, me, b, await bodyJson(req), 'web'));
@@ -214,6 +216,7 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
     need(me, 'sales.view');
     return json((await ctx.db.prepare('SELECT id, name FROM members WHERE guild_id = ?1 ORDER BY name COLLATE NOCASE').bind(me.guildId).all()).results);
   }
+  if (what === 'lookup' && !a && m === 'GET') return json(await lookupItems(ctx, me, q.get('q') ?? ''));
   if (what === 'items' && !a && m === 'GET') {
     const rows = await ctx.db.prepare('SELECT name FROM items WHERE guild_id = ?1 ORDER BY key').bind(me.guildId).all<{ name: string }>();
     return json(rows.results.map((r) => r.name));

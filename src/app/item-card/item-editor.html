@@ -2,8 +2,17 @@
   @if (isOpen()) {
   @let d = draft();
   <div class="top">
-    <h3>🛠 My items</h3>
-    @if (store.customItems().length) {
+    <h3>{{ target()?.title ?? '🛠 My items' }}</h3>
+    @if (target()) {
+      @if (store.customItems().length) {
+        <select class="which" #copy aria-label="Copy one of mine" (change)="copyMine(copy)">
+          <option value="">Copy one of my items…</option>
+          @for (c of store.customItems(); track c.id) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      }
+    } @else if (store.customItems().length) {
       <select class="which" aria-label="Which item" (change)="pickItem($any($event.target).value)">
         <option value="" [selected]="isNew()">＋ New item</option>
         @for (c of store.customItems(); track c.id) {
@@ -13,8 +22,12 @@
     }
   </div>
   <p class="lead">
+    @if (target(); as t) {
+      {{ t.lead }}
+    } @else {
     For items the item sites don't have yet. Yours show up in the Gear Planner and the Wishlist with their own card,
     and are saved with your board.
+    }
   </p>
 
   <div class="cols">
@@ -33,6 +46,7 @@
             class="name-box"
             maxlength="80"
             placeholder="e.g. Cracked Bone Ring"
+            [readonly]="!!target()?.lockName"
             [value]="d.name"
             (input)="update({ name: $any($event.target).value })"
           />
@@ -88,7 +102,7 @@
             <button class="chip" [class.on]="d.slots.includes(s)" [attr.aria-pressed]="d.slots.includes(s)" (click)="toggleSlot(s)">{{ SLOT_LABEL[s] }}</button>
           }
         </div>
-        @if (!d.slots.length) {
+        @if (!d.slots.length && !target()) {
           <p class="muted small-note">Pick a slot to use it in the Gear Planner. Without one it's only for the Wishlist.</p>
         }
       </fieldset>
@@ -143,12 +157,14 @@
     <p class="error" role="alert">{{ error() }}</p>
   }
   <div class="dialog-actions">
-    @if (!isNew()) {
+    @if (target()?.revert; as r) {
+      <button (click)="revert()" [disabled]="busy()" [title]="r.hint">{{ r.label }}</button>
+    } @else if (!isNew()) {
       <button class="danger" (click)="remove($event)" title="Delete this item (Shift+click to skip confirmation)">Delete</button>
     }
     <span class="spacer"></span>
     <button (click)="cancel()">Cancel</button>
-    <button class="primary" (click)="save()">{{ isNew() ? 'Add item' : 'Save' }}</button>
+    <button class="primary" (click)="save()" [disabled]="busy()">{{ target()?.saveLabel ?? (isNew() ? 'Add item' : 'Save') }}</button>
   </div>
   }
 </dialog>

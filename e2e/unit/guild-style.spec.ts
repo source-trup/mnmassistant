@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { guildPicture, guildStyleOf, guildVars, type GuildArt } from '../../src/app/guild/guild-style';
 
-const ARTS: GuildArt[] = ['crest', 'sales', 'bank', 'timers', 'crafting', 'requests', 'notes'];
+const ARTS: GuildArt[] = ['crest', 'sales', 'bank', 'timers', 'crafting', 'requests', 'notes', 'players'];
 
 test('a guild without its own look uses your theme', () => {
   for (const id of ['', 'someone-else', 'toString', '__proto__']) {
