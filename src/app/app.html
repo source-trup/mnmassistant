@@ -1,9 +1,9 @@
 <app-backdrop />
 
-<header>
+<header appFitHeader data-fit="0">
   <div class="brand">
     <app-dalgrimm-mark />
-    <div>
+    <div class="words">
       <h1>MnM Assistant</h1>
       <span class="tagline">Dalgrimm's spirit ledger</span>
     </div>
@@ -20,6 +20,7 @@
           (click)="t.toggle()"
         >
           <span class="ic" aria-hidden="true">{{ t.icon }}</span>
+          <span class="cap" aria-hidden="true">{{ t.caption }}</span>
           <span class="tl">{{ t.label }}</span>
         </button>
         <span class="tool-tip" role="tooltip" [id]="'tool-tip-' + i">
@@ -34,7 +35,7 @@
   <span class="spacer"></span>
 
   <button class="primary menu-btn add-btn" popovertarget="add-menu" title="Add a timer, a Named / PH timer or another panel, or bring back a saved one">
-    ＋ Add <span class="caret">▾</span>
+    ＋ <span class="word">Add</span> <span class="caret">▾</span>
     @if (savedCount()) {
       <span class="badge" [title]="savedCount() + ' saved'">{{ savedCount() }}</span>
     }

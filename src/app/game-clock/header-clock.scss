@@ -29,6 +29,21 @@
   }
 }
 
+/* Short of room (see FitHeader): just the game time; the rest is a click away. */
+:host-context(header[data-fit='3']) :is(.local, .next) {
+  display: none;
+}
+@media (max-width: 560px) {
+  :host-context(header[data-fit='4']) :is(.local, .next) {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  :host-context(header[data-fit='4']) .clock-btn {
+    padding-inline: 2px;
+  }
+}
+
 /* The toolbar clock: time on top, 6 PM / 6 AM countdowns underneath. */
 .clock-btn {
   anchor-name: --clock-btn;

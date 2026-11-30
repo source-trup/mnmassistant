@@ -9,11 +9,65 @@ header {
   top: 0;
   z-index: 20;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 8px 16px 6px;
+  gap: 6px 12px;
+  padding: 6px 16px 5px;
   background: var(--header-bg);
+
+  /* One row, made to fit by FitHeader, which gives up the least useful things first. */
+  > * {
+    flex: none;
+  }
+  > .spacer {
+    flex: 1 1 0;
+  }
+  &:is([data-fit='1'], [data-fit='2'], [data-fit='3'], [data-fit='4']) .brand .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  &:is([data-fit='3'], [data-fit='4']) {
+    gap: 6px;
+
+    .add-btn .word {
+      display: none;
+    }
+    .group {
+      gap: 3px;
+    }
+    .group button {
+      padding: 4px 7px;
+    }
+  }
+  &[data-fit='4'] {
+    flex-wrap: wrap;
+    padding-inline: 10px;
+
+    > .tools {
+      order: 10;
+      flex: 1 0 100%;
+      min-width: 0;
+    }
+    @media (max-width: 400px) {
+      column-gap: 2px;
+      padding-inline: 6px;
+
+      .add-btn {
+        padding-inline: 6px;
+      }
+      .add-btn .caret {
+        display: none;
+      }
+      .group {
+        gap: 2px;
+      }
+      .group button {
+        padding-inline: 4px;
+      }
+    }
+  }
 
   box-shadow: 0 10px 26px -14px var(--spirit-line);
 

@@ -97,16 +97,53 @@ test.describe('game clock (toolbar)', () => {
     await expect(page.locator('#clock-pop .credit')).toContainText("Couldn't reach the wiki");
   });
 
-  test('the toolbar: one row on a wide screen; at 1280px the tools get a single row of their own', async ({ page }) => {
-    await page.setViewportSize({ width: 1920, height: 900 });
-    expect((await page.locator('header').boundingBox())!.height).toBeLessThan(70);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const header = (await page.locator('header').boundingBox())!;
-    expect(header.height).toBeLessThan(110);
-    const tools = page.locator('nav.tools .tool');
-    const first = (await tools.first().boundingBox())!;
-    const last = (await tools.last().boundingBox())!;
-    expect(Math.abs(first.y - last.y)).toBeLessThan(2); // every tool on the one row
-    expect(first.y).toBeGreaterThan((await page.locator('.brand').boundingBox())!.y + 20);
+  test('the toolbar stays on one row as the window narrows, and goes back as it widens', async ({ page }) => {
+    const header = page.locator('header');
+    const seen = new Set<string>();
+    for (const width of [2560, 1920, 1500, 1366, 1280, 1100, 1000, 900, 800, 700, 600, 480, 375, 320, 1920]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+      const fit = (await header.getAttribute('data-fit'))!;
+      seen.add(fit);
+      const at = `${width}px (fit ${fit})`;
+      // One row, or on the narrowest windows one more for the tools.
+      expect((await header.boundingBox())!.height, at).toBeLessThan(fit === '4' ? 112 : 62);
+      const tools = await page.locator('nav.tools .tool').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      expect(tools, at).toHaveLength(11);
+      for (const t of tools) {
+        expect(Math.abs(t.y - tools[0].y), at).toBeLessThan(1);
+        expect(t.width, at).toBeGreaterThanOrEqual(22);
+      }
+      // Nothing hangs off the edge or overlaps.
+      const parts = await header.locator('> :is(.brand, nav, .add-btn, app-header-clock, .group)').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      for (const p of parts) expect(p.right, at).toBeLessThanOrEqual(width);
+      for (const a of parts) for (const b of parts) if (a !== b) expect(a.x < b.right - 1 && b.x < a.right - 1 && a.y < b.bottom - 1 && b.y < a.bottom - 1, at).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), at).toBe(0);
+    }
+    expect([...seen].sort()).toEqual(['0', '1', '2', '3', '4']);
+    await expect(header).toHaveAttribute('data-fit', '0');
+  });
+
+  test('every tool keeps its full name and an on-screen tooltip, even as a bare icon', async ({ page }) => {
+    for (const width of [1920, 1000, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const name of ['Wiki', 'Map', 'Leveling Spots', 'Nice']) {
+        const tool = page.getByRole('button', { name, exact: true });
+        await tool.hover();
+        const tip = page.locator('.tool-wrap', { has: tool }).locator('.tool-tip');
+        await expect(tip).toContainText(name);
+        const box = (await tip.boundingBox())!;
+        expect(box.x, `${name} at ${width}`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${name} at ${width}`).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
+  test('opening a tool never moves the others', async ({ page }) => {
+    const spots = () => page.locator('nav.tools .tool').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().x * 10)));
+    const before = await spots();
+    await page.getByRole('button', { name: 'Group Range', exact: true }).click();
+    await expect(page.locator('nav.tools .tool.on')).toHaveCount(1);
+    expect(await spots()).toEqual(before);
   });
 });

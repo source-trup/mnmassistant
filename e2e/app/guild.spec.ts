@@ -301,6 +301,39 @@ test.describe('guild bank', () => {
 });
 
 test.describe('guild panels on the board', () => {
+  test('the toolbar stays on one row with the guild tools too, and refits as they come and go', async ({ page }) => {
+    await withServer(page, pretendServer());
+    const header = page.locator('header');
+    const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+    // Just wide enough for everything but the guild's tools.
+    let width = 1600;
+    await page.goto('/?guild=local');
+    while ((await header.getAttribute('data-fit')) === '0' && width > 800) {
+      await page.setViewportSize({ width: (width -= 20), height: 800 });
+      await settle();
+    }
+    await page.setViewportSize({ width: (width += 40), height: 800 });
+    await settle();
+    await expect(header).toHaveAttribute('data-fit', '0');
+    const wide = width;
+
+    await signInAs(page, 'Council');
+    await expect(header).not.toHaveAttribute('data-fit', '0');
+    for (width of [1920, wide, 1366, 1100, 800, 480, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settle();
+      const tools = await page.locator('nav.tools .tool').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      expect(tools, `${width}`).toHaveLength(13);
+      for (const t of tools) expect(Math.abs(t.y - tools[0].y), `${width}`).toBeLessThan(1);
+      expect((await header.boundingBox())!.height, `${width}`).toBeLessThan((await header.getAttribute('data-fit')) === '4' ? 112 : 62);
+    }
+    await page.setViewportSize({ width: wide, height: 800 });
+    await settle();
+    await page.getByTitle('Menu', { exact: true }).click();
+    await page.getByRole('button', { name: 'Sign out of the guild' }).click();
+    await expect(header).toHaveAttribute('data-fit', '0');
+  });
+
   test('guild data never reaches the saved board', async ({ page }) => {
     await withServer(page, pretendServer());
     await signInAs(page, 'Member');

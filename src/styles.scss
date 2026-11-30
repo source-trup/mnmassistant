@@ -413,49 +413,104 @@ dialog {
 }
 
 /* ---- Toolbar tool buttons (app shell header) ---- */
-/* The tools: one click shows or hides each one. They sit beside the brand on a wide screen and get a row of their
-   own (under it) when there isn't room. */
+/* The tools: a compact dock, one click shows or hides each one. A tile is an icon over a short caption, as tall as the
+   title and its tagline; when the header runs out of room (data-fit, see FitHeader) the captions go, never onto a
+   second row. */
 .tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
+  gap: 2px;
+  flex: none;
 }
 
 .tool {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 16px;
-  font-size: 0.86rem;
+  justify-content: center;
+  gap: 3px;
+  min-width: 44px;
+  height: 42px;
+  padding: 0 5px;
+  border-radius: 8px;
   white-space: nowrap;
-  color: var(--text);
-  background: color-mix(in srgb, var(--panel) 70%, transparent);
-  border: 1px solid var(--border);
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
 
   .ic {
-    font-size: 1rem;
+    font-size: 1.1rem;
     line-height: 1;
   }
+  .cap {
+    font-size: 0.66rem;
+    line-height: 1;
+    letter-spacing: 0.01em;
+  }
+  /* The full name, for screen readers: the caption is short. */
+  .tl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   &:hover {
-    border-color: var(--spirit-line);
+    color: var(--bone);
+    background: var(--panel-2);
     filter: none;
   }
+  /* Nothing here changes the tile's size, so the others never move. */
   &.on {
     color: var(--bone);
-    font-weight: 600;
     background: var(--spirit-soft);
-    border-color: var(--spirit);
-    box-shadow: 0 0 10px var(--spirit-line);
+    border-color: var(--spirit-line);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--spirit) 30%, transparent);
   }
 }
 
-/* A little room between the lookups and the player lists. */
+/* A hairline between the lookups, the player lists and the guild's tools. */
 .tool-wrap:not(.guild) + .tool-wrap.guild,
 .tool-wrap:not(.players) + .tool-wrap.players {
-  margin-left: 10px;
+  margin-left: 11px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: -7px;
+    top: 20%;
+    bottom: 20%;
+    border-left: 1px solid var(--border);
+  }
+}
+
+header:is([data-fit='2'], [data-fit='3'], [data-fit='4']) .tool {
+  min-width: 34px;
+  height: 36px;
+  padding: 0;
+
+  .cap {
+    display: none;
+  }
+}
+
+/* A row of their own: they share its width, and get their captions back when there's room for them. */
+header[data-fit='4'] .tools {
+  container-type: inline-size;
+
+  .tool-wrap,
+  .tool {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  @container (min-width: 620px) {
+    .tool {
+      height: 42px;
+    }
+    .tool .cap {
+      display: block;
+    }
+  }
 }
 
 /* Each tool's tooltip: shows the moment you point at the button (no browser delay), under it. */
@@ -468,7 +523,7 @@ dialog {
   position: absolute;
   top: calc(100% + 8px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--shift, 0px))); /* kept on screen by FitHeader */
   z-index: 30;
   width: max-content;
   max-width: 250px;
@@ -498,7 +553,7 @@ dialog {
     content: '';
     position: absolute;
     bottom: 100%;
-    left: 50%;
+    left: calc(50% - var(--shift, 0px));
     margin-left: -6px;
     border: 6px solid transparent;
     border-bottom-color: var(--spirit-line);
@@ -510,28 +565,3 @@ dialog {
   display: flex;
 }
 
-/* Keep the first and last tooltips on screen. */
-.tool-wrap:first-child .tool-tip {
-  left: 0;
-  transform: none;
-  &::before { left: 22px; }
-}
-.tool-wrap:last-child .tool-tip {
-  left: auto;
-  right: 0;
-  transform: none;
-  &::before { left: auto; right: 16px; }
-}
-
-@media (max-width: 1800px) {
-  .tools {
-    order: 10;
-    flex-basis: 100%;
-  }
-}
-
-@media (max-width: 560px) {
-  .tool .tl {
-    display: none;
-  }
-}

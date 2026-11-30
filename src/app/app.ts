@@ -25,6 +25,7 @@ import { GuildBankCard } from './guild/guild-bank-card';
 import { GuildSalesCard } from './guild/guild-sales-card';
 import { GuildService, PRETEND_RANKS } from './guild/guild.service';
 import { QuickGuide } from './quick-guide/quick-guide';
+import { FitHeader } from './fit-header';
 import { HeaderClock } from './game-clock/header-clock';
 import { PopoutHost } from './popout/popout-host';
 import { PopoutService } from './popout/popout.service';
@@ -88,6 +89,17 @@ interface SavedGroup {
   entries: SavedEntry[];
 }
 
+/** Short captions for the tools whose names are too long for one (the tooltip has the full name). */
+const TOOL_CAPTION: Record<string, string> = {
+  'Price Checker': 'Prices',
+  'Gear Planner': 'Gear',
+  'Leveling Spots': 'Leveling',
+  'Class Guides': 'Classes',
+  'Group Range': 'Groups',
+  'Guild Sales': 'Sales',
+  'Guild Bank': 'Bank',
+};
+
 function wishCount(n: number): string {
   return n ? `${n} on your list.` : '';
 }
@@ -98,7 +110,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, QuickGuide, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -127,6 +139,7 @@ export class App {
     const tool = (icon: string, label: string, hint: string, shown: boolean, toggle: () => void, group: 'ref' | 'players' | 'guild' = 'ref') => ({
       icon,
       label,
+      caption: TOOL_CAPTION[label] ?? label,
       hint,
       shown,
       toggle,
