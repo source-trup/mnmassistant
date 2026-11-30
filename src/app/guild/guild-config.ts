@@ -1,8 +1,8 @@
 /** The guild server's address. */
 const SERVER = 'https://mnm-guild.source-trup.workers.dev';
 
-/** Whether the live site uses it. Until then the whole guild feature is off there (no sign-in, no panels). */
-const LIVE = false;
+/** Whether the live site uses it. When false, the whole guild feature is off there (no sign-in, no panels). */
+const LIVE = true;
 
 const LOCAL_SERVER = 'http://localhost:8787';
 const LOCAL_KEY = 'mnm-assistant.guild-api';
