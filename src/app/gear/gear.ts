@@ -109,7 +109,13 @@ export type Stat =
   | 'sv_disease'
   | 'sv_corruption'
   | 'sv_electric'
-  | 'sv_holy';
+  | 'sv_holy'
+  | Instrument;
+
+/** Bonuses to a Bard's songs, by the kind of instrument (or singing). */
+export type Instrument = 'inst_percussion' | 'inst_stringed' | 'inst_brass' | 'inst_wind' | 'inst_singing';
+export const INSTRUMENTS: readonly Instrument[] = ['inst_percussion', 'inst_stringed', 'inst_brass', 'inst_wind', 'inst_singing'];
+export const isInstrument = (s: string): s is Instrument => s.startsWith('inst_');
 
 /** Stats in display order. */
 export const STATS: readonly Stat[] = [
@@ -131,6 +137,7 @@ export const STATS: readonly Stat[] = [
   'sv_corruption',
   'sv_electric',
   'sv_holy',
+  ...INSTRUMENTS,
 ];
 
 export const STAT_LABEL: Record<Stat, string> = {
@@ -152,6 +159,11 @@ export const STAT_LABEL: Record<Stat, string> = {
   sv_corruption: 'CoR',
   sv_electric: 'ER',
   sv_holy: 'HR',
+  inst_percussion: 'Percussion',
+  inst_stringed: 'Stringed',
+  inst_brass: 'Brass',
+  inst_wind: 'Wind',
+  inst_singing: 'Singing',
 };
 
 /** What each weight means, for the weights editor. */
@@ -251,11 +263,10 @@ export function raceArt(code: string | null, look: 'm' | 'f'): string | null {
 /**
  * Default stat weights per class, from Castanova's Arcane Ledger (https://arcaneledger.tools/data/classes.json), in
  * Worth the Camp's class spelling. "Ratio" is per point of damage ÷ delay × 100. Stats a class doesn't list count 0.
- * (Arcane Ledger's Bard instrument weights are left out: Worth the Camp's items don't carry instrument bonuses.)
  */
 const CLASS_WEIGHTS: Record<string, Partial<Record<Stat | 'Ratio', number>>> = {
   Archer: { dex: 1, agi: 0.6, str: 0.4, sta: 0.4, hp: 0.1, Ratio: 1 },
-  Bard: { cha: 0.7, dex: 0.5, str: 0.5, sta: 0.5, hp: 0.1, mana: 0.05, Ratio: 0.7 },
+  Bard: { cha: 0.7, dex: 0.5, str: 0.5, sta: 0.5, hp: 0.1, mana: 0.05, Ratio: 0.7, inst_percussion: 0.1, inst_stringed: 0.1, inst_brass: 0.1, inst_wind: 0.1, inst_singing: 0.1 },
   Beastmaster: { str: 0.7, dex: 0.7, agi: 0.5, sta: 0.5, wis: 0.3, hp: 0.1, Ratio: 1 },
   Cleric: { wis: 1, mana: 0.1, sta: 0.2, dex: 0.15, hp: 0.05, ac: 0.05 },
   Druid: { wis: 1, mana: 0.1, sta: 0.2, dex: 0.15, hp: 0.05, ac: 0.05 },
@@ -343,6 +354,18 @@ export function statChanges(to: GearItem, from: readonly GearItem[]): StatChange
     if (d) out.push({ label: STAT_LABEL[k], delta: Math.round(d * 10) / 10 });
   }
   return out;
+}
+
+/**
+ * Adds instrument bonuses (by lower-case name) to items that don't list any: Worth the Camp's items have none, MnMdb's do.
+ * Your own items keep what you entered.
+ */
+export function withInstruments(items: readonly GearItem[], bonuses: ReadonlyMap<string, Partial<Record<Instrument, number>>>): readonly GearItem[] {
+  if (!bonuses.size) return items;
+  return items.map((i) => {
+    const extra = i.custom ? undefined : bonuses.get(i.name.toLowerCase());
+    return extra && !INSTRUMENTS.some((k) => i.stats[k]) ? { ...i, stats: { ...i.stats, ...extra } } : i;
+  });
 }
 
 /** One line of an item's stats: "6/23 · AC 5 · HP 10 · WIS 2" (weapon damage / delay first). */

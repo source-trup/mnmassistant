@@ -195,7 +195,7 @@ so it needs an internet connection and shows whatever MnMdb has now (it updates 
   item's, or MnMdb's details, like the [Gear Planner's](#gear-planner) item cards. An item nobody has data for says
   so. **🛠** beside the add box makes an item of your own ([My items](#gear-planner)) and adds it to the list.
 - **Click a row** for the details:
-  - **Stats** (slot, AC, damage/delay, attributes, HP, mana, resists, flags such as MAGIC or UNIQUE), classes and
+  - **Stats** (slot, AC, damage/delay, attributes, HP, mana, resists, instruments, flags such as MAGIC or UNIQUE), classes and
     races, and any effect.
   - **Where it comes from:** who drops it (and how often, once enough corpses were seen), harvesting, tradeskills,
     vendors, and the zones, with **🧭** buttons that open them in the Map panel.
@@ -243,7 +243,7 @@ Moving away, clicking, scrolling or Escape hides it. In Current Gear the whole s
 from **🛠 Create “…” as your own item** at the bottom of a slot's search results (it goes straight into that slot
 once saved), or from **🛠** beside the Wishlist's add box (it goes on your list). Give it a name, an icon (any of the
 wiki's item icons: find one by file name or by the name of an item that uses it), its slots, weapon damage and delay,
-AC, HP, Mana, attributes, resists and where it comes from, and watch its card as you type. Your items work like any
+AC, HP, Mana, attributes, resists, a Bard's instrument bonuses and where it comes from, and watch its card as you type. Your items work like any
 other: suggestions, **Wear**, Upgrades (marked **🛠 Your item**; they always count, but Recommended is drops only),
 the Wishlist's suggestions and item cards. Pick one from the list at the top of 🛠 to change or delete it (characters
 wearing a deleted item keep its name). They're saved with your board and travel in layout files (a loaded file's
@@ -295,8 +295,9 @@ How an item is scored:
   class doesn't list (resists, for most) count 0.
 - **Weapons:** damage ÷ delay × 100, times the class's weapon ratio weight (Arcane Ledger's "Ratio": Rogue 1.2,
   Archer, Monk, Ranger and others 1, Fighter and Bard 0.7, the knights and Inquisitor 0.5, casters and healers 0), in
-  either hand and in the ranged slot. Arcane Ledger's Bard instrument weights aren't used: Worth the Camp's items
-  don't list instrument bonuses.
+  either hand and in the ranged slot.
+- **Instruments:** a Bard's bonuses (Percussion, Stringed, Brass, Wind, Singing) count 0.1 a point, as Arcane Ledger has
+  them. Worth the Camp's items don't list them, so they come from MnMdb, which is downloaded when the character is a Bard.
 - **Gain** is the score minus the score of what it replaces (for a pair, the weaker one; for a two-hander, both
   hands). Items you already wear aren't listed again.
 
@@ -468,7 +469,7 @@ when open). Everyone else's app is unchanged.
 | Panel | What it does |
 | --- | --- |
 | **🤝 Guild Sales** | Members' sales and purchases: item, how many, total price, who, and optionally the character, the other person, the date and a note. **＋ Enter** adds yours; **Undo** takes back one you entered. Filter by item, sold or bought, and member; the totals cover everything that matches. Officers can also edit, remove and restore, see what was changed (📜), and enter sales for others. |
-| **🏦 Guild Bank** | The guild's ledger: what the bank holds, where, and what each thing is, with its icon, stats and item card from the item databases. Search in plain words (a name, `chest wisdom`, `int 5+`, `cleric weapon`, `2h`) or pick a slot, class and stats, and click a column to sort by it. Click a location to see just that one, or list everything by location or slot. **History** is permanent, and has every change. Officers make entries (**＋ Entry** looks items up as you type; add, take out, move or correct), manage **Locations**, and can create items the databases don't have, or correct ones they do, the same way as 🛠 My items. Others can **Request** an item. |
+| **🏦 Guild Bank** | The guild's ledger: what the bank holds, where, and what each thing is, with its icon, stats and item card from the item databases. Search in plain words (a name, `chest wisdom`, `int 5+`, `cleric weapon`, `2h`, `instruments`, `percussion 50`) or pick a slot, class and stats, and click a column to sort by it. Click a location to see just that one, or list everything by location or slot. **History** is permanent, and has every change. Officers make entries (**＋ Entry** looks items up as you type; add, take out, move or correct), manage **Locations**, and can create items the databases don't have, or correct ones they do, the same way as 🛠 My items. Others can **Request** an item. |
 | **🙋 Bank Requests** | Ask for something the bank has (pick it from the list, or press **Request** on it in Guild Bank), up to as many as it has; take it back any time before it's answered. You see your own requests. Officers see everyone's (the number in the guild menu is how many are waiting) and approve or decline with a reply; approving can take the items out of the bank at the same time, recorded like any withdrawal. |
 | **⚒️ Guild Crafters** | Members' crafting characters: skills and levels, things they make, and the materials. ★ featured items always show; **All** opens the rest. Click a skill to see everyone who has it, best first, or search for an item. **☑ List** makes a checklist of the materials on your board. You keep your own characters (recipes the item databases know fill themselves in); officers can keep anyone's, and enter someone who isn't signed up. |
 | **📜 Guild Notes** | Notes everyone can read and edit, and notes only the leaders can see. Every save is kept in **History**. If someone saves while you're writing, you see theirs and choose; nothing is lost. |

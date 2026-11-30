@@ -12,6 +12,7 @@ export const SLOT_LABEL: Record<string, string> = {
 export const STAT_LABEL = {
   ac: 'AC', hp: 'HP', mana: 'Mana', str: 'STR', sta: 'STA', agi: 'AGI', dex: 'DEX', int: 'INT', wis: 'WIS', cha: 'CHA',
   sv_magic: 'MR', sv_fire: 'FR', sv_cold: 'CR', sv_poison: 'PR', sv_disease: 'DR', sv_corruption: 'CoR', sv_electric: 'ER', sv_holy: 'HR',
+  inst_percussion: 'Percussion', inst_stringed: 'Stringed', inst_brass: 'Brass', inst_wind: 'Wind', inst_singing: 'Singing',
 }; // prettier-ignore
 export const RACES: Record<string, string> = {
   DEF: 'Deep Elf', DDF: 'Deep Dwarf', DGN: 'Deep Gnome', DWF: 'Dwarf', GNM: 'Gnome', GOB: 'Goblin', HFL: 'Halfling', HIE: 'High Elf', HUM: 'Human',
@@ -69,7 +70,7 @@ function number(v: unknown, what: string, min: number): number {
 }
 
 /** "AC 8 · STR +3", by kind of stat. */
-export function statTexts(f: ItemFacts): { headline: string[]; attributes: string[]; resists: string[]; extras: string[] } {
+export function statTexts(f: ItemFacts): { headline: string[]; attributes: string[]; resists: string[]; instruments: string[]; extras: string[] } {
   const stats = f.stats ?? {};
   const stat = (keys: readonly Stat[]) =>
     keys.filter((s) => stats[s]).map((s) => {
@@ -78,8 +79,9 @@ export function statTexts(f: ItemFacts): { headline: string[]; attributes: strin
     });
   return {
     headline: stat(HEADLINE),
-    attributes: stat(STATS.filter((s) => !HEADLINE.includes(s) && !s.startsWith('sv_'))),
+    attributes: stat(STATS.filter((s) => !HEADLINE.includes(s) && !s.startsWith('sv_') && !s.startsWith('inst_'))),
     resists: stat(STATS.filter((s) => s.startsWith('sv_'))),
+    instruments: stat(STATS.filter((s) => s.startsWith('inst_'))),
     extras: [
       ...(stats['haste'] ? [`${EXTRA_STATS.haste} ${stats['haste']}%`] : []),
       ...(stats['hp_regen'] ? [`${EXTRA_STATS.hp_regen} +${stats['hp_regen']}`] : []),
@@ -95,11 +97,11 @@ export function slotText(f: ItemFacts): string {
 
 /** The card Discord shows, or null when there's nothing to put on it. */
 export function cardOf(f: ItemFacts): ItemCard | null {
-  const { headline, attributes, resists, extras } = statTexts(f);
+  const { headline, attributes, resists, instruments, extras } = statTexts(f);
   const slot = slotText(f);
   const weapon = !!f.dmg && !!f.delay;
-  if (!slot && !weapon && !headline.length && !attributes.length && !resists.length && !f.effect && !f.drops?.length && !f.zones?.length && !f.crafted && !f.source) return null;
-  const stats = [headline.join(' · '), attributes.join(' · '), resists.join(' · '), extras.join(' · ')].filter(Boolean);
+  if (!slot && !weapon && !headline.length && !attributes.length && !resists.length && !instruments.length && !f.effect && !f.drops?.length && !f.zones?.length && !f.crafted && !f.source) return null;
+  const stats = [headline.join(' · '), attributes.join(' · '), resists.join(' · '), instruments.join(' · '), extras.join(' · ')].filter(Boolean);
   return {
     ...(f.flags?.length ? { flags: f.flags } : {}),
     ...(slot ? { slot } : {}),

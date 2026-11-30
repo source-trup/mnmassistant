@@ -1,8 +1,9 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { GEAR_CLASSES, SLOT_LABEL, SLOT_TYPES, type SlotType } from '../gear/gear';
+import { GEAR_CLASSES, SLOT_LABEL, SLOT_TYPES, STATS, type SlotType, type Stat } from '../gear/gear';
 import { ItemEditorService, type ItemDraft } from '../item-card/item-editor.service';
 import { ItemTip } from '../item-card/item-tip';
 import {
+  COLUMN_LABEL,
   KEY_LABEL,
   STAT_KEYS,
   bankCard,
@@ -87,6 +88,7 @@ export class GuildBankCard extends GuildPanelBase {
   protected readonly CLASSES = [...GEAR_CLASSES].sort();
   protected readonly SLOT_LABEL = SLOT_LABEL;
   protected readonly KEY_LABEL = KEY_LABEL;
+  protected readonly COLUMN_LABEL = COLUMN_LABEL;
   protected readonly statOf = valueOf;
   protected readonly valueText = valueText;
 
@@ -139,8 +141,9 @@ export class GuildBankCard extends GuildPanelBase {
   protected readonly slots = computed(() => {
     const all = this.ledger();
     const n = (s: SlotFilter) => all.filter((r) => inSlot(r.facts, s)).length;
-    return (['weapon', ...SLOT_TYPES, 'none'] as const)
-      .map((id) => ({ id, label: id === 'weapon' ? 'Weapons' : id === 'none' ? 'Not worn' : SLOT_LABEL[id], n: n(id) }))
+    const labels = { weapon: 'Weapons', instrument: 'Instruments', none: 'Not worn' };
+    return (['weapon', 'instrument', ...SLOT_TYPES, 'none'] as const)
+      .map((id) => ({ id, label: id in labels ? labels[id as keyof typeof labels] : SLOT_LABEL[id as SlotType], n: n(id) }))
       .filter((s) => s.n || s.id === this.slot());
   });
 
@@ -595,5 +598,5 @@ export class GuildBankCard extends GuildPanelBase {
 
 /** The stats the editor has: the rest (haste and the like) stay as the databases have them. */
 function ownStats(stats: ItemDraft['stats']): Record<string, number> {
-  return Object.fromEntries(Object.entries(stats).filter(([k, v]) => v && STAT_KEYS.indexOf(k as StatKey) < 18 && STAT_KEYS.includes(k as StatKey))) as Record<string, number>;
+  return Object.fromEntries(Object.entries(stats).filter(([k, v]) => v && STATS.includes(k as Stat))) as Record<string, number>;
 }

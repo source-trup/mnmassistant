@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { ConfirmService } from '../confirm.service';
 import { LEVEL_CAP } from '../level-range/level-range';
 import { GearCharacter, GearPanel } from '../models';
@@ -38,6 +38,10 @@ export class GearCard {
 
   constructor() {
     void this.data.load();
+    // Only Bards use instruments, and MnMdb is a big download for everyone else.
+    effect(() => {
+      if (this.character()?.cls === 'Bard') untracked(() => this.data.needInstruments());
+    });
   }
 
   protected readonly character = computed<GearCharacter | null>(() => {

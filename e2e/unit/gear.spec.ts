@@ -13,6 +13,7 @@ import {
   raceArt,
   recommend,
   weightsFor,
+  withInstruments,
   wtcItemUrl,
 } from '../../src/app/gear/gear';
 import { trimItems } from '../../src/app/gear/gear-trim';
@@ -63,6 +64,28 @@ const ITEMS = [
 ];
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 const names = (ups: { item: GearItem }[]) => ups.map((u) => u.item.name);
+
+test.describe('instruments', () => {
+  const drum = gear(50, 'War Drum', ['offhand'], { cha: 7 }, { classes: ['Bard'] });
+  const bonuses = new Map([['war drum', { inst_percussion: 95 }], ['gnoll cap', { inst_wind: 5 }]]);
+
+  test("are added to Worth the Camp's items, and count for a Bard only", () => {
+    const [d, other] = withInstruments([drum, ITEMS[1]], bonuses);
+    expect(d.stats).toEqual({ cha: 7, inst_percussion: 95 });
+    expect(other).toBe(ITEMS[1]);
+    expect(drum.stats).toEqual({ cha: 7 }); // the original is left alone
+    expect(itemSummary(d)).toBe('CHA 7 · Percussion 95');
+    expect(itemScore(d, defaultWeights('Bard'), 'offhand')).toBe(14.4); // CHA 7 × 0.7 + 95 × 0.1
+    expect(itemScore(d, defaultWeights('Shaman'), 'offhand')).toBe(0);
+    expect(withInstruments([drum], new Map())[0]).toBe(drum);
+  });
+
+  test('what you entered, or the item already lists, is kept', () => {
+    const mine = { ...drum, custom: { iconUrl: null, source: '' } };
+    const listed = gear(51, 'War Drum', ['offhand'], { inst_percussion: 50 });
+    expect(withInstruments([mine, listed], bonuses)).toEqual([mine, listed]);
+  });
+});
 
 test.describe('gear weights', () => {
   test("are Arcane Ledger's per class; unlisted stats count 0", () => {

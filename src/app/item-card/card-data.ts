@@ -1,4 +1,4 @@
-import { GEAR_CLASSES, GearItem, NpcLevel, RACES, SLOT_LABEL, STATS, STAT_LABEL, Stat, SlotType, dropInfo, itemIconUrl } from '../gear/gear';
+import { GEAR_CLASSES, GearItem, NpcLevel, RACES, SLOT_LABEL, STATS, STAT_LABEL, Stat, SlotType, INSTRUMENTS, dropInfo, isInstrument, itemIconUrl } from '../gear/gear';
 import { EXTRA_STATS, type ExtraStat, type ItemFacts } from '../guild/shared/item-facts';
 import { PriceItem, itemSources } from '../prices/price.service';
 
@@ -17,6 +17,8 @@ export interface CardData {
   headline: StatLine[];
   attributes: StatLine[];
   resists: StatLine[];
+  /** Bonuses to a Bard's songs. */
+  instruments: StatLine[];
   /** Haste, regen, weight and the like. */
   extras: string[];
   effect: string | null;
@@ -94,8 +96,9 @@ export function cardFromGear(item: GearItem, npcs: ReadonlyMap<string, NpcLevel>
         ? { dmg: item.dmg, delay: item.delay, ratio: (item.dmg / item.delay).toFixed(2), note: item.twoHand ? 'two-handed' : '' }
         : null,
     headline: pick((s) => HEADLINE.includes(s)),
-    attributes: pick((s) => !HEADLINE.includes(s) && !isResist(s)),
+    attributes: pick((s) => !HEADLINE.includes(s) && !isResist(s) && !isInstrument(s)),
     resists: pick(isResist),
+    instruments: pick(isInstrument),
     extras: [],
     effect: null,
     classes: classList(item.classes),
@@ -132,8 +135,9 @@ export function cardFromFacts(name: string, f: ItemFacts, own: boolean): CardDat
     slots: [...new Set((f.slots ?? []).map((s) => SLOT_LABEL[s as SlotType] ?? title(s)))].join(', ') || 'Not worn',
     weapon: f.dmg && f.delay ? { dmg: f.dmg, delay: f.delay, ratio: (f.dmg / f.delay).toFixed(2), note: f.twoHand ? 'two-handed' : '' } : null,
     headline: stats((s) => HEADLINE.includes(s)),
-    attributes: stats((s) => !HEADLINE.includes(s) && !isResist(s)),
+    attributes: stats((s) => !HEADLINE.includes(s) && !isResist(s) && !isInstrument(s)),
     resists: stats(isResist),
+    instruments: stats(isInstrument),
     extras,
     effect: f.effect ?? null,
     classes: classList(f.classes ?? []),
@@ -158,6 +162,7 @@ export function cardMissing(name: string): CardData {
     headline: [],
     attributes: [],
     resists: [],
+    instruments: [],
     extras: [],
     effect: null,
     classes: '',
@@ -245,6 +250,7 @@ export function cardFromMnmdb(it: PriceItem): CardData | null {
     resists: Object.entries(i.resists)
       .filter(([, v]) => v)
       .map(([k, v]) => line(k, v)),
+    instruments: INSTRUMENTS.filter((k) => i.instruments[k]).map((k) => line(STAT_LABEL[k], i.instruments[k]!)),
     extras,
     effect: i.effect,
     classes: classList(codes(i.classes).map((c) => MNMDB_CLASS[c.toUpperCase()] ?? c)),

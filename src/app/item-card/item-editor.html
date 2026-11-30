@@ -141,6 +141,15 @@
         </div>
       </fieldset>
 
+      <fieldset>
+        <legend>Instruments (Bard)</legend>
+        <div class="nums instruments">
+          @for (k of INSTRUMENTS; track k) {
+            <label><span>{{ STAT_LABEL[k] }}</span><input type="number" [value]="stat(k)" (input)="setStat(k, $any($event.target))" /></label>
+          }
+        </div>
+      </fieldset>
+
       <label class="from">
         <span>Where from</span>
         <input maxlength="200" placeholder="e.g. Grimfang, Fallen Pass" [value]="d.source" (input)="update({ source: $any($event.target).value })" />

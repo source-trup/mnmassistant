@@ -16,6 +16,7 @@ import {
   canWear,
   defaultWeights,
   gearClassName,
+  isInstrument,
   itemIconUrl,
   itemScore,
   itemSummary,
@@ -59,7 +60,11 @@ export class GearDoll {
   protected readonly RIGHT = RIGHT;
   protected readonly MIDDLE = MIDDLE;
   protected readonly WEAPONS = WEAPONS;
-  protected readonly WEIGHT_KEYS = WEIGHT_KEYS;
+  /** Instruments are only a Bard's, so nobody else is asked about them (unless they've set one, or have no class yet). */
+  protected readonly weightKeys = computed(() => {
+    const c = this.character();
+    return WEIGHT_KEYS.filter((k) => !isInstrument(k) || !c.cls || c.cls === 'Bard' || c.weights[k] !== undefined);
+  });
   protected readonly WEIGHT_LABEL = WEIGHT_LABEL;
   protected readonly summary = itemSummary;
   protected readonly itemUrl = wtcItemUrl;

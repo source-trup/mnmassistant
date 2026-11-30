@@ -1,4 +1,4 @@
-import { expect, loadState, openTool, savedState, test } from '../support/fixtures';
+import { expect, loadState, openTool, savedState, settled, test } from '../support/fixtures';
 
 test.describe('gear planner', () => {
   test('paper doll, upgrades with filters, recommendations, and several characters', async ({ page }) => {
@@ -180,7 +180,11 @@ test.describe('gear planner', () => {
     // A search result: anywhere on its row, not just the name.
     await card.locator('.doll .slot', { hasText: 'Head' }).click();
     await card.getByLabel('Search items for this slot').fill('cap');
-    await card.locator('.sugg li', { hasText: 'Gnollhide Cap' }).locator('.st').hover();
+    // Typing slides the doll away, which moves the results up: point at the row once it's there.
+    await expect(card.locator('.doll-wrap')).toHaveClass(/collapsed/);
+    const row = card.locator('.sugg li', { hasText: 'Gnollhide Cap' }).locator('.st');
+    await settled(row);
+    await row.hover();
     await expect(tip.locator('.name')).toHaveText('Gnollhide Cap');
     await page.keyboard.press('Escape');
     await expect(tip).toHaveCount(0);

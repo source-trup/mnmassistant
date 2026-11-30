@@ -2,7 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { cacheDelete, cacheGet, cacheSet } from '../idb-cache';
 import { WorthTheCampService } from '../leveling/worth-the-camp.service';
 import { TrackerStore } from '../tracker.store';
-import { GearItem, NpcLevel, customToGear } from './gear';
+import { PriceService } from '../prices/price.service';
+import { GearItem, Instrument, NpcLevel, customToGear, withInstruments } from './gear';
 import { trimItems } from './gear-trim';
 
 const ITEMS_URL = 'https://worththecamp.com/api/v1/items.json';
@@ -27,12 +28,21 @@ interface ItemCache {
 export class GearDataService {
   private readonly wtc = inject(WorthTheCampService);
   private readonly store = inject(TrackerStore);
+  private readonly prices = inject(PriceService);
 
   readonly status = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   /** Worth the Camp's items (empty until they've loaded). */
   readonly wtcItems = signal<readonly GearItem[]>([]);
+  /** Instrument bonuses by item name: only MnMdb has them (here once something has loaded it; see needInstruments). */
+  private readonly instruments = computed(() => {
+    const out = new Map<string, Partial<Record<Instrument, number>>>();
+    for (const [key, i] of this.prices.items()) if (i.info && Object.keys(i.info.instruments).length) out.set(key, i.info.instruments);
+    return out;
+  });
+  /** Worth the Camp's items, with what MnMdb adds. */
+  readonly known = computed(() => withInstruments(this.wtcItems(), this.instruments()));
   /** Your own items, then Worth the Camp's: everything the planner can pick from. */
-  readonly items = computed<readonly GearItem[]>(() => [...this.store.customItems().map(customToGear), ...this.wtcItems()]);
+  readonly items = computed<readonly GearItem[]>(() => [...this.store.customItems().map(customToGear), ...this.known()]);
   readonly fetchedAt = signal<number | null>(null);
   private pending: Promise<void> | null = null;
 
@@ -44,6 +54,11 @@ export class GearDataService {
     for (const n of this.wtc.data()?.npcs ?? []) m.set(n.id, { lo: n.lo, hi: n.hi, raid: n.raid === true });
     return m;
   });
+
+  /** A Bard is being planned for: get the instrument bonuses, unless MnMdb is already here (or couldn't be reached). */
+  needInstruments(): void {
+    if (this.prices.status() === 'idle') void this.prices.load();
+  }
 
   load(): Promise<void> {
     void this.wtc.load();

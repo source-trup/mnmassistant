@@ -60,6 +60,7 @@ export function mnmdbAuctions() {
         from: ['Handmaiden Mira'],
         tradeskills: [],
       },
+      'wyrm drum': { name: 'Wyrm Drum', icon: null, flags: [], slot: 'SECONDARY', stats: { CHA: 7 }, resists: {}, instr: { Perc: 95, Sing: 5 }, class: 'BRD', race: 'ALL', zones: [], from: [], tradeskills: [] },
       'rusty dagger': { name: 'Rusty Dagger', icon: null, flags: [], slot: 'PRIMARY', stats: {}, resists: {}, zones: [], from: [], tradeskills: [] },
     },
     stacks: {},
@@ -253,5 +254,6 @@ export const wtcItems = {
     item(12, 'Gnoll Bonestaff', ['primary'], { damage: 12, delay: 40, wis: 4, sta: 2 }, { skill: 'BLG 2H', drops: ['a-mud-gnoll'] }),
     item(13, 'Driftwood Shield', ['offhand'], { ac: 6, sta: 2 }, { drops: ['a-river-pirate'] }),
     item(14, 'A pile of bones', [], {}),
+    item(15, 'Wyrm Drum', ['offhand'], { cha: 7 }, { classes: ['Bard'], drops: ['a-mud-gnoll'] }),
   ],
 };

@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { codesText, effectText } from './mnmdb-text';
+import { INSTRUMENTS, STAT_LABEL, type Instrument } from '../gear/gear';
+import { codesText, effectText, instrumentsOf } from './mnmdb-text';
 export { coin } from './coin';
 
 /** MnMdb (https://mnm-db.com): a community economy database. Its data files are public JSON served with CORS. */
@@ -40,6 +41,8 @@ export interface ItemInfo {
   manaRegen: number | null;
   haste: number | null;
   resists: Record<string, number>;
+  /** Bonuses to a Bard's songs, by instrument. */
+  instruments: Partial<Record<Instrument, number>>;
   weight: number | null;
   classes: string | null;
   races: string | null;
@@ -86,6 +89,7 @@ export function itemStatLines(i: ItemInfo | null | undefined): string[] {
   if (i.mana) out.push(`Mana +${i.mana}`);
   if (i.haste) out.push(`Haste ${i.haste}%`);
   for (const [k, v] of Object.entries(i.resists)) out.push(`${k} resist +${v}`);
+  for (const k of INSTRUMENTS) if (i.instruments[k]) out.push(`${STAT_LABEL[k]} ${i.instruments[k]! > 0 ? '+' : ''}${i.instruments[k]}`);
   return out;
 }
 
@@ -218,6 +222,7 @@ export class PriceService {
         manaRegen: s.manaRegen ?? null,
         haste: s.haste ?? null,
         resists: s.resists ?? {},
+        instruments: instrumentsOf(s.instr),
         weight: s.weight ?? null,
         classes: codesText(s.class),
         races: codesText(s.race),

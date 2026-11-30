@@ -12,6 +12,8 @@ const ITEMS: Record<string, ItemFacts | null> = {
   String: { zones: ['Crypt'], crafted: 'Tailoring (trivial 20)' },
   'Treasure Chest': null,
   '11 Slot Bag': null,
+  'War Drum': { slots: ['offhand'], stats: { cha: 7, inst_percussion: 95 }, classes: ['Bard'] },
+  'Windcaller Mantle': { slots: ['back'], stats: { str: 3, inst_wind: 5 }, classes: ['Bard', 'Cleric'] },
 };
 const rows: LedgerRow[] = Object.entries(ITEMS).map(([item, facts]) => ({ item, facts, own: false, version: 0, editedBy: null, editedAt: null, total: 1, places: [] }));
 const find = (q: string) => rows.filter((r) => matches(r, parseSearch(q))).map((r) => r.item);
@@ -33,6 +35,20 @@ test('what people would type', () => {
   expect(find('no drop')).toEqual(['Deacon Ring']);
   expect(find('blaze')).toEqual(['Quick Dirk']);
   expect(find('tailoring')).toEqual(['String']);
+});
+
+test("a Bard's instruments", () => {
+  expect(find('instruments')).toEqual(['War Drum', 'Windcaller Mantle']);
+  expect(find('percussion')).toEqual(['War Drum']);
+  expect(find('wind instrument')).toEqual(['Windcaller Mantle']);
+  expect(find('wind instruments with str')).toEqual(['Windcaller Mantle']);
+  expect(find('perc 90+')).toEqual(['War Drum']);
+  expect(find('perc > 95')).toEqual([]);
+  expect(find('string')).toEqual(['String']); // still found by name
+  expect(find('bard offhand')).toContain('War Drum');
+  expect(understood(parseSearch('bard percussion 50'))).toBe('usable by Bard · Percussion ≥ 50');
+  expect(rows.filter((r) => passes(r, { slot: 'instrument', cls: '', stats: [] })).map((r) => r.item)).toEqual(['War Drum', 'Windcaller Mantle']);
+  expect(summary(ITEMS['War Drum'])).toBe('Offhand · CHA +7 · Percussion +95');
 });
 
 test('plain names still work, numbers, small words and all', () => {

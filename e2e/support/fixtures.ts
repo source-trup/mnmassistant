@@ -1,4 +1,4 @@
-import { Page, expect, test as base } from '@playwright/test';
+import { Locator, Page, expect, test as base } from '@playwright/test';
 import { atlasPage, mnmdbAuctions, mnmdbEa, mnmdbVendors, wikiApi, wtcItems, wtcMeta, wtcNpcs, wtcZones } from './sample-data';
 
 export { expect };
@@ -85,6 +85,19 @@ export async function loadState(page: Page, state: Record<string, unknown>): Pro
 export function toolButton(page: Page, name: string) {
   const label = name.replace(/ list$/, '');
   return page.locator('nav.tools .tool').filter({ has: page.locator('.tl', { hasText: new RegExp(`^${label}$`) }) });
+}
+
+/** Waits until something has stopped moving, so pointing at it points at it (hovering doesn't follow what slides away). */
+export async function settled(target: Locator): Promise<void> {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const box = JSON.stringify(await target.boundingBox());
+      const same = box === last && box !== 'null';
+      last = box;
+      return same;
+    }, { intervals: [120] })
+    .toBe(true);
 }
 
 /** A guild panel's entry in the guild's menu (in the toolbar, for signed-in members). */

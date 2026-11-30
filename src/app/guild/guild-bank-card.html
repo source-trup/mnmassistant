@@ -191,7 +191,7 @@
           <div class="cols-head" role="group" aria-label="Sort by">
             <button [attr.aria-pressed]="sort().by === 'name'" (click)="setSort('name')" title="Sort by name">Item{{ arrow('name') }}</button>
             @for (k of columns(); track k) {
-              <button class="num" [attr.aria-pressed]="sort().by === k" (click)="setSort(k)" [title]="'Sort by ' + KEY_LABEL[k]">{{ KEY_LABEL[k] }}{{ arrow(k) }}</button>
+              <button class="num" [attr.aria-pressed]="sort().by === k" (click)="setSort(k)" [title]="'Sort by ' + KEY_LABEL[k]">{{ COLUMN_LABEL[k] }}{{ arrow(k) }}</button>
             }
             <button class="num" [attr.aria-pressed]="sort().by === 'qty'" (click)="setSort('qty')" title="Sort by how many">Qty{{ arrow('qty') }}</button>
           </div>

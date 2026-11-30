@@ -16,7 +16,7 @@ export class ItemLookupService {
   private readonly prices = inject(PriceService);
   private readonly gear = inject(GearDataService);
 
-  private readonly wtcByName = computed(() => new Map(this.gear.wtcItems().map((i) => [i.name.toLowerCase(), i])));
+  private readonly wtcByName = computed(() => new Map(this.gear.known().map((i) => [i.name.toLowerCase(), i])));
 
   /** The card for a name, or a "no item data" card when nothing knows it. */
   cardFor(name: string): CardData {

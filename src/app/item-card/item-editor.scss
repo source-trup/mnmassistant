@@ -191,6 +191,9 @@ legend {
 .nums.attrs {
   margin-top: 6px;
 }
+.nums.instruments {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+}
 
 .from input {
   width: 100%;

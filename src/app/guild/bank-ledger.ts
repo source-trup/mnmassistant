@@ -1,4 +1,4 @@
-import { GEAR_CLASSES, SLOT_LABEL, SLOT_TYPES, STATS, STAT_LABEL, type SlotType, type Stat } from '../gear/gear';
+import { GEAR_CLASSES, INSTRUMENTS, SLOT_LABEL, SLOT_TYPES, STATS, STAT_LABEL, type SlotType, type Stat } from '../gear/gear';
 import { cardFromFacts, cardMissing, type CardData } from '../item-card/card-data';
 import { EXTRA_STATS, mergeFacts, type ExtraStat, type ItemFacts, type OwnFacts } from './shared/item-facts';
 import type { Bank, LookupItem } from './shared/types';
@@ -10,6 +10,8 @@ export type StatKey = Stat | ExtraStat | 'dmg' | 'delay' | 'ratio' | 'weight' | 
 /** What can be filtered and sorted by, in the order it's listed. */
 export const STAT_KEYS: readonly StatKey[] = [...STATS, ...(Object.keys(EXTRA_STATS) as ExtraStat[]), 'dmg', 'delay', 'ratio', 'weight', 'level'];
 export const KEY_LABEL: Record<StatKey, string> = { ...STAT_LABEL, ...EXTRA_STATS, dmg: 'Damage', delay: 'Delay', ratio: 'Ratio', weight: 'Weight', level: 'Level' };
+/** The same, where there's only room for a number. */
+export const COLUMN_LABEL: Record<StatKey, string> = { ...KEY_LABEL, hp_regen: 'HP reg', mana_regen: 'MP reg', inst_percussion: 'Perc', inst_stringed: 'String', inst_singing: 'Sing' };
 /** Where less is better. */
 const LOW_FIRST: readonly StatKey[] = ['delay', 'weight'];
 export const firstDir = (key: StatKey): 1 | -1 => (LOW_FIRST.includes(key) ? 1 : -1);
@@ -32,8 +34,8 @@ export interface StatFilter {
   min: number | null;
 }
 
-/** '' for any, a slot, 'weapon', or 'none' for what isn't worn (materials and the like). */
-export type SlotFilter = '' | SlotType | 'weapon' | 'none';
+/** '' for any, a slot, 'weapon', 'instrument' (anything that helps a Bard's songs), or 'none' for what isn't worn. */
+export type SlotFilter = '' | SlotType | 'weapon' | 'instrument' | 'none';
 
 export interface Filters {
   slot: SlotFilter;
@@ -113,6 +115,7 @@ export function summary(f: ItemFacts | null): string {
 }
 
 const isWeapon = (f: ItemFacts | null) => !!f?.dmg && !!f.delay;
+const hasInstrument = (f: ItemFacts | null) => INSTRUMENTS.some((k) => (f?.stats?.[k] ?? 0) > 0);
 
 function usableBy(f: ItemFacts | null, cls: string): boolean {
   return !!f && (!!f.slots?.length || isWeapon(f)) && (!f.classes?.length || f.classes.includes(cls));
@@ -121,6 +124,7 @@ function usableBy(f: ItemFacts | null, cls: string): boolean {
 export function inSlot(f: ItemFacts | null, slot: SlotFilter): boolean {
   if (!slot) return true;
   if (slot === 'weapon') return isWeapon(f);
+  if (slot === 'instrument') return hasInstrument(f);
   if (slot === 'none') return !f?.slots?.length && !isWeapon(f);
   return !!f?.slots?.includes(slot);
 }
@@ -144,7 +148,7 @@ type Op = '>' | '>=' | '<' | '<=' | '=';
 export interface Word {
   /** As typed. */
   text: string;
-  kind: 'text' | 'stat' | 'slot' | 'class' | 'weapon' | 'two';
+  kind: 'text' | 'stat' | 'slot' | 'class' | 'weapon' | 'instrument' | 'two';
   stat?: StatKey;
   op?: Op;
   n?: number;
@@ -157,6 +161,7 @@ const PHRASES: readonly [RegExp, string][] = [
   [/\b(hp|health) regen(eration)?\b/g, 'hpregen'],
   [/\bmana regen(eration)?\b/g, 'manaregen'],
   [/\b(two|2)[ -]?hand(ed|er)?\b/g, '2h'],
+  [/\b(percussion|string(?:ed|s)?|brass|wind) instruments?\b/g, '$1'],
   [/\b(magic|fire|cold|poison|disease|corruption|electric|holy) (resist(ance)?|save)s?\b/g, '$1resist'],
   [/\bshadow knight/g, 'shadowknight'],
   [/\bspell blade/g, 'spellblade'],
@@ -170,6 +175,8 @@ const STAT_WORDS: Record<string, StatKey> = {
   dr: 'sv_disease', diseaseresist: 'sv_disease', cor: 'sv_corruption', corruptionresist: 'sv_corruption', er: 'sv_electric', electricresist: 'sv_electric',
   hr: 'sv_holy', holyresist: 'sv_holy', haste: 'haste', hpregen: 'hp_regen', manaregen: 'mana_regen', dmg: 'dmg', damage: 'dmg', delay: 'delay', ratio: 'ratio',
   weight: 'weight', level: 'level',
+  percussion: 'inst_percussion', perc: 'inst_percussion', stringed: 'inst_stringed', string: 'inst_stringed', strings: 'inst_stringed', brass: 'inst_brass',
+  wind: 'inst_wind', singing: 'inst_singing', sing: 'inst_singing',
 }; // prettier-ignore
 
 const SLOT_WORDS: Record<string, SlotType[]> = {
@@ -221,6 +228,7 @@ export function parseSearch(typed: string): Word[] {
     if (Object.hasOwn(SLOT_WORDS, raw)) words.push({ text: raw, kind: 'slot', slots: SLOT_WORDS[raw] });
     else if (cls) words.push({ text: raw, kind: 'class', cls });
     else if (one === 'weapon') words.push({ text: raw, kind: 'weapon' });
+    else if (one === 'instrument') words.push({ text: raw, kind: 'instrument' });
     else if (raw === '2h' || raw === '2hander') words.push({ text: raw, kind: 'two' });
     else words.push({ text: raw, kind: 'text' });
   }
@@ -256,6 +264,8 @@ export function matches(r: LedgerRow, words: readonly Word[]): boolean {
         return usableBy(f, w.cls!) || inName(r.item, w.text);
       case 'weapon':
         return isWeapon(f) || inName(r.item, w.text);
+      case 'instrument':
+        return hasInstrument(f) || inName(r.item, w.text);
       case 'two':
         return !!f?.twoHand;
       default:
@@ -278,6 +288,8 @@ export function understood(words: readonly Word[]): string {
           return `usable by ${w.cls}`;
         case 'weapon':
           return 'weapons';
+        case 'instrument':
+          return 'instruments';
         case 'two':
           return 'two-handed';
         default:

@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { WikiIcon, CommunityWikiService } from '../community-wiki/community-wiki.service';
 import { ConfirmService } from '../confirm.service';
 import { GearDataService } from '../gear/gear-data.service';
-import { SLOT_LABEL, SLOT_TYPES, STAT_LABEL, SlotType, Stat, customToGear } from '../gear/gear';
+import { INSTRUMENTS, SLOT_LABEL, SLOT_TYPES, STAT_LABEL, SlotType, Stat, customToGear } from '../gear/gear';
 import { CustomItem } from '../models';
 import { PriceService } from '../prices/price.service';
 import { TrackerStore } from '../tracker.store';
@@ -55,7 +55,7 @@ function iconFile(url: string): string {
 
 /**
  * 🛠 My items: make an item of your own, or change or delete one. Name, icon (any of the wiki's item icons), slots,
- * weapon damage and delay, AC, HP, Mana, attributes, resists and where it comes from, with its item card as you type.
+ * weapon damage and delay, AC, HP, Mana, attributes, resists, instruments and where it comes from, with its item card as you type.
  * Saved items join the Gear Planner and the Wishlist like any other.
  */
 @Component({
@@ -79,6 +79,7 @@ export class ItemEditor {
   protected readonly HEADLINE = HEADLINE;
   protected readonly ATTRS = ATTRS;
   protected readonly RESISTS = RESISTS;
+  protected readonly INSTRUMENTS = INSTRUMENTS;
 
   protected readonly draft = signal<Draft>(blank());
   protected readonly error = signal('');

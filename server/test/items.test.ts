@@ -147,6 +147,15 @@ describe('item cards', () => {
     assert.equal(icon('https://evil.example/x.png'), undefined);
   });
 
+  test("a Bard's instruments: from MnMdb, in the suggestion, the card and the facts", () => {
+    const wtc = { items: [{ name: 'War Drum', slots: ['offhand'], stats: { cha: 7, sv_magic: 4 }, classes: ['Bard'], races: [], flags: [] }] };
+    const i = one({ wtc, auctions: { stats: { a: { name: 'War Drum', instr: { Perc: 95, Sing: 5, Kazoo: 9, Wind: 'x', Brass: 0 } } } } });
+    assert.equal(i.label, 'Offhand · CHA +7 · MR +4 · Percussion +95 · Singing +5');
+    assert.deepEqual(JSON.parse(i.facts).stats, { cha: 7, sv_magic: 4, inst_percussion: 95, inst_singing: 5 });
+    assert.equal(JSON.parse(i.facts).from, 'both'); // so MnMdb is credited
+    assert.match((embedOf(i.name, JSON.parse(i.card)) as any).description, /CHA \+7\nMR \+4\nPercussion \+95 · Singing \+5/);
+  });
+
   test('MnMdb alone, with the wiki markup some of its entries carry', () => {
     const i = one({ auctions: { stats: { a: { name: 'Signet', slot: 'FINGER', ac: 2, stats: { STA: 2 }, resists: { FR: 1 }, race: 'OGR TRL\n| item_link_id-OLD = x', class: 'CLR <br>\nFTR<', from: ['Warden'], zones: [] } } } });
     assert.equal(i.label, 'Finger · AC 2 · STA +2 · FR +1');

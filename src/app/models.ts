@@ -381,7 +381,7 @@ export interface CustomItem {
   icon: string | null;
   /** Slot types it can go in (gear.ts SLOT_TYPES). */
   slots: string[];
-  /** AC, HP, Mana, attributes and resists, by the planner's stat keys (gear.ts STATS). */
+  /** AC, HP, Mana, attributes, resists and instruments, by the planner's stat keys (gear.ts STATS). */
   stats: Partial<Record<string, number>>;
   /** Weapon damage and delay (0 when it isn't a weapon). */
   dmg: number;

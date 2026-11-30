@@ -92,6 +92,17 @@ describe('what the bank knows about its items', () => {
     assert.equal((await b.save(b.council, { item: 'Robin Feather', facts: null })).status, 400);
   });
 
+  test('instruments can be entered, and corrected', async () => {
+    const b = await setup();
+    const r = await b.save(b.captain, { item: 'Bone Drum', facts: { slots: ['offhand'], stats: { cha: 2, inst_percussion: 40, inst_singing: -1 } } });
+    assert.deepEqual(read(r.body.own).stats, { cha: 2, inst_percussion: 40, inst_singing: -1 });
+    assert.match(((await itemEmbed(b.ctx, 'demo', 'Bone Drum')) as any).description, /Percussion \+40 · Singing −1/);
+    assert.equal((await b.save(b.captain, { item: 'Other', facts: { stats: { inst_kazoo: 5 } } })).status, 400);
+    // Correcting one the databases know replaces its instruments, and leaves haste alone.
+    const f = mergeFacts({ stats: { inst_wind: 80, haste: 5 }, from: 'both' }, { stats: { inst_brass: 60 } })!;
+    assert.deepEqual(f.stats, { haste: 5, inst_brass: 60 });
+  });
+
   test('only sensible details, and no pictures from anywhere else', async () => {
     const b = await setup();
     const bad: unknown[] = [

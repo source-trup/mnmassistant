@@ -136,7 +136,11 @@
   grid-template-columns: repeat(4, auto);
   justify-content: start;
 
-  &.resists {
+  &.instruments {
+    grid-template-columns: repeat(3, auto);
+  }
+  &.resists,
+  &.instruments {
     padding-top: 3px;
     border-top: 1px dashed color-mix(in srgb, var(--border) 70%, transparent);
   }

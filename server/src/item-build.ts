@@ -4,7 +4,7 @@
  */
 import type { ItemFacts } from '../../src/app/guild/shared/item-facts.ts';
 import { LIMITS, type KnownRecipe } from '../../src/app/guild/shared/types.ts';
-import { codesText } from '../../src/app/prices/mnmdb-text.ts';
+import { codesText, instrumentsOf } from '../../src/app/prices/mnmdb-text.ts';
 import { keyOf } from './http.ts';
 import { wordStarts } from './item-names.ts';
 import { ICON, MNMDB_CLASS, STATS, cardOf, slotText, statTexts, type Stat } from './item-facts.ts';
@@ -30,7 +30,7 @@ interface Facts {
   dmg: number;
   delay: number;
   twoHand: boolean;
-  /** Haste and the like, which only MnMdb has. */
+  /** Instruments, haste and the like, which only MnMdb has. */
   extra: Record<string, number>;
   weight: number;
   level: number;
@@ -106,11 +106,11 @@ function describe(name: string, w: any, m: any): Omit<KnownItem, 'name'> {
   const bare = cardOf(facts);
   const card = bare || f.recipes.length ? { ...(bare ?? { from: facts.from! }), ...(f.recipes.length ? { recipes: f.recipes } : {}), ...(f.url ? { url: f.url } : {}) } : null;
 
-  const { headline, attributes, resists, extras } = statTexts(facts);
+  const { headline, attributes, resists, instruments, extras } = statTexts(facts);
   const slot = slotText(facts);
   const weapon = f.dmg > 0 && f.delay > 0;
   const parts = slot || weapon
-    ? [slot, weapon ? `${f.dmg}/${f.delay}${f.twoHand ? ' 2H' : ''}` : '', ...headline, ...attributes, ...resists, ...extras.filter((e) => !e.startsWith('Weight')), f.effect]
+    ? [slot, weapon ? `${f.dmg}/${f.delay}${f.twoHand ? ' 2H' : ''}` : '', ...headline, ...attributes, ...resists, ...instruments, ...extras.filter((e) => !e.startsWith('Weight')), f.effect]
     : [f.crafted.replace(/ \(.*/, ''), ...[...new Set([...f.drops.map((d) => d.zone), ...f.zones])].filter(Boolean).slice(0, 2)];
   return {
     label: card ? parts.filter(Boolean).join(' · ').slice(0, 160) : '',
@@ -183,6 +183,7 @@ function fromMnmdb(name: string, i: any): Facts {
     delay: num(i.delay),
     twoHand: /2H|two/i.test(str(i.handed)) || /2H/i.test(str(i.skill)),
     extra: {
+      ...instrumentsOf(i.instr),
       ...(num(i.haste) ? { haste: i.haste } : {}),
       ...(num(i.hpRegen) ? { hp_regen: i.hpRegen } : {}),
       ...(num(i.manaRegen) ? { mana_regen: i.manaRegen } : {}),

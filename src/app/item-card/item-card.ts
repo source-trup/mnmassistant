@@ -43,7 +43,7 @@ import { CardData } from './card-data';
       }
     </dl>
 
-    @if (c.headline.length || c.attributes.length || c.resists.length || c.extras.length) {
+    @if (c.headline.length || c.attributes.length || c.resists.length || c.instruments.length || c.extras.length) {
       <div class="stats">
         @if (c.headline.length) {
           <div class="head-stats">
@@ -62,6 +62,13 @@ import { CardData } from './card-data';
         @if (c.resists.length) {
           <div class="attrs resists">
             @for (s of c.resists; track s.label) {
+              <span [class.neg]="s.value < 0"><small>{{ s.label }}</small>{{ s.text }}</span>
+            }
+          </div>
+        }
+        @if (c.instruments.length) {
+          <div class="attrs instruments">
+            @for (s of c.instruments; track s.label) {
               <span [class.neg]="s.value < 0"><small>{{ s.label }}</small>{{ s.text }}</span>
             }
           </div>
