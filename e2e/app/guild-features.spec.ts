@@ -508,7 +508,9 @@ test.describe('the bank ledger', () => {
   test('entering and correcting stats, going back, and two officers at once', async ({ page }) => {
     const { council } = await setup(page, 'Council');
     const open = async (item: string, button: RegExp) => {
-      if (!(await row(page, item).locator('.details').isVisible())) await row(page, item).locator('.who').click();
+      // It may still be open from before: the list is drawn first, then this asks.
+      const who = row(page, item).locator('.who');
+      if ((await who.getAttribute('aria-expanded')) === 'false') await who.click();
       await row(page, item).getByRole('button', { name: button }).click();
       await expect(editor(page)).toBeVisible();
     };
