@@ -46,9 +46,14 @@ test.describe('notes', () => {
     await notes.hover();
     await expect(fly.locator('.saved-note')).toHaveCount(2);
     // Beside the menu, not inside it.
-    const menuBox = (await page.locator('#add-menu').boundingBox())!;
-    const flyBox = (await fly.boundingBox())!;
-    expect(flyBox.x + flyBox.width).toBeLessThanOrEqual(menuBox.x);
+    // (Once it has slid into place.)
+    await expect
+      .poll(async () => {
+        const menuBox = (await page.locator('#add-menu').boundingBox())!;
+        const flyBox = (await fly.boundingBox())!;
+        return flyBox.x + flyBox.width - menuBox.x;
+      })
+      .toBeLessThanOrEqual(0);
 
     await lists.hover();
     await expect(fly.locator('.menu-title')).toHaveText('Checklists');

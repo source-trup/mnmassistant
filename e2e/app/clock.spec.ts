@@ -100,11 +100,18 @@ test.describe('game clock (toolbar)', () => {
   test('the toolbar stays on one row as the window narrows, and goes back as it widens', async ({ page }) => {
     const header = page.locator('header');
     const seen = new Set<string>();
-    for (const width of [2560, 1920, 1500, 1366, 1280, 1100, 1000, 900, 800, 700, 600, 480, 375, 320, 1920]) {
+    // Fonts differ between computers, so every form is looked for in fine steps rather than at fixed widths.
+    const widths = [2560, 1920, ...Array.from({ length: 25 }, (_, i) => 1560 - i * 40), 480, 375, 320, 1920];
+    let last = 0;
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
       const fit = (await header.getAttribute('data-fit'))!;
       seen.add(fit);
+      if (width !== widths[widths.length - 1]) {
+        expect(Number(fit), `${width}px`).toBeGreaterThanOrEqual(last); // less room never shows more
+        last = Number(fit);
+      }
       const at = `${width}px (fit ${fit})`;
       // One row, or on the narrowest windows one more for the tools.
       expect((await header.boundingBox())!.height, at).toBeLessThan(fit === '4' ? 112 : 62);

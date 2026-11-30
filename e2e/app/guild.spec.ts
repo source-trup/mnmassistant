@@ -352,7 +352,10 @@ test.describe('guild panels on the board', () => {
     await page.getByTitle('Menu', { exact: true }).click();
     await page.getByRole('button', { name: 'Sign out of the guild' }).click();
     await toolButton(page, 'Wiki').click();
+    await expect(page.locator('app-wiki-card')).toBeVisible();
+    await expect.poll(async () => (await savedState(page)).wikiPanel.shown).toBe(true);
     await signInAs(page, 'Member');
+    await expect(page.locator('app-wiki-card')).toBeVisible();
     const a = (await page.locator('.panel', { has: sales(page) }).boundingBox())!;
     const b = (await page.locator('.panel', { has: page.locator('app-wiki-card') }).boundingBox())!;
     expect(a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height).toBe(true);
