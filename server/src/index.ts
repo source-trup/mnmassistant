@@ -85,7 +85,7 @@ async function route(ctx: Ctx, req: Request, url: URL): Promise<Response> {
     const guilds: Me['guilds'] = [];
     for (const g of await allGuilds(ctx)) {
       const m = await memberOf(ctx, g, session.discordId, session.name);
-      if (m?.permissions.size) guilds.push({ id: g.id, name: g.name, memberId: m.id, permissions: [...m.permissions] });
+      if (m?.permissions.size) guilds.push({ id: g.id, name: g.name, memberId: m.id, memberName: m.name, permissions: [...m.permissions] });
     }
     return json({ name: session.name, guilds } satisfies Me);
   }

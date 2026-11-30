@@ -11,7 +11,7 @@
 
   <nav class="tools" aria-label="Tools">
     @for (t of tools(); track t.label; let i = $index) {
-      <span class="tool-wrap" [class.players]="t.group === 'players'" [class.guild]="t.group === 'guild'">
+      <span class="tool-wrap" [class.players]="t.group === 'players'">
         <button
           class="tool"
           [class.on]="t.shown"
@@ -30,7 +30,36 @@
         </span>
       </span>
     }
+    @if (guildTools().length) {
+      <span class="tool-wrap guild" [class.open]="guildMenuOpen()">
+        <button class="tool guild-btn" [class.on]="guildPanelOpen()" popovertarget="guild-menu" aria-haspopup="true" aria-describedby="tool-tip-guild">
+          <span class="ic" aria-hidden="true">🌑</span>
+          <span class="cap" aria-hidden="true"><span class="cap-name">{{ guild.current()?.name }}</span> ▾</span>
+          <span class="tl">{{ guild.current()?.name }} guild panels</span>
+        </button>
+        <span class="tool-tip" role="tooltip" id="tool-tip-guild">
+          <b>🌑 {{ guild.current()?.name }}</b>
+          <span>Your guild's panels: {{ guildToolNames() }}.</span>
+          <small>Click to choose</small>
+        </span>
+      </span>
+    }
   </nav>
+
+  <!-- The guild's menu. Beside the toolbar rather than in it, so it can be placed freely. -->
+  <div #guildMenu id="guild-menu" class="menu anchored guild-menu" popover (toggle)="onGuildMenuToggle($event)">
+    <span class="menu-title">{{ guild.current()?.name }}</span>
+    @for (t of guildTools(); track t.kind) {
+      <button class="item" [class.on]="t.shown" [attr.aria-pressed]="t.shown" (click)="t.toggle(); guildMenu.hidePopover()" [title]="t.shown ? 'Showing: click to hide' : 'Click to show'">
+        <span class="ic" aria-hidden="true">{{ t.icon }}</span>
+        <span class="txt">
+          <span class="nm">{{ t.label }}</span>
+          <span class="sub">{{ t.hint }}</span>
+        </span>
+        <span class="check" aria-hidden="true">{{ t.shown ? '✓' : '' }}</span>
+      </button>
+    }
+  </div>
 
   <span class="spacer"></span>
 
@@ -183,8 +212,8 @@
     </button>
     @if (guild.enabled) {
       <hr />
-      @if (guild.me(); as me) {
-        <span class="guild-who" [title]="guild.current()?.name ?? ''">{{ guild.current()?.name ?? 'Guild' }} · {{ me.name }}</span>
+      @if (guild.me()) {
+        <span class="guild-who" [title]="guild.current()?.name ?? ''">{{ guild.current()?.name ?? 'Guild' }} · {{ guild.myName() }}</span>
         <button (click)="guild.signOut()">Sign out of the guild</button>
         <button (click)="guild.signOut(true)" title="Ends your guild sign-in in every browser">Sign out everywhere</button>
       } @else if (guild.signedIn()) {

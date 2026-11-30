@@ -293,6 +293,18 @@ h1 {
     color: var(--muted);
   }
 }
+/* The guild's menu, under its tile in the toolbar. */
+.guild-btn {
+  anchor-name: --guild-btn;
+}
+.guild-menu {
+  position-anchor: --guild-btn;
+
+  @supports (position-anchor: --a) {
+    position-try-fallbacks: flip-inline;
+  }
+}
+
 /* ＋ Add sits on the right, so its menu lines up with the button's right edge. */
 .add-menu {
   position-anchor: --add-btn;

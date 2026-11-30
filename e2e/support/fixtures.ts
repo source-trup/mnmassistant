@@ -87,6 +87,18 @@ export function toolButton(page: Page, name: string) {
   return page.locator('nav.tools .tool').filter({ has: page.locator('.tl', { hasText: new RegExp(`^${label}$`) }) });
 }
 
+/** A guild panel's entry in the guild's menu (in the toolbar, for signed-in members). */
+export function guildTool(page: Page, name: string) {
+  return page.locator('#guild-menu .item').filter({ has: page.locator('.nm', { hasText: new RegExp(`^${name}$`) }) });
+}
+
+/** Shows (or hides) a guild panel with the guild's menu. */
+export async function openGuildTool(page: Page, name: string): Promise<void> {
+  await page.locator('.guild-btn').click();
+  await guildTool(page, name).click();
+  await expect(page.locator('#guild-menu')).not.toBeVisible();
+}
+
 /** Shows (or hides) a tool panel with its toolbar button. */
 export async function openTool(page: Page, name: string): Promise<void> {
   await toolButton(page, name).click();

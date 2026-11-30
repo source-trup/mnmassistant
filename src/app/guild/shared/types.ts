@@ -11,8 +11,10 @@ export type Source = 'web' | 'discord';
 export const LIMITS = { item: 80, location: 60, person: 60, note: 300, quantity: 1_000_000 } as const;
 
 export interface Me {
+  /** Your Discord account's name. */
   name: string;
-  guilds: { id: string; name: string; memberId: string; permissions: Permission[] }[];
+  /** memberName is your name in that guild's Discord server, which is what entries show. */
+  guilds: { id: string; name: string; memberId: string; memberName?: string; permissions: Permission[] }[];
 }
 
 export interface Sale {

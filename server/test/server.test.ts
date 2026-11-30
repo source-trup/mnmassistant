@@ -24,6 +24,11 @@ describe('sign-in', () => {
     const t = await s.signIn('1', ['veteran', 'something-else'], 'Alice');
     const me = (await (await s.send('GET', '/api/me', { token: t })).json()) as any;
     assert.deepEqual(me.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view']);
+    // The name in the guild's server, not the Discord account's; a new nickname is picked up at the next check.
+    assert.deepEqual([me.name, me.guilds[0].memberName], ['user1', 'Alice']);
+    s.discord.set('1', { roles: ['veteran'], nick: 'Alicia' });
+    s.now += ROLES_FRESH_MS + 1;
+    assert.equal(((await (await s.send('GET', '/api/me', { token: t })).json()) as any).guilds[0].memberName, 'Alicia');
     const o = await s.signIn('2', ['captain']);
     const officer = (await (await s.send('GET', '/api/me', { token: o })).json()) as any;
     assert.deepEqual(officer.guilds[0].permissions, ['sales.view', 'sales.add', 'sales.edit', 'bank.view', 'bank.edit']);

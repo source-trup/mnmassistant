@@ -60,6 +60,8 @@ export class GuildService {
   readonly current = computed(() => this.me()?.guilds[0] ?? null);
   /** Stays the same across refreshes, unlike current(). */
   readonly guildId = computed(() => this.current()?.id ?? '');
+  /** Your name in the guild's Discord server. */
+  readonly myName = computed(() => this.current()?.memberName || (this.me()?.name ?? ''));
   readonly memberId = computed(() => this.current()?.memberId ?? '');
   /** Goes up whenever the open panels should look again. */
   readonly tick = signal(0);

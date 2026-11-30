@@ -80,7 +80,7 @@ Across the top of the page, left to right:
 
 | Part | What it does |
 | --- | --- |
-| **The tools** | A small tile for each tool panel, beside the title: an icon with a short caption. Point at one and a tooltip gives its name and says what it does straight away; click it to show its panel, and again to hide it. A lit tile is showing. [Wiki](#wiki), [Map](#map), [Price Checker](#prices), [Wishlist](#wishlist), [Gear Planner](#gear-planner) (each character's current gear and the upgrades you can get), [Leveling Spots](#leveling), [Spells](#spells), [Class Guides](#classes), [Group Range](#level-range) (enter a level, see who it can group with), then the [Naughty and Nice lists](#naughty-and-nice-lists). Signed-in guild members also get the [guild panels](#guild-panels). Everything stays on one row: as the window gets narrower the header drops the app's name, then the captions, then shortens the clock. Only on something as narrow as a phone do the tools move to a row of their own, still just one. |
+| **The tools** | A small tile for each tool panel, beside the title: an icon with a short caption. Point at one and a tooltip gives its name and says what it does straight away; click it to show its panel, and again to hide it. A lit tile is showing. [Wiki](#wiki), [Map](#map), [Price Checker](#prices), [Wishlist](#wishlist), [Gear Planner](#gear-planner) (each character's current gear and the upgrades you can get), [Leveling Spots](#leveling), [Spells](#spells), [Class Guides](#classes), [Group Range](#level-range) (enter a level, see who it can group with), then the [Naughty and Nice lists](#naughty-and-nice-lists). Signed-in guild members also get a tile with their guild's name, whose menu has the [guild panels](#guild-panels). Everything stays on one row: as the window gets narrower the header drops the app's name, then the captions, then shortens the clock. Only on something as narrow as a phone do the tools move to a row of their own, still just one. |
 | **＋ Add ▾** | Adds the panels you can have as many of as you like. **Timers:** a [Timer](#timers) or a [Named / PH timer](#named--ph-timers); clicking the name adds a 6 minute one, **5m 6m 8m 10m** under it add those lengths, and the box takes any other (`7:30`, `90s`, `1h30m`, then Enter). A [Session timer](#session-timers) counts up instead. **Panels:** Count, Buff Tracker, Note, Checklist. **Saved:** the Named / PH timers, notes and checklists you've put away, one row per kind with how many there are; point at a row (or click it) to see them in a list beside the menu, then click one to bring it back. The number on the button is how many are saved. |
 | **🕰️ Game time** | The [game clock](#game-time), with how long until 6 PM and 6 AM; click it for more. |
 | **?** | The quick guide. |
@@ -462,7 +462,8 @@ yours rather than replacing them.
 ## Guild panels
 
 For members of a guild that uses them. Until the guild server is set up in this copy of the app, none of this appears.
-**☰ → Guild sign-in with Discord** adds the panels your Discord rank allows; everyone else's app is unchanged.
+**☰ → Guild sign-in with Discord** adds a tile with your guild's name to the toolbar. Click it for the guild's panels your Discord rank allows (ticked
+when open). Everyone else's app is unchanged.
 
 | Panel | What it does |
 | --- | --- |

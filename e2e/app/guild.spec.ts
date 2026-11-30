@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, savedState, test, toolButton } from '../support/fixtures';
+import { expect, guildTool, openGuildTool, savedState, test, toolButton } from '../support/fixtures';
 import { TestServer } from '../../server/test/support';
 
 /** The real guild server's code, answering the app in place of the one on the internet. */
@@ -36,7 +36,7 @@ async function signInAs(page: Page, rank: string): Promise<void> {
   await page.goto('/?guild=local');
   await page.getByTitle('Menu', { exact: true }).click();
   await page.getByRole('button', { name: `Pretend to be ${rank}` }).click();
-  await expect(toolButton(page, 'Guild Sales')).toBeVisible();
+  await expect(page.locator('.guild-btn')).toBeVisible();
 }
 
 const sales = (page: Page) => page.locator('app-guild-sales-card');
@@ -93,6 +93,8 @@ test.describe('guild: Discord sign-in', () => {
     expect(page.url()).not.toContain('guild-code');
     await page.reload();
     await expect(sales(page)).toBeVisible();
+    // Your name in the guild's server, not your Discord account's.
+    await expect(page.locator('.guild-who')).toHaveText('Demo Guild · Alice');
 
     await page.getByTitle('Menu', { exact: true }).click();
     await page.getByRole('button', { name: 'Sign out of the guild' }).click();
@@ -243,7 +245,7 @@ test.describe('guild bank', () => {
   test('officers add locations and items, move, correct and see the history', async ({ page }) => {
     await withServer(page, pretendServer());
     await signInAs(page, 'Council');
-    await toolButton(page, 'Guild Bank').click();
+    await openGuildTool(page, 'Guild Bank');
     await bank(page).getByRole('button', { name: 'Locations' }).click();
     for (const n of ['Vault', 'Mule']) {
       await bank(page).getByLabel('New location').fill(n);
@@ -286,7 +288,7 @@ test.describe('guild bank', () => {
     const server = pretendServer();
     await withServer(page, server);
     await signInAs(page, 'Council');
-    await toolButton(page, 'Guild Bank').click();
+    await openGuildTool(page, 'Guild Bank');
     await bank(page).getByRole('button', { name: 'Locations' }).click();
     await bank(page).getByLabel('New location').fill('Vault');
     await bank(page).getByLabel('New location').press('Enter');
@@ -297,6 +299,57 @@ test.describe('guild bank', () => {
     await expect(bank(page)).toContainText('The bank is empty');
     await expect(bank(page).getByRole('button', { name: '＋ Change' })).toHaveCount(0);
     await expect(bank(page).getByRole('button', { name: 'Locations' })).toHaveCount(0);
+  });
+});
+
+test.describe('the guild menu', () => {
+  test('one button for the guild: its panels are in its menu, ticked when open, and nowhere else', async ({ page }) => {
+    await withServer(page, pretendServer());
+    await signInAs(page, 'Member');
+    const button = page.getByRole('button', { name: 'Demo Guild guild panels' });
+    const menu = page.locator('#guild-menu');
+    await expect(page.locator('nav.tools .tool .tl', { hasText: /^Guild / })).toHaveCount(0);
+    await expect(menu).not.toBeVisible();
+    await button.click();
+    await expect(menu.locator('.menu-title')).toHaveText('Demo Guild');
+    await expect(menu.locator('.nm')).toHaveText(['Guild Sales', 'Guild Bank']);
+    await expect(guildTool(page, 'Guild Sales')).toHaveAttribute('aria-pressed', 'true');
+    await expect(guildTool(page, 'Guild Bank')).toHaveAttribute('aria-pressed', 'false');
+    // Under its button, and the tooltip is out of the way.
+    const b = (await button.boundingBox())!;
+    const m = (await menu.boundingBox())!;
+    expect(m.y).toBeGreaterThanOrEqual(b.y + b.height);
+    expect(Math.abs(m.x - b.x)).toBeLessThan(4);
+    await expect(page.locator('#tool-tip-guild')).not.toBeVisible();
+
+    await guildTool(page, 'Guild Bank').click();
+    await expect(menu).not.toBeVisible();
+    await expect(bank(page)).toBeVisible();
+    await expect(button).toHaveClass(/\bon\b/);
+    await openGuildTool(page, 'Guild Sales');
+    await openGuildTool(page, 'Guild Bank');
+    await expect(sales(page)).toHaveCount(0);
+    await expect(button).not.toHaveClass(/\bon\b/);
+    await button.click();
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toBeVisible();
+  });
+
+  test('on screen at every size', async ({ page }) => {
+    await withServer(page, pretendServer());
+    await signInAs(page, 'Member');
+    for (const width of [1920, 1100, 800, 480, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(150);
+      await page.locator('.guild-btn').click();
+      const m = (await page.locator('#guild-menu').boundingBox())!;
+      const b = (await page.locator('.guild-btn').boundingBox())!;
+      expect(m.x, `${width}`).toBeGreaterThanOrEqual(0);
+      expect(m.x + m.width, `${width}`).toBeLessThanOrEqual(width);
+      expect(m.y, `${width}`).toBeGreaterThanOrEqual(b.y + b.height - 1);
+      expect(m.y - (b.y + b.height), `${width}`).toBeLessThan(20);
+      await page.keyboard.press('Escape');
+    }
   });
 });
 
@@ -323,7 +376,7 @@ test.describe('guild panels on the board', () => {
       await page.setViewportSize({ width, height: 800 });
       await settle();
       const tools = await page.locator('nav.tools .tool').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-      expect(tools, `${width}`).toHaveLength(13);
+      expect(tools, `${width}`).toHaveLength(12);
       for (const t of tools) expect(Math.abs(t.y - tools[0].y), `${width}`).toBeLessThan(1);
       expect((await header.boundingBox())!.height, `${width}`).toBeLessThan((await header.getAttribute('data-fit')) === '4' ? 112 : 62);
     }

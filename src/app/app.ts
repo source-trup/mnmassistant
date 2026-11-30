@@ -9,7 +9,7 @@ import { ConfirmService } from './confirm.service';
 import { CounterCard } from './counter-card/counter-card';
 import { CampCard } from './camp-card/camp-card';
 import { GRID, fitRect, makeRoom, maxX } from './layout';
-import { NamedPhCounter, NoteItem } from './models';
+import { GuildPanelKind, NamedPhCounter, NoteItem } from './models';
 import { NoteCard } from './note-card/note-card';
 import { LevelRangeCard } from './level-range/level-range-card';
 import { PlayerListCard } from './player-list/player-list-card';
@@ -96,8 +96,6 @@ const TOOL_CAPTION: Record<string, string> = {
   'Leveling Spots': 'Leveling',
   'Class Guides': 'Classes',
   'Group Range': 'Groups',
-  'Guild Sales': 'Sales',
-  'Guild Bank': 'Bank',
 };
 
 function wishCount(n: number): string {
@@ -136,7 +134,7 @@ export class App {
     const s = this.store;
     const lists = s.listPanels();
     const players = s.players();
-    const tool = (icon: string, label: string, hint: string, shown: boolean, toggle: () => void, group: 'ref' | 'players' | 'guild' = 'ref') => ({
+    const tool = (icon: string, label: string, hint: string, shown: boolean, toggle: () => void, group: 'ref' | 'players' = 'ref') => ({
       icon,
       label,
       caption: TOOL_CAPTION[label] ?? label,
@@ -160,11 +158,27 @@ export class App {
           ? tool('😈', 'Naughty', `Players you'd rather avoid: check a name before you group. ${playerCount(players.naughty.length)}`, lists.naughty.shown, () => s.toggleList('naughty'), 'players')
           : tool('😇', 'Nice', `Players you'd happily group with again. ${playerCount(players.nice.length)}`, lists.nice.shown, () => s.toggleList('nice'), 'players'),
       ),
-      // Only for signed-in guild members whose rank allows it.
-      ...(s.guildAccess().sales ? [tool('🤝', 'Guild Sales', "Guild members' sales and purchases.", s.guildPanels().sales.shown, () => s.toggleGuildPanel('sales'), 'guild')] : []),
-      ...(s.guildAccess().bank ? [tool('🏦', 'Guild Bank', 'What the guild bank holds, where, and its history.', s.guildPanels().bank.shown, () => s.toggleGuildPanel('bank'), 'guild')] : []),
     ];
   });
+
+  /** The guild's panels, in the guild's own menu: only for signed-in members, and only those their rank allows. */
+  protected readonly guildTools = computed(() => {
+    const s = this.store;
+    const access = s.guildAccess();
+    const panels = s.guildPanels();
+    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, icon, label, hint, shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
+    return [
+      tool('sales', '🤝', 'Guild Sales', "Members' sales and purchases"),
+      tool('bank', '🏦', 'Guild Bank', 'What it holds, where, and its history'),
+    ].filter((t) => access[t.kind]);
+  });
+  protected readonly guildToolNames = computed(() => this.guildTools().map((t) => t.label).join(', '));
+  protected readonly guildPanelOpen = computed(() => this.guildTools().some((t) => t.shown));
+  protected readonly guildMenuOpen = signal(false);
+
+  protected onGuildMenuToggle(e: Event): void {
+    this.guildMenuOpen.set((e as ToggleEvent).newState === 'open');
+  }
 
   /** The "＋ Add" menu's panels (besides the two kinds of timer): ones you can add as many of as you like. */
   protected readonly addItems = [
@@ -289,8 +303,8 @@ export class App {
     if (this.store.firstVisit) this.analytics.count('new-visitor', 'First visit');
     let before: Set<string> | null = null;
     effect(() => {
-      // Guild panels aren't counted: who uses them is the guild's business.
-      const open = new Set(this.tools().filter((t) => t.shown && t.group !== 'guild').map((t) => t.label));
+      // Guild panels aren't among these, so they aren't counted: who uses them is the guild's business.
+      const open = new Set(this.tools().filter((t) => t.shown).map((t) => t.label));
       const prev = before;
       before = open;
       untracked(() => {

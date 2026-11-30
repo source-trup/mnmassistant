@@ -496,14 +496,12 @@ header:is([data-fit='2'], [data-fit='3'], [data-fit='4']) .tool {
 
 /* A row of their own: they share its width, and get their captions back when there's room for them. */
 header[data-fit='4'] .tools {
-  container-type: inline-size;
-
   .tool-wrap,
   .tool {
     flex: 1 1 0;
     min-width: 0;
   }
-  @container (min-width: 620px) {
+  @media (min-width: 640px) {
     .tool {
       height: 42px;
     }
@@ -511,6 +509,17 @@ header[data-fit='4'] .tools {
       display: block;
     }
   }
+}
+
+/* The guild's tile: its name as the caption, cut short if it's long. */
+.guild-btn .cap {
+  display: inline-flex;
+  gap: 3px;
+}
+.guild-btn .cap-name {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Each tool's tooltip: shows the moment you point at the button (no browser delay), under it. */
@@ -560,8 +569,8 @@ header[data-fit='4'] .tools {
   }
 }
 
-.tool-wrap:hover .tool-tip,
-.tool:focus-visible + .tool-tip {
+.tool-wrap:not(.open):hover .tool-tip,
+.tool-wrap:not(.open) .tool:focus-visible + .tool-tip {
   display: flex;
 }
 
