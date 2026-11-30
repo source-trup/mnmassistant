@@ -1,0 +1,167 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="players" [size]="26" />
+    <span class="name">@if (!guild.style()) {⚖️ }Naughty &amp; Nice</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <button class="icon" (click)="store.toggleGuildPanel('players')" title="Hide (show it again from the guild menu)">✕</button>
+  </div>
+
+  @if (form(); as f) {
+    <form class="entry tall" (submit)="$event.preventDefault(); save()" aria-label="Entry">
+      <div class="line">
+        <label class="grow">
+          <span>Player</span>
+          <input aria-label="Player" [attr.maxlength]="LIMITS.person" [value]="f.name" (input)="set('name', $any($event.target).value)" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="seg" role="group" aria-label="List">
+          @for (l of LISTS; track l) {
+            <button type="button" [attr.data-list]="l" [class.on]="f.list === l" [attr.aria-pressed]="f.list === l" (click)="set('list', l)">{{ INFO[l].icon }} {{ INFO[l].name }}</button>
+          }
+        </div>
+      </div>
+      <label>
+        <span>Why?</span>
+        <textarea rows="3" aria-label="Why?" [placeholder]="f.list === 'naughty' ? 'What happened?' : 'What did they do right?'" [attr.maxlength]="LIMITS.note" [value]="f.reason" (input)="set('reason', $any($event.target).value)"></textarea>
+      </label>
+      @if (reviewHint(f); as hint) {
+        <span class="hint">{{ hint }}</span>
+      }
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      @if (f.theirs; as t) {
+        <div class="theirs">It now says: {{ INFO[t.list].icon }} <b>{{ t.name }}</b>: {{ t.reason }}</div>
+      }
+      <div class="line end">
+        <button type="button" (click)="form.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">{{ !f.editing ? 'Add' : f.theirs ? 'Save mine instead' : 'Save' }}</button>
+      </div>
+    </form>
+  } @else {
+    <div class="filters">
+      <input type="search" placeholder="Check or add a name…" aria-label="Check or add a name" [attr.maxlength]="LIMITS.person" [value]="query()" (input)="query.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+      <button class="primary" (click)="openForm(view() === 'nice' ? 'nice' : 'naughty', check()?.found ? '' : query().trim())" title="Add a player to either list">＋ Add</button>
+    </div>
+
+    @if (check(); as c) {
+      @if (c.found; as p) {
+        <div class="status" [attr.data-list]="p.list" aria-live="polite">
+          <span>{{ INFO[p.list].icon }} <b>{{ p.name }}</b> is on the <b>{{ INFO[p.list].name }}</b> list{{ p.reviewed ? '' : ' (not reviewed)' }}</span>
+        </div>
+      } @else {
+        <div class="status" aria-live="polite">
+          <span><b>{{ c.name }}</b> isn't on either list. Add to</span>
+          @for (l of LISTS; track l) {
+            <button (click)="openForm(l, c.name)">{{ INFO[l].icon }} {{ INFO[l].name }}</button>
+          }
+        </div>
+      }
+    }
+
+    <div class="seg views" role="group" aria-label="Show">
+      <button [class.on]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">All</button>
+      @for (l of LISTS; track l) {
+        <button [attr.data-list]="l" [class.on]="view() === l" [attr.aria-pressed]="view() === l" (click)="view.set(l)">{{ INFO[l].icon }} {{ INFO[l].name }} <b>{{ count(l) }}</b></button>
+      }
+      @if (canManage() && (unreviewed() || view() === 'review')) {
+        <button [class.on]="view() === 'review'" [attr.aria-pressed]="view() === 'review'" (click)="view.set('review')" title="Entries waiting for you to approve">To review <b>{{ unreviewed() }}</b></button>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="problem" role="alert">{{ error() }}</p>
+    }
+
+    <div class="lists">
+      @if (!players.list()) {
+        <p class="empty">{{ error() ? '' : 'Loading…' }}</p>
+      } @else if (!all().length) {
+        <p class="empty">
+          <app-guild-mascot class="big" art="players" [size]="96" />
+          Nobody yet. ＋ Add puts a player on the Naughty list (avoid them) or the Nice list (happily group with them again).
+        </p>
+      } @else if (!groups().length) {
+        <p class="empty">{{ query().trim() ? 'No match.' : 'Nothing left to review.' }}</p>
+      } @else {
+        <div class="cols" [class.one]="groups().length === 1">
+          @for (g of groups(); track g.list) {
+            <section class="col" [attr.data-list]="g.list" [attr.aria-label]="INFO[g.list].name + ' list'">
+              @if (view() !== g.list) {
+                <h4>{{ INFO[g.list].icon }} {{ INFO[g.list].name }} <span class="n">{{ g.entries.length }}</span></h4>
+              }
+              @for (p of g.entries; track p.id) {
+                <article class="player" [class.opened]="open() === p.id" [class.pending]="!p.reviewed" [attr.aria-label]="p.name">
+                  <div class="top">
+                    <button class="who" (click)="toggle(p)" [attr.aria-expanded]="open() === p.id" [title]="open() === p.id ? 'Close' : 'Notes and more'">{{ p.name }} <span class="chev" aria-hidden="true">{{ open() === p.id ? '▴' : '▾' }}</span></button>
+                    @if (!p.reviewed) {
+                      <span class="pill" [title]="notReviewed()">Not reviewed</span>
+                    }
+                    <span class="gap"></span>
+                    @if (p.notes.length && open() !== p.id) {
+                      <span class="talk" [title]="p.notes.length === 1 ? '1 note' : p.notes.length + ' notes'">💬 {{ p.notes.length }}</span>
+                    }
+                    @if (!p.reviewed && canManage()) {
+                      <button class="ok" (click)="approve(p)" [disabled]="busy()" [attr.aria-label]="'Approve ' + p.name" title="Approve this entry as it stands">✓ Approve</button>
+                    }
+                  </div>
+                  <p class="why">{{ p.reason }}</p>
+                  <div class="meta" [title]="'Added ' + when(p.addedAt) + (p.reviewed ? ', approved by ' + p.reviewed.by + ' ' + when(p.reviewed.at) : '')">{{ p.addedBy.name }} · {{ day(p.addedAt) }}</div>
+
+                  @if (open() === p.id) {
+                    <div class="more">
+                      @if (p.reviewed; as r) {
+                        <p class="state">✓ Approved by {{ r.by }}, {{ day(r.at) }}</p>
+                      } @else {
+                        <p class="state wait">{{ notReviewed() }}</p>
+                      }
+                      @for (n of p.notes; track n.id) {
+                        <div class="said">
+                          <span><b>{{ n.by.name }}</b> {{ n.note }} <small>{{ day(n.at) }}</small></span>
+                          @if (n.by.id === myId() || canManage()) {
+                            <button class="icon" (click)="dropNote(p, n.id)" [disabled]="busy()" [attr.aria-label]="'Remove the note by ' + n.by.name" title="Remove this note">✕</button>
+                          }
+                        </div>
+                      }
+                      <form class="say" (submit)="$event.preventDefault(); addNote(p)">
+                        <input placeholder="Add a note…" [attr.aria-label]="'Add a note about ' + p.name" [attr.maxlength]="LIMITS.note" [value]="note()" (input)="note.set($any($event.target).value)" autocomplete="off" />
+                        <button type="submit" [disabled]="busy() || !note().trim()">Add note</button>
+                      </form>
+                      <div class="tools">
+                        <button class="icon" (click)="copyToMine(p)" [disabled]="mine(p)" [title]="mine(p) ? 'Already on your own list' : 'Put them on your own ' + INFO[p.list].name + ' list too (only you see it)'">{{ mine(p) ? '✓ On mine' : '⧉ Copy to mine' }}</button>
+                        <span class="gap"></span>
+                        @if (canManage()) {
+                          <button class="icon" [class.on]="!!history()" (click)="toggleHistory(p)" [attr.aria-pressed]="!!history()">History</button>
+                        }
+                        @if (canEdit(p)) {
+                          <button class="icon" (click)="openForm(p.list, '', p)">✎ Edit</button>
+                          <button class="icon" (click)="remove(p)" [disabled]="busy()">Remove</button>
+                        }
+                      </div>
+                      @if (history(); as h) {
+                        <ul class="changes">
+                          @for (c of h; track $index) {
+                            <li>{{ changeText(c) }}</li>
+                          }
+                          <li>Added by {{ p.addedBy.name }}, {{ when(p.addedAt) }}</li>
+                        </ul>
+                      }
+                    </div>
+                  }
+                </article>
+              } @empty {
+                <p class="empty">Nobody yet.</p>
+              }
+            </section>
+          }
+        </div>
+      }
+    </div>
+
+    <app-guild-mascot class="corner" art="players" [size]="72" />
+    <div class="foot">
+      <span>{{ all().length }} {{ all().length === 1 ? 'player' : 'players' }}{{ unreviewed() ? ' · ' + unreviewed() + ' not reviewed' : '' }}</span>
+      <span class="flash" aria-live="polite">{{ flash() }}</span>
+    </div>
+  }
+</div>

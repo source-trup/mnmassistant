@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addPanel, addTimer, expect, guildTool, loadState, openGuildTool, savedState, test } from '../support/fixtures';
+import { addPanel, addTimer, expect, guildTool, loadState, openGuildTool, openTool, savedState, test } from '../support/fixtures';
 import { checkIn, pretendServer, signInAs, signOut, someoneElse, withServer } from '../support/guild';
 
 const MIN = 60_000;
@@ -342,6 +342,175 @@ test.describe('crafters', () => {
     await checkIn(page);
     await card(page).getByLabel('Skill', { exact: true }).selectOption('Tailoring');
     await expect(card(page).locator('.row .what').filter({ hasText: /Better|Needle/ })).toHaveText([/Better/, /Needle/]);
+  });
+});
+
+test.describe('naughty and nice', () => {
+  const card = (page: Page) => page.locator('app-guild-players-card');
+  const entry = (page: Page, name: string) => card(page).getByRole('article', { name, exact: true });
+  const form = (page: Page) => card(page).getByRole('form', { name: 'Entry' });
+  const put = (server: ReturnType<typeof pretendServer>, who: Awaited<ReturnType<typeof someoneElse>>, name: string, list: string, reason: string) =>
+    who('POST', 'players', { requestId: server.rid(), name, list, reason }).then((r) => r.body);
+
+  test('anyone adds: it shows at once as not reviewed, until a Captain approves it', async ({ page }) => {
+    const server = pretendServer();
+    const council = await someoneElse(server, 'Council', 'role-council');
+    await put(server, council, 'Goodhealer', 'nice', 'Great heals');
+    await withServer(page, server);
+    await signInAs(page, 'Member');
+    await openGuildTool(page, 'Naughty & Nice');
+    await expect(entry(page, 'Goodhealer').locator('.pill')).toHaveCount(0); // the Council's own
+    const box = card(page).getByLabel('Check or add a name');
+    await box.fill('Grabby');
+    await expect(card(page).locator('.status')).toContainText("Grabby isn't on either list");
+    await card(page).locator('.status').getByRole('button', { name: 'Naughty' }).click();
+    await expect(form(page).getByLabel('Player')).toHaveValue('Grabby');
+    await form(page).getByRole('button', { name: 'Add' }).click();
+    await expect(form(page).getByRole('alert')).toContainText('Say why');
+    await form(page).getByLabel('Why?').fill('Took the loot and left');
+    await form(page).getByRole('button', { name: 'Add' }).click();
+    await expect(entry(page, 'Grabby')).toContainText('Took the loot and left');
+    await expect(card(page).locator('section', { hasText: '😈' }).getByRole('article')).toHaveCount(1);
+    const pill = entry(page, 'Grabby').locator('.pill');
+    await expect(pill).toHaveText('Not reviewed');
+    await expect(pill).toHaveAttribute('title', /a Captain or Council member needs to review and approve/);
+    await expect(entry(page, 'Grabby').getByRole('button', { name: /Approve/ })).toHaveCount(0);
+    await expect(card(page).getByRole('button', { name: /To review/ })).toHaveCount(0);
+    // Checking a name, however it's typed.
+    await box.fill('  grabBY ');
+    await expect(card(page).locator('.status')).toContainText('Grabby is on the Naughty list (not reviewed)');
+
+    await signOut(page);
+    await signInAs(page, 'Captain');
+    await page.locator('.guild-btn').click();
+    await expect(guildTool(page, 'Naughty & Nice').locator('.count')).toHaveText('1');
+    await expect(guildTool(page, 'Naughty & Nice').locator('.count')).toHaveAttribute('title', '1 to review');
+    await page.keyboard.press('Escape');
+    await card(page).getByRole('button', { name: 'To review 1' }).click();
+    await expect(card(page).getByRole('article')).toHaveCount(1);
+    await card(page).getByRole('button', { name: 'Approve Grabby' }).click();
+    await expect(card(page)).toContainText('Nothing left to review');
+    await card(page).getByRole('button', { name: 'All', exact: true }).click();
+    await expect(entry(page, 'Grabby').locator('.pill')).toHaveCount(0);
+    await entry(page, 'Grabby').locator('.who').click();
+    await expect(entry(page, 'Grabby')).toContainText('Approved by Pretend Captain');
+    await page.locator('.guild-btn').click();
+    await expect(guildTool(page, 'Naughty & Nice').locator('.count')).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain('Grabby');
+  });
+
+  test('notes, changing your own, and what an officer sees of it', async ({ page }) => {
+    const server = pretendServer();
+    const vet = await someoneElse(server, 'Vet', 'role-veteran');
+    const council = await someoneElse(server, 'Council', 'role-council');
+    await put(server, vet, 'Grabby', 'naughty', 'Took the loot');
+    await withServer(page, server);
+    await signInAs(page, 'Member');
+    await openGuildTool(page, 'Naughty & Nice');
+    const g = entry(page, 'Grabby');
+    await g.locator('.who').click();
+    await expect(g.getByRole('button', { name: /Edit|Remove|History/ })).toHaveCount(0); // someone else's
+    await g.getByLabel('Add a note about Grabby').fill('Same here');
+    await g.getByRole('button', { name: 'Add note' }).click();
+    await expect(g.locator('.said')).toContainText('Pretend Member Same here');
+    await expect(g.getByLabel('Add a note about Grabby')).toHaveValue('');
+    await g.getByLabel('Remove the note by Pretend Member').click();
+    await expect(g.locator('.said')).toHaveCount(0);
+
+    // Your own, approved, then changed: reviewed again.
+    await card(page).getByRole('button', { name: '＋ Add' }).click();
+    await form(page).getByLabel('Player').fill('Helpful');
+    await form(page).getByRole('button', { name: '😇 Nice' }).click();
+    await form(page).getByLabel('Why?').fill('Gave me a ride');
+    await form(page).getByRole('button', { name: 'Add' }).click();
+    await expect(entry(page, 'Helpful')).toBeVisible();
+    const id = (await council('GET', 'players')).body.find((p: any) => p.name === 'Helpful').id;
+    await council('POST', `players/${id}/approve`, { version: 1 });
+    await checkIn(page);
+    const h = entry(page, 'Helpful');
+    await expect(h.locator('.pill')).toHaveCount(0);
+    await h.locator('.who').click();
+    await h.getByRole('button', { name: 'Edit' }).click();
+    await expect(form(page)).toContainText('has to be reviewed again');
+    // The Council changes it first: you see theirs, and choose.
+    await council('PATCH', `players/${id}`, { version: 1, reason: 'Gave everyone a ride' });
+    await form(page).getByLabel('Why?').fill('Gave me two rides');
+    await form(page).getByRole('button', { name: 'Save' }).click();
+    await expect(form(page).getByRole('alert')).toContainText('in the meantime');
+    await expect(form(page)).toContainText('It now says: 😇 Helpful: Gave everyone a ride');
+    await form(page).getByRole('button', { name: 'Save mine instead' }).click();
+    await expect(h).toContainText('Gave me two rides');
+    await expect(h.locator('.pill')).toBeVisible();
+
+    await signOut(page);
+    await signInAs(page, 'Council');
+    await entry(page, 'Helpful').locator('.who').click();
+    await entry(page, 'Helpful').getByRole('button', { name: 'History' }).click();
+    await expect(entry(page, 'Helpful').locator('.changes li')).toHaveText([/^Changed by Pretend Member, .*It was 😇 Helpful: Gave everyone a ride$/, /^Changed by Council, /, /^Approved by Council, /, /^Added by Pretend Member, /]);
+    await entry(page, 'Grabby').locator('.who').click();
+    await entry(page, 'Grabby').getByRole('button', { name: 'Remove' }).click();
+    await page.locator('app-confirm-dialog').first().getByRole('button', { name: 'Remove' }).click();
+    await expect(entry(page, 'Grabby')).toHaveCount(0);
+  });
+
+  test('your own lists stay yours: copy to them, and they tell you what the guild says', async ({ page }) => {
+    const server = pretendServer();
+    const vet = await someoneElse(server, 'Vet', 'role-veteran');
+    await put(server, vet, 'Grabby', 'naughty', 'Took the loot');
+    const asked: string[] = [];
+    page.on('request', (r) => r.url().endsWith('/players') && asked.push(r.method()));
+    await withServer(page, server);
+    await signInAs(page, 'Member');
+    await openTool(page, 'Nice list');
+    const own = page.locator('app-player-list-card');
+    await page.waitForTimeout(400);
+    expect(asked).toEqual([]); // only once a name is checked
+    await own.getByPlaceholder('Check or add a name…').fill('grabby');
+    await expect(own.locator('.status.guild')).toContainText("On Demo Guild's Naughty list: Took the loot");
+    await expect(own.locator('.status.guild .pill')).toHaveText('Not reviewed');
+    await own.getByPlaceholder('Check or add a name…').fill('someone else');
+    await expect(own.locator('.status.guild')).toHaveCount(0);
+    // You have them down as nice: it asks before moving them.
+    await own.getByPlaceholder('Check or add a name…').fill('Grabby');
+    await page.keyboard.press('Enter');
+    await openGuildTool(page, 'Naughty & Nice');
+    await entry(page, 'Grabby').locator('.who').click();
+    await entry(page, 'Grabby').getByRole('button', { name: 'Copy to mine' }).click();
+    const ask = page.locator('app-confirm-dialog').first();
+    await expect(ask).toContainText('on your own Nice list');
+    await ask.getByRole('button', { name: 'Move' }).click();
+    await expect(entry(page, 'Grabby').getByRole('button', { name: 'On mine' })).toBeDisabled();
+    await expect.poll(async () => (await savedState(page)).players.naughty.map((p: any) => [p.name, p.note])).toEqual([['Grabby', 'Took the loot']]);
+    // Signed out, the guild's lists are gone; yours aren't.
+    await signOut(page);
+    await expect(card(page)).toHaveCount(0);
+    await own.getByPlaceholder('Check or add a name…').fill('Grabby');
+    await expect(own.locator('.status')).toContainText('Naughty list');
+    await expect(own.locator('.status.guild')).toHaveCount(0);
+  });
+
+  test('both lists fit side by side when it’s wide, and nothing spills when it’s narrow', async ({ page }) => {
+    const server = pretendServer();
+    const vet = await someoneElse(server, 'Vet', 'role-veteran');
+    await put(server, vet, 'Grabby', 'naughty', 'Took the loot and then trained the whole group on the way out of the crypt');
+    await put(server, vet, 'A'.repeat(60), 'nice', 'x'.repeat(200));
+    const council = await someoneElse(server, 'Council', 'role-council');
+    await put(server, council, 'Goodhealer', 'nice', 'Great heals');
+    await withServer(page, server);
+    await signInAs(page, 'Captain');
+    const state = await savedState(page);
+    for (const [w, sideBySide] of [[18, false], [36, true]] as const) {
+      await loadState(page, { ...state, guildPanels: { players: { shown: true, w, h: 26, x: 0, y: 0 } } });
+      await expect(entry(page, 'Goodhealer')).toBeVisible();
+      const [a, b] = await card(page).locator('section').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      expect(a.top === b.top, String(w)).toBe(sideBySide);
+      const spills = await card(page).locator('.card').evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return [...el.querySelectorAll('button, .pill, .why, input')].filter((x) => x.getBoundingClientRect().right > box.right + 0.5 && x.checkVisibility()).map((x) => x.className || x.textContent);
+      });
+      expect(spills).toEqual([]);
+      await card(page).screenshot({ path: test.info().outputPath(`players-${w}.png`) });
+    }
   });
 });
 

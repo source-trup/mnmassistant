@@ -6,7 +6,7 @@
  */
 
 /** What a picture is for. A guild without one for a panel uses its crest. */
-export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes';
+export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players';
 
 /** The base colors (the same ones a theme sets); every other color is worked out from these in styles.scss. */
 export interface GuildColors {
@@ -35,6 +35,8 @@ export interface GuildStyle {
   colors: GuildColors;
   /** What the guild calls the rank its leaders' notes are for. */
   leaders?: string;
+  /** Who approves naughty and nice entries, as it reads in a sentence. */
+  reviewers?: string;
   art?: Partial<Record<GuildArt, GuildPicture>> & { crest: GuildPicture };
 }
 
@@ -53,6 +55,7 @@ const DARKNESS: GuildStyle = {
     gold: '#e9c063',
   },
   leaders: 'Council',
+  reviewers: 'a Captain or Council member',
   art: {
     crest: picture('darkness/knight'),
     sales: picture('darkness/mug'),

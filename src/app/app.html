@@ -72,7 +72,7 @@
           <span class="sub">{{ t.hint }}</span>
         </span>
         @if (t.badge) {
-          <span class="count" [title]="t.badge + ' open'">{{ t.badge }}</span>
+          <span class="count" [title]="t.badge + ' ' + t.badgeHint">{{ t.badge }}</span>
         }
         <span class="check" aria-hidden="true">{{ t.shown ? '✓' : '' }}</span>
       </button>
@@ -416,6 +416,7 @@
                 @case ('crafters') { <app-guild-crafters-card /> }
                 @case ('requests') { <app-guild-requests-card /> }
                 @case ('notes') { <app-guild-notes-card /> }
+                @case ('players') { <app-guild-players-card /> }
               }
             } @placeholder {
               <div class="panel-loading"></div>

@@ -3,11 +3,11 @@
 A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
 The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
 
-| Rank | Sales | Bank | Timers | Crafters | Requests | Notes |
-| --- | --- | --- | --- | --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's |
-| `leader` | as officer | as officer | as officer | as officer | as officer | also the leaders' notes |
+| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, and change anyone's |
+| `leader` | as officer | as officer | as officer | as officer | as officer | also the leaders' notes | as officer |
 
 ## Try it on your own computer
 

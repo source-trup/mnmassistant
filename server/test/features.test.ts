@@ -343,6 +343,97 @@ describe('notes', () => {
   });
 });
 
+describe('naughty and nice', () => {
+  const add = (s: TestServer, t: string, more = {}) => s.api(t, 'POST', 'players', { requestId: s.rid(), name: 'Grabby', list: 'naughty', reason: 'Took the loot', ...more });
+  const all = async (s: TestServer, t: string) => (await s.api(t, 'GET', 'players')).body;
+
+  test('anyone adds, and it shows at once as not reviewed; only Captains and Council approve', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    const p = (await add(s, r.member)).body;
+    assert.equal(p.reviewed, null);
+    for (const who of Object.values(r)) assert.deepEqual((await all(s, who)).map((x: any) => [x.name, x.addedBy.name, x.reviewed]), [['Grabby', 'Mem', null]]);
+    assert.deepEqual([(await pulse(s, r.captain)).unreviewed, (await pulse(s, r.member)).unreviewed], [1, 0]);
+    for (const who of [r.member, r.veteran]) assert.equal((await s.api(who, 'POST', `players/${p.id}/approve`, { version: 1 })).status, 403);
+    const ok = (await s.api(r.captain, 'POST', `players/${p.id}/approve`, { version: 1 })).body;
+    assert.equal(ok.reviewed.by, 'Captain');
+    assert.equal((await s.api(r.council, 'POST', `players/${p.id}/approve`, { version: 1 })).body.reviewed.by, 'Captain'); // a second click changes nothing
+    assert.equal((await pulse(s, r.council)).unreviewed, 0);
+    // Their own need no review.
+    assert.equal((await add(s, r.council, { name: 'Helpful', list: 'nice' })).body.reviewed.by, 'Council');
+  });
+
+  test('a change after approval has to be reviewed again, unless an officer made it', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    const p = (await add(s, r.member)).body;
+    await s.api(r.captain, 'POST', `players/${p.id}/approve`, { version: 1 });
+    const e = (await s.api(r.member, 'PATCH', `players/${p.id}`, { version: 1, reason: 'Something much worse' })).body;
+    assert.deepEqual([e.reviewed, e.version], [null, 2]);
+    // Approving what they'd seen before the change is refused.
+    assert.equal((await s.api(r.captain, 'POST', `players/${p.id}/approve`, { version: 1 })).status, 409);
+    assert.equal((await s.api(r.captain, 'POST', `players/${p.id}/approve`, { version: 2 })).body.reviewed.by, 'Captain');
+    const o = (await s.api(r.council, 'PATCH', `players/${p.id}`, { version: 2, list: 'nice', reason: 'Apologised' })).body;
+    assert.deepEqual([o.list, o.reviewed.by], ['nice', 'Council']);
+    // Saving it unchanged doesn't undo the review.
+    assert.equal((await s.api(r.member, 'PATCH', `players/${p.id}`, { version: 3, reason: 'Apologised' })).body.reviewed.by, 'Council');
+    const h = (await s.api(r.council, 'GET', `players/${p.id}/history`)).body;
+    assert.deepEqual(h.map((x: any) => [x.action, x.by]), [['edit', 'Council'], ['approve', 'Captain'], ['edit', 'Mem'], ['approve', 'Captain']]);
+    assert.equal(h[2].before.reason, 'Took the loot');
+    assert.equal((await s.api(r.member, 'GET', `players/${p.id}/history`)).status, 403);
+  });
+
+  test('others change nothing but their own; they can add a note', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    const p = (await add(s, r.member)).body;
+    assert.equal((await s.api(r.veteran, 'PATCH', `players/${p.id}`, { version: 1, reason: 'x' })).status, 403);
+    assert.equal((await s.api(r.veteran, 'DELETE', `players/${p.id}`)).status, 403);
+    const body = { requestId: s.rid(), note: 'Was fine with me' };
+    await Promise.all([s.api(r.veteran, 'POST', `players/${p.id}/notes`, body), s.api(r.veteran, 'POST', `players/${p.id}/notes`, body)]);
+    const [n] = (await all(s, r.member))[0].notes;
+    assert.deepEqual([n.by.name, n.note], ['Vet', 'Was fine with me']);
+    assert.equal((await all(s, r.member))[0].notes.length, 1);
+    assert.equal((await s.api(r.member, 'POST', `players/${p.id}/drop-note`, { noteId: n.id })).status, 403); // not even on their own entry
+    assert.equal((await s.api(r.captain, 'POST', `players/${p.id}/drop-note`, { noteId: n.id })).body.notes.length, 0);
+    assert.equal((await s.api(r.member, 'DELETE', `players/${p.id}`)).status, 200);
+    assert.deepEqual(await all(s, r.council), []);
+    assert.equal((await add(s, r.veteran)).status, 201); // the name is free again
+    const other = (await add(s, r.veteran, { name: 'Other' })).body;
+    assert.equal((await s.api(r.captain, 'DELETE', `players/${other.id}`)).status, 200);
+  });
+
+  test('one entry per player, however the name is typed, and whoever is first', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    await add(s, r.member);
+    const again = await add(s, r.veteran, { name: ' GRABBY ', list: 'nice' });
+    assert.equal(again.status, 409);
+    assert.match(again.body.message, /Grabby is already on the naughty list/);
+    s.d1.overlap = true;
+    const both = await Promise.all([r.member, r.veteran].map((t) => add(s, t, { name: 'Rush' })));
+    assert.deepEqual(both.map((x) => x.status).sort(), [201, 409]);
+    const one = { requestId: s.rid(), name: 'Twice', list: 'nice', reason: 'x' };
+    const [a, b] = await Promise.all([s.api(r.member, 'POST', 'players', one), s.api(r.member, 'POST', 'players', one)]);
+    assert.equal(a.body.id, b.body.id);
+    const t = (await all(s, r.member)).find((x: any) => x.name === 'Twice');
+    assert.equal((await s.api(r.member, 'PATCH', `players/${t.id}`, { version: 1, name: 'grabby' })).status, 409);
+  });
+
+  test('a reason is needed, and another guild’s lists are out of reach', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    for (const bad of [{ reason: ' ' }, { name: '' }, { list: 'meh' }, { reason: 'x'.repeat(301) }]) assert.equal((await add(s, r.member, bad)).status, 400, JSON.stringify(bad).slice(0, 40));
+    const p = (await add(s, r.member)).body;
+    s.d1.db.exec(guildSql({ id: 'rivals', name: 'Rivals', discordServerId: '200', roles: [{ id: 'rival', rank: 'leader' }] }, s.now));
+    const rival = await s.signIn('9', ['rival']);
+    assert.deepEqual((await s.api(rival, 'GET', 'players', undefined, 'rivals')).body, []);
+    for (const [m, path, b] of [['PATCH', '', { version: 1, reason: 'x' }], ['DELETE', ''], ['POST', '/approve', { version: 1 }], ['POST', '/notes', { requestId: s.rid(), note: 'x' }], ['GET', '/history']] as [string, string, unknown?][]) {
+      assert.equal((await s.api(rival, m, `players/${p.id}${path}`, b, 'rivals')).status, 404, m + path);
+    }
+  });
+});
+
 describe('a rank with no access', () => {
   test('is refused everywhere new', async () => {
     const s = new TestServer();
@@ -357,6 +448,8 @@ describe('a rank with no access', () => {
       ['POST', 'requests', { requestId: s.rid(), item: 'x', count: 1 }],
       ['GET', 'notes'],
       ['POST', 'notes', { requestId: s.rid(), scope: 'all', title: 'x' }],
+      ['GET', 'players'],
+      ['POST', 'players', { requestId: s.rid(), name: 'x', list: 'nice', reason: 'x' }],
     ] as [string, string, unknown?][]) assert.equal((await s.api(g, m, p, b)).status, 403, `${m} ${p}`);
     assert.deepEqual((await pulse(s, g)).timers, []);
     assert.equal((await pulse(s, g)).openRequests, 0);

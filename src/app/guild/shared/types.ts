@@ -25,6 +25,10 @@ export const PERMISSIONS = [
   'notes.manage',
   /** Read and write the leaders' notes. */
   'notes.leaders',
+  /** See the guild's naughty and nice lists, and add to them. */
+  'players.add',
+  /** Approve entries, and change or remove anyone's. */
+  'players.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -152,7 +156,7 @@ export interface ApiError {
 
 // ---------- checking in ----------
 
-export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes';
+export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players';
 
 /** The answer to "anything new?", asked every little while. */
 export interface Pulse {
@@ -165,6 +169,8 @@ export interface Pulse {
   timers: SharedTimer[];
   /** Open bank requests: everyone's for those who decide them, otherwise your own. */
   openRequests: number;
+  /** Naughty and nice entries waiting for review (for those who review them). Missing from an older server. */
+  unreviewed?: number;
 }
 
 // ---------- shared timers ----------
@@ -257,6 +263,32 @@ export interface BankRequest {
   createdAt: number;
   decidedAt: number | null;
   decidedBy: string;
+}
+
+// ---------- naughty and nice ----------
+
+export type PlayerList = 'naughty' | 'nice';
+
+export interface GuildPlayer {
+  id: string;
+  name: string;
+  list: PlayerList;
+  reason: string;
+  addedBy: { id: string; name: string };
+  addedAt: number;
+  updatedAt: number;
+  /** Who approved it as it now stands; null while it hasn't been reviewed. */
+  reviewed: { by: string; at: number } | null;
+  version: number;
+  notes: { id: string; by: { id: string; name: string }; note: string; at: number }[];
+}
+
+export interface PlayerChange {
+  action: string;
+  at: number;
+  by: string;
+  before: { name: string; list: PlayerList; reason: string } | null;
+  after: { name: string; list: PlayerList; reason: string } | null;
 }
 
 // ---------- notes ----------

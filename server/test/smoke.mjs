@@ -16,7 +16,7 @@ const api = (token, method, path, body) => call(method, `/api/guilds/demo/${path
 
 const member = await login('Smoke Member', 'role-member');
 const officer = await login('Smoke Officer', 'role-captain');
-assert.deepEqual((await call('GET', '/api/me', member)).body.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit']);
+assert.deepEqual((await call('GET', '/api/me', member)).body.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit', 'players.add']);
 
 const sale = { requestId: rid(), kind: 'sold', item: 'Iron Ore', quantity: 3, totalCopper: 23512 };
 const twice = await Promise.all([api(member, 'POST', 'sales', sale), api(member, 'POST', 'sales', sale)]);
@@ -65,6 +65,15 @@ const nt = (await api(council, 'POST', 'notes', { requestId: rid(), scope: 'lead
 assert.equal((await api(officer, 'GET', `notes/${nt.id}`)).status, 404);
 assert.equal((await api(council, 'PATCH', `notes/${nt.id}`, { version: 1, body: 'y' })).body.version, 2);
 assert.equal((await api(council, 'DELETE', `notes/${nt.id}`)).status, 200);
+const who = { requestId: rid(), name: `${name} player`, list: 'naughty', reason: 'smoke' };
+const [pl] = (await Promise.all([api(member, 'POST', 'players', who), api(member, 'POST', 'players', who)])).map((r) => r.body);
+assert.equal(pl.reviewed, null);
+assert.equal((await api(member, 'POST', 'players', { ...who, requestId: rid() })).status, 409);
+assert.equal((await api(member, 'POST', `players/${pl.id}/approve`, { version: 1 })).status, 403);
+await Promise.all([officer, council].map((t) => api(t, 'POST', `players/${pl.id}/approve`, { version: 1 })));
+assert.equal((await api(member, 'PATCH', `players/${pl.id}`, { version: 1, reason: 'changed' })).body.reviewed, null);
+assert.deepEqual((await api(council, 'GET', `players/${pl.id}/history`)).body.map((h) => h.action), ['edit', 'approve']);
+assert.equal((await api(member, 'DELETE', `players/${pl.id}`)).status, 200);
 const p1 = (await api(member, 'GET', 'pulse')).body;
-for (const a of ['bank', 'crafters', 'requests', 'notes']) assert.ok(p1.revs[a] > (p0.revs[a] ?? 0), a);
+for (const a of ['bank', 'crafters', 'requests', 'notes', 'players']) assert.ok(p1.revs[a] > (p0.revs[a] ?? 0), a);
 console.log('smoke: new features good');

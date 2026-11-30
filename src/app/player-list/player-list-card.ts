@@ -1,4 +1,6 @@
-import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { GuildPlayers } from '../guild/guild-players.service';
+import { GuildService } from '../guild/guild.service';
 import { PlayerEntry, PlayerListKind, PlayerListPanel } from '../models';
 import { TrackerStore, playerKey } from '../tracker.store';
 
@@ -19,6 +21,8 @@ const INFO: Record<PlayerListKind, { title: string; icon: string; other: PlayerL
 export class PlayerListCard {
   readonly panel = input.required<PlayerListPanel>();
   protected readonly store = inject(TrackerStore);
+  protected readonly guild = inject(GuildService);
+  protected readonly guildPlayers = inject(GuildPlayers);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   protected readonly kind = computed(() => this.panel().kind);
@@ -53,6 +57,19 @@ export class PlayerListCard {
     if (!found) return { state: 'none' as const, name: q, note: '' };
     return { state: found.kind === this.kind() ? ('here' as const) : ('other' as const), name: found.entry.name, note: found.entry.note };
   });
+
+  private readonly typing = computed(() => !!this.query().trim());
+  /** What your guild says about the typed name (signed-in members only). */
+  protected readonly guildEntry = computed(() => (this.typing() ? this.guildPlayers.find(this.query()) : null));
+
+  constructor() {
+    // The guild's lists are only asked for once a name is being checked.
+    effect(() => {
+      if (!this.typing() || !this.guildPlayers.allowed()) return;
+      this.guild.rev('players');
+      untracked(() => void this.guildPlayers.keepFresh());
+    });
+  }
 
   protected onKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {

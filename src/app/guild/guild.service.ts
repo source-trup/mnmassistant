@@ -75,6 +75,8 @@ export class GuildService {
   readonly timers = signal<SharedTimer[]>([]);
   /** Bank requests waiting: everyone's for those who decide them, otherwise your own. */
   readonly openRequests = signal(0);
+  /** Naughty and nice entries waiting for review, for those who review them. */
+  readonly unreviewed = signal(0);
   /** What the server's clock says, minus what this computer's does. */
   readonly clockOffset = signal(0);
   /** Goes up with every answered check-in. */
@@ -154,6 +156,7 @@ export class GuildService {
       crafters: this.can('crafters.view'),
       requests: this.can('requests.add'),
       notes: this.can('notes.edit'),
+      players: this.can('players.add'),
     });
     this.store.setGuildTimersOn(this.can('timers.use'));
   }
@@ -210,6 +213,7 @@ export class GuildService {
     const revs = this.revs();
     if ((Object.keys(p.revs) as GuildArea[]).some((a) => revs[a] !== p.revs[a])) this.revs.set(p.revs);
     this.openRequests.set(p.openRequests);
+    this.unreviewed.set(p.unreviewed ?? 0);
   }
 
   /** Moves when that part of the guild's data changes (read it in an effect to reload then). */
@@ -261,9 +265,10 @@ export class GuildService {
     this.revs.set({});
     this.timers.set([]);
     this.openRequests.set(0);
+    this.unreviewed.set(0);
     this.pulses.set(0);
     clearTimeout(this.nextPulse);
-    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false });
+    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false });
     this.store.setGuildTimersOn(false);
   }
 

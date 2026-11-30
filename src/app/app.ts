@@ -23,6 +23,7 @@ import { WishlistCard } from './wishlist/wishlist-card';
 import { GearCard } from './gear/gear-card';
 import { GuildBankCard } from './guild/guild-bank-card';
 import { GuildCraftersCard } from './guild/guild-crafters-card';
+import { GuildPlayersCard } from './guild/guild-players-card';
 import { GuildNotesCard } from './guild/guild-notes-card';
 import { GuildRequestsCard } from './guild/guild-requests-card';
 import { GuildTimerCard } from './guild/guild-timer-card';
@@ -115,7 +116,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -174,13 +175,14 @@ export class App {
     const s = this.store;
     const access = s.guildAccess();
     const panels = s.guildPanels();
-    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: (kind === 'crafters' ? 'crafting' : kind) as GuildArt, icon, label, hint, badge: 0, shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
+    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: (kind === 'crafters' ? 'crafting' : kind) as GuildArt, icon, label, hint, badge: 0, badgeHint: 'open', shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
     return [
       tool('sales', '🤝', 'Guild Sales', "Members' sales and purchases"),
       tool('bank', '🏦', 'Guild Bank', 'What it holds, where, and its history'),
       { ...tool('requests', '🙋', 'Bank Requests', this.guild.can('requests.manage') ? 'Answer what members ask for' : 'Ask for something from the bank'), badge: this.guild.openRequests() },
       tool('crafters', '⚒️', 'Guild Crafters', 'Who can make what, and how'),
       tool('notes', '📜', 'Guild Notes', 'Notes you keep together'),
+      { ...tool('players', '⚖️', 'Naughty & Nice', 'Who to avoid, and who to group with again'), badge: this.guild.unreviewed(), badgeHint: 'to review' },
     ].filter((t) => access[t.kind]);
   });
   protected readonly guildToolNames = computed(() => this.guildTools().map((t) => t.label).join(', '));

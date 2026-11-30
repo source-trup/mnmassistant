@@ -11,11 +11,11 @@ export interface GuildSetup {
 
 export type Rank = 'member' | 'officer' | 'leader';
 
-const MEMBER: readonly Permission[] = ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit'];
+const MEMBER: readonly Permission[] = ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit', 'players.add'];
 
 export const RANKS: Record<Rank, readonly Permission[]> = {
   member: MEMBER,
-  officer: [...MEMBER, 'sales.edit', 'bank.edit', 'timers.manage', 'crafters.manage', 'requests.manage', 'notes.manage'],
+  officer: [...MEMBER, 'sales.edit', 'bank.edit', 'timers.manage', 'crafters.manage', 'requests.manage', 'notes.manage', 'players.manage'],
   leader: PERMISSIONS,
 };
 

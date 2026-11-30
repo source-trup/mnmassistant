@@ -74,6 +74,25 @@
     border: 1px solid color-mix(in srgb, var(--paused) 55%, transparent);
   }
   &[data-state='flash'] { color: var(--text); }
+  /* What your guild says about them. */
+  &.guild {
+    color: var(--text);
+    border-left: 3px solid var(--list);
+
+    &[data-list='naughty'] { --list: var(--done); }
+    &[data-list='nice'] { --list: var(--named); }
+    span { overflow-wrap: anywhere; }
+    .pill {
+      flex: none;
+      padding: 0 7px;
+      border: 1px dashed color-mix(in srgb, var(--muted) 75%, transparent);
+      border-radius: 9px;
+      font-size: 0.7rem;
+      line-height: 15px;
+      color: var(--muted);
+      cursor: help;
+    }
+  }
 }
 
 .players {

@@ -7,6 +7,7 @@ import { addLocation, archiveLocation, bankMoves, bankOp, getBank, renameLocatio
 import { interactions } from './interactions.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
 import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
+import { addPlayer, addPlayerNote, approvePlayer, editPlayer, listPlayers, playerHistory, removePlayer, removePlayerNote } from './players.ts';
 import { pulse } from './pulse.ts';
 import { addRequest, cancelRequest, decideRequest, listRequests } from './requests.ts';
 import { endTimer, shareTimer, timerOp, updateTimer } from './timers.ts';
@@ -181,6 +182,20 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
     if (!a && m === 'POST') return json(await addRequest(ctx, me, await bodyJson(req)), 201);
     if (a && b === 'cancel' && m === 'POST') return json(await cancelRequest(ctx, me, a));
     if (a && b === 'decide' && m === 'POST') return json(await decideRequest(ctx, me, a, await bodyJson(req)));
+  }
+
+  if (what === 'players') {
+    if (!a && m === 'GET') return json(await listPlayers(ctx, me));
+    if (!a && m === 'POST') return json(await addPlayer(ctx, me, await bodyJson(req)), 201);
+    if (a && !b && m === 'PATCH') return json(await editPlayer(ctx, me, a, await bodyJson(req)));
+    if (a && !b && m === 'DELETE') {
+      await removePlayer(ctx, me, a);
+      return json({ ok: true });
+    }
+    if (a && b === 'approve' && m === 'POST') return json(await approvePlayer(ctx, me, a, await bodyJson(req)));
+    if (a && b === 'notes' && m === 'POST') return json(await addPlayerNote(ctx, me, a, await bodyJson(req)), 201);
+    if (a && b === 'drop-note' && m === 'POST') return json(await removePlayerNote(ctx, me, a, await bodyJson(req)));
+    if (a && b === 'history' && m === 'GET') return json(await playerHistory(ctx, me, a));
   }
 
   if (what === 'notes') {

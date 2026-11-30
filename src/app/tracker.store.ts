@@ -111,7 +111,7 @@ export const WIKI_PANEL_ID = 'wiki';
 export const WIKI_MIN = { w: 16, h: 14 };
 
 /** The guild panels: their ids, and the smallest they can be resized to. */
-export const GUILD_PANELS: readonly GuildPanelKind[] = ['sales', 'bank', 'crafters', 'requests', 'notes'];
+export const GUILD_PANELS: readonly GuildPanelKind[] = ['sales', 'bank', 'crafters', 'requests', 'notes', 'players'];
 export const guildPanelId = (kind: GuildPanelKind): string => `guild:${kind}`;
 export const GUILD_MIN = { w: 18, h: 16 };
 /** A shared timer's panel id, and the smallest it can be. */
@@ -315,7 +315,7 @@ function normalizeWikiPanel(raw: any): WikiPanel {
 
 function defaultGuildPanels(): Record<GuildPanelKind, GuildPanel> {
   const panel = (kind: GuildPanelKind, shown = false): GuildPanel => ({ kind, shown, ...PANEL_SIZE.guild, ...UNPLACED });
-  return { sales: panel('sales', true), bank: panel('bank'), crafters: panel('crafters'), requests: panel('requests'), notes: panel('notes') };
+  return { sales: panel('sales', true), bank: panel('bank'), crafters: panel('crafters'), requests: panel('requests'), notes: panel('notes'), players: { ...panel('players'), w: 32 } }; // wide enough for both lists side by side
 }
 
 function normalizeGuildPanels(raw: any): Record<GuildPanelKind, GuildPanel> {
@@ -941,7 +941,7 @@ export class TrackerStore {
   readonly gearPanel = signal<GearPanel>(defaultGearPanel());
   readonly guildPanels = signal<Record<GuildPanelKind, GuildPanel>>(defaultGuildPanels());
   /** Which guild panels you may see right now (set by GuildService; none when signed out). Not saved. */
-  readonly guildAccess = signal<Record<GuildPanelKind, boolean>>({ sales: false, bank: false, crafters: false, requests: false, notes: false });
+  readonly guildAccess = signal<Record<GuildPanelKind, boolean>>({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false });
   /** Timers others in your guild share, put on your board; and whether you may see them right now (not saved). */
   readonly guildTimers = signal<GuildTimerPanel[]>([]);
   readonly guildTimersOn = signal(false);

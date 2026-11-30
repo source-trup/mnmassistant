@@ -1,0 +1,251 @@
+/* Naughty & Nice: each list in its own color, and entries nobody has reviewed visibly tentative. */
+.card {
+  --list: var(--border);
+}
+[data-list='naughty'] {
+  --list: var(--done);
+}
+[data-list='nice'] {
+  --list: var(--named);
+}
+
+.seg button[data-list].on {
+  color: var(--text);
+  background: color-mix(in srgb, var(--list) 24%, transparent);
+}
+.views {
+  max-width: 100%;
+
+  button {
+    white-space: nowrap;
+    padding: 3px 8px;
+  }
+  b {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+  }
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--list) 55%, transparent);
+  border-radius: 6px;
+  font-size: 0.82rem;
+  background: color-mix(in srgb, var(--list) 16%, transparent);
+
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  button {
+    padding: 1px 9px;
+    font-size: 0.8rem;
+  }
+}
+
+.lists {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+  container-type: inline-size;
+
+  > .empty {
+    margin: 0;
+  }
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+/* Wide enough: side by side. */
+@container (min-width: 480px) {
+  .cols:not(.one) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  h4 {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    padding: 2px 2px 3px;
+    border-bottom: 1px solid color-mix(in srgb, var(--list) 55%, transparent);
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+    color: var(--bone);
+  }
+  .n {
+    margin-left: auto;
+    font-size: 0.74rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .empty {
+    margin: 0;
+  }
+}
+
+.player {
+  padding: 4px 6px 5px 9px;
+  border-left: 3px solid var(--list);
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(to right, color-mix(in srgb, var(--list) 11%, transparent), transparent 75%);
+
+  &.pending {
+    border-left-style: dashed;
+    background: none;
+  }
+  &:hover,
+  &.opened {
+    background: linear-gradient(to right, color-mix(in srgb, var(--list) 17%, transparent), transparent 85%);
+  }
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.who {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  font-weight: 600;
+  color: var(--bone);
+}
+.gap {
+  flex: 1;
+}
+.pill {
+  flex: none;
+  padding: 0 7px;
+  border: 1px dashed color-mix(in srgb, var(--muted) 75%, transparent);
+  border-radius: 9px;
+  font-size: 0.7rem;
+  line-height: 15px;
+  color: var(--muted);
+  cursor: help;
+}
+.talk {
+  flex: none;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.ok {
+  flex: none;
+  padding: 0 8px;
+  font-size: 0.76rem;
+  line-height: 18px;
+  color: #7fe0a0;
+  border-color: color-mix(in srgb, #7fe0a0 50%, transparent);
+  background: color-mix(in srgb, #7fe0a0 12%, transparent);
+}
+.chev {
+  font-size: 1rem;
+  line-height: 1;
+  font-weight: 400;
+  color: var(--muted);
+}
+.why {
+  margin: 1px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.meta {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.state {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #7fe0a0;
+
+  &.wait {
+    color: var(--muted);
+    font-style: italic;
+  }
+}
+.said {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  small {
+    color: var(--muted);
+  }
+  .icon {
+    flex: none;
+    font-size: 0.7rem;
+    padding: 0 4px;
+  }
+}
+.say {
+  display: flex;
+  gap: 4px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 1px 6px;
+    font-size: 0.8rem;
+  }
+  button {
+    padding: 1px 9px;
+    font-size: 0.78rem;
+  }
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  .icon {
+    font-size: 0.78rem;
+    padding: 1px 5px;
+
+    &.on {
+      color: var(--spirit);
+    }
+  }
+}
+.theirs {
+  padding: 4px 8px;
+  border-left: 2px solid var(--paused);
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
