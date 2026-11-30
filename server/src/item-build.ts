@@ -2,7 +2,7 @@
  * Makes the item list from MnMdb's and Worth the Camp's files (scripts/update-items.ts). Not part of the Worker: parsing
  * megabytes doesn't fit in its time.
  */
-import { LIMITS } from '../../src/app/guild/shared/types.ts';
+import { LIMITS, type KnownRecipe } from '../../src/app/guild/shared/types.ts';
 import { codesText } from '../../src/app/prices/mnmdb-text.ts';
 import { keyOf } from './http.ts';
 import { wordStarts } from './item-names.ts';
@@ -56,6 +56,7 @@ interface Facts {
   drops: { name: string; zone: string }[];
   zones: string[];
   crafted: string;
+  recipes: KnownRecipe[];
   url: string;
 }
 
@@ -108,7 +109,7 @@ function describe(name: string, w: any, m: any): { label: string; card: ItemCard
   const resists = stat(STATS.filter((s) => s.startsWith('sv_')));
   const slot = [...new Set(f.slots.map((s) => SLOT_LABEL[s] ?? title(s)))].join(', ');
   const weapon = f.dmg > 0 && f.delay > 0;
-  const worthShowing = slot || weapon || headline.length || attributes.length || resists.length || f.effect || f.drops.length || f.zones.length || f.crafted;
+  const worthShowing = slot || weapon || headline.length || attributes.length || resists.length || f.effect || f.drops.length || f.zones.length || f.crafted || f.recipes.length;
   if (!worthShowing) return { label: '', card: null };
 
   const extras = f.extras;
@@ -124,6 +125,7 @@ function describe(name: string, w: any, m: any): { label: string; card: ItemCard
     ...(f.drops.length > DROPS_SHOWN ? { more: f.drops.length - DROPS_SHOWN } : {}),
     ...(f.zones.length ? { zones: f.zones.slice(0, 6) } : {}),
     ...(f.crafted ? { crafted: f.crafted } : {}),
+    ...(f.recipes.length ? { recipes: f.recipes } : {}),
     ...(f.url ? { url: f.url } : {}),
     from: a && usedB ? 'both' : a ? 'wtc' : 'mnmdb',
   };
@@ -160,6 +162,19 @@ function fromWtc(i: any): Facts {
     drops: [...drops.values()],
     zones: [...zones],
     crafted: str(i.crafted),
+    recipes: list(i.recipes)
+      .map((r) => ({
+        skill: str(r?.skill),
+        trivial: /^\d{1,4}$/.test(str(r?.trivial)) ? Number(r.trivial) : null,
+        station: str(r?.station),
+        makes: Math.max(1, Math.floor(num(r?.yield_min)) || 1),
+        items: list(r?.ingredients)
+          .map((g) => ({ name: str(g?.name).slice(0, LIMITS.item), qty: Math.max(1, Math.floor(num(g?.qty)) || 1), ...(g?.alternative === true ? { alternative: true } : {}) }))
+          .filter((g) => g.name)
+          .slice(0, LIMITS.recipe),
+      }))
+      .filter((r) => r.items.length)
+      .slice(0, 3),
     url: /^https:\/\/worththecamp\.com\/item\/[\w%.-]+$/.test(str(i.url)) ? i.url : '',
   };
 }
@@ -193,6 +208,7 @@ function fromMnmdb(name: string, i: any): Facts {
     drops: list(i.from).map(str).filter(Boolean).map((n) => ({ name: n, zone: '' })),
     zones: list(i.zones).map(str).filter(Boolean),
     crafted: list(i.tradeskills).map(str).filter(Boolean).join(', '),
+    recipes: [],
     url: `https://mnm-db.com/#/item/${encodeURIComponent(name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''))}`,
   };
 }

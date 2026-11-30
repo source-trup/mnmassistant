@@ -11,6 +11,9 @@
     @if (timer()?.repeat) {
       <span class="tag" title="Repeats automatically">↻</span>
     }
+    @if (timer(); as t) {
+      <app-share-timer [timer]="t" />
+    }
     <button class="icon" (click)="openHistory()" title="Camp history & loot">📜</button>
     <button
       class="icon pop"

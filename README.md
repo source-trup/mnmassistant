@@ -468,7 +468,17 @@ when open). Everyone else's app is unchanged.
 | Panel | What it does |
 | --- | --- |
 | **🤝 Guild Sales** | Members' sales and purchases: item, how many, total price, who, and optionally the character, the other person, the date and a note. **＋ Enter** adds yours; **Undo** takes back one you entered. Filter by item, sold or bought, and member; the totals cover everything that matches. Officers can also edit, remove and restore, see what was changed (📜), and enter sales for others. |
-| **🏦 Guild Bank** | What the bank holds and where, and a permanent **History** of every change. Officers add, take out, move and correct items, and manage **Locations**. |
+| **🏦 Guild Bank** | What the bank holds and where, and a permanent **History** of every change. Officers add, take out, move and correct items, and manage **Locations**. Others can **Request** an item. |
+| **🙋 Bank Requests** | Ask for something from the bank; take it back any time before it's answered. You see your own requests. Officers see everyone's (the number in the guild menu is how many are waiting) and approve or decline with a reply; approving can take the items out of the bank at the same time, recorded like any withdrawal. |
+| **⚒️ Guild Crafters** | Members' crafting characters: skills and levels, things they make, and the materials. ★ featured items always show; **All** opens the rest. Click a skill to see everyone who has it, best first, or search for an item. **☑ List** makes a checklist of the materials on your board. You keep your own characters (recipes the item databases know fill themselves in); officers can keep anyone's, and enter someone who isn't signed up. |
+| **📜 Guild Notes** | Notes everyone can read and edit, and notes only the leaders can see. Every save is kept in **History**. If someone saves while you're writing, you see theirs and choose; nothing is lost. |
+
+**Shared timers.** Signed in, your Timers and Named / PH timers have a **👥** button: **Share with** your guild puts the timer in
+everyone's guild menu, and **Others can control it** (on to start with) lets them start, pause and adjust it and log kills. What
+they do shows on yours within a few seconds, and kills they log go into your kill history, so the respawn estimate and drop
+odds use them too; your earlier history isn't shared. Unticked, others can only watch. Anyone can put a shared timer on their
+board from the guild menu, where it alerts them like their own. It stays shared while your computer is off, until you untick it
+or delete the timer, or an officer stops it. Everyone's countdown agrees, even if their computer's clock doesn't.
 
 A guild can have its own look: colors and a mascot on its panels and menu, while the rest of the app keeps your theme.
 The mascot keeps still until you use the panel, and always if your computer is set to show less motion. Looks are in
@@ -477,7 +487,7 @@ The mascot keeps still until you use the panel, and always if your computer is s
 Prices need units (`2g 35s`), because a bare number could mean anything. The same things can be done from Discord with
 **/sale** and **/bank**.
 
-What you enter in these panels is stored on the guild's server and shown to its members. With it goes your Discord id,
+What you enter in these panels, and timers you share, are stored on the guild's server and shown to its members. With it goes your Discord id,
 your name in the guild's Discord and your roles there, which decide what you may do. It isn't kept in this browser
 or in layout files; only your sign-in is (for 7 days, or until **Sign out**). The server's code and setup are in
 [server/](server/README.md).

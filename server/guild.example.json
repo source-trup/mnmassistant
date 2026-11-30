@@ -3,7 +3,7 @@
   "name": "Demo Guild",
   "discordServerId": "demo-server",
   "roles": [
-    { "id": "role-council", "rank": "officer", "note": "Council" },
+    { "id": "role-council", "rank": "leader", "note": "Council" },
     { "id": "role-captain", "rank": "officer", "note": "Captain" },
     { "id": "role-veteran", "rank": "member", "note": "Veteran" },
     { "id": "role-member", "rank": "member", "note": "Member" }

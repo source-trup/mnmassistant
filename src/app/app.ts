@@ -22,9 +22,15 @@ import { WikiCard } from './community-wiki/wiki-card';
 import { WishlistCard } from './wishlist/wishlist-card';
 import { GearCard } from './gear/gear-card';
 import { GuildBankCard } from './guild/guild-bank-card';
+import { GuildCraftersCard } from './guild/guild-crafters-card';
+import { GuildNotesCard } from './guild/guild-notes-card';
+import { GuildRequestsCard } from './guild/guild-requests-card';
+import { GuildTimerCard } from './guild/guild-timer-card';
+import { GuildTimers, type GuildTimerView } from './guild/guild-timers.service';
 import { GuildMascot } from './guild/guild-mascot';
 import { GuildSalesCard } from './guild/guild-sales-card';
 import { GuildService, PRETEND_RANKS } from './guild/guild.service';
+import type { GuildArt } from './guild/guild-style';
 import { QuickGuide } from './quick-guide/quick-guide';
 import { FitHeader } from './fit-header';
 import { HeaderClock } from './game-clock/header-clock';
@@ -109,7 +115,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -119,6 +125,7 @@ export class App {
   protected readonly popout = inject(PopoutService);
   protected readonly analytics = inject(Analytics);
   protected readonly guild = inject(GuildService);
+  protected readonly guildTimers = inject(GuildTimers);
   protected readonly pretendRanks = PRETEND_RANKS;
   private readonly board = viewChild.required<ElementRef<HTMLElement>>('board');
 
@@ -167,14 +174,31 @@ export class App {
     const s = this.store;
     const access = s.guildAccess();
     const panels = s.guildPanels();
-    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: kind, icon, label, hint, shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
+    const tool = (kind: GuildPanelKind, icon: string, label: string, hint: string) => ({ kind, art: (kind === 'crafters' ? 'crafting' : kind) as GuildArt, icon, label, hint, badge: 0, shown: panels[kind].shown, toggle: () => s.toggleGuildPanel(kind) });
     return [
       tool('sales', '🤝', 'Guild Sales', "Members' sales and purchases"),
       tool('bank', '🏦', 'Guild Bank', 'What it holds, where, and its history'),
+      { ...tool('requests', '🙋', 'Bank Requests', this.guild.can('requests.manage') ? 'Answer what members ask for' : 'Ask for something from the bank'), badge: this.guild.openRequests() },
+      tool('crafters', '⚒️', 'Guild Crafters', 'Who can make what, and how'),
+      tool('notes', '📜', 'Guild Notes', 'Notes you keep together'),
     ].filter((t) => access[t.kind]);
   });
   protected readonly guildToolNames = computed(() => this.guildTools().map((t) => t.label).join(', '));
-  protected readonly guildPanelOpen = computed(() => this.guildTools().some((t) => t.shown));
+  protected readonly guildPanelOpen = computed(() => this.guildTools().some((t) => t.shown) || (this.store.guildTimersOn() && this.store.guildTimers().length > 0));
+  /** Shared timers in the guild's menu: where each is now, and whether it's on your board. */
+  protected readonly sharedTimers = computed(() => {
+    const now = this.store.now();
+    const board = new Set(this.store.guildTimers().map((p) => p.id));
+    return this.guildTimers.all().map((t) => ({ ...t, shown: !!t.localId || board.has(t.id), state: this.timerState(t, now) }));
+  });
+
+  private timerState(t: GuildTimerView, now: number): string {
+    if (t.pausedMs !== null) return `paused at ${formatDuration(t.pausedMs)}`;
+    const end = this.guildTimers.endsAt(t, now);
+    if (end === null) return 'not started';
+    return end <= now ? 'READY' : formatDuration(end - now);
+  }
+
   protected readonly guildMenuOpen = signal(false);
 
   protected onGuildMenuToggle(e: Event): void {

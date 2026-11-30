@@ -11,6 +11,7 @@
     @if (timer().repeat) {
       <span class="tag" title="Repeats automatically">↻</span>
     }
+    <app-share-timer [timer]="timer()" />
     <button
       class="icon pop"
       (click)="popout.toggle(timer().id)"

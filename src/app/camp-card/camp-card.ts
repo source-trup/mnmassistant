@@ -4,6 +4,7 @@ import { CampHistory } from '../counter-card/camp-history';
 import { NamedPhCounter, TimerStatus } from '../models';
 import { NameInput } from '../name-input';
 import { PanelTitle } from '../panel-title';
+import { ShareTimer } from '../guild/share-timer';
 import { PopoutService } from '../popout/popout.service';
 import { RespawnInfo } from '../timer-card/respawn-info';
 import { TimerFace, timerStatus, inWarning } from '../timer-card/timer-face';
@@ -16,7 +17,7 @@ import { TrackerStore } from '../tracker.store';
  */
 @Component({
   selector: 'app-camp-card',
-  imports: [PanelTitle, NameInput, TimerFace, RespawnInfo, CampHistory],
+  imports: [PanelTitle, NameInput, TimerFace, RespawnInfo, CampHistory, ShareTimer],
   templateUrl: './camp-card.html',
   styleUrl: './camp-card.scss',
 })

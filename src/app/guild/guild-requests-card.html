@@ -1,0 +1,138 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="requests" [size]="26" />
+    <span class="name">@if (!guild.style()) {🙋 }Bank Requests</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <button class="icon" (click)="store.toggleGuildPanel('requests')" title="Hide (show it again from the guild menu)">✕</button>
+  </div>
+
+  <div class="filters">
+    <div class="seg" role="group" aria-label="Which requests">
+      <button [class.on]="view() === 'open'" [attr.aria-pressed]="view() === 'open'" (click)="view.set('open')">Open{{ openCount() ? ' · ' + openCount() : '' }}</button>
+      <button [class.on]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">All</button>
+    </div>
+    <span class="spacer"></span>
+    <button class="primary" (click)="form() ? form.set(null) : openForm()" [title]="form() ? 'Close the form' : 'Ask for something from the guild bank'">{{ form() ? '✕' : '＋ Request' }}</button>
+  </div>
+
+  @if (form(); as f) {
+    <form class="entry" (submit)="$event.preventDefault(); save()" aria-label="Request">
+      <div class="line">
+        <label class="qty">
+          <span>How many</span>
+          <input inputmode="numeric" [value]="f.count" (input)="set('count', $any($event.target).value)" />
+        </label>
+        <label class="grow">
+          <span>Item</span>
+          <input list="guild-request-items" [attr.maxlength]="LIMITS.item" [value]="f.item" (input)="set('item', $any($event.target).value)" autocomplete="off" spellcheck="false" />
+        </label>
+        <datalist id="guild-request-items">
+          @for (n of suggestions(); track n) {
+            <option [value]="n"></option>
+          }
+        </datalist>
+        @if (f.item.trim()) {
+          <span class="hint">{{ inBank(f.item.trim()) }} in the bank</span>
+        }
+      </div>
+      <label class="line-label">
+        <span>Note</span>
+        <input placeholder="Optional: what it's for" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
+      </label>
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="line end">
+        <button type="button" (click)="form.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">Request</button>
+      </div>
+    </form>
+  }
+
+  @if (error()) {
+    <p class="problem" role="alert">{{ error() }}</p>
+  }
+
+  <ul class="rows">
+    @for (r of shown(); track r.id) {
+      <li class="row">
+        <div class="main">
+          <span class="tag" [attr.data-kind]="r.status">{{ { open: 'Open', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled' }[r.status] }}</span>
+          <span class="what"><b>{{ r.count }}×</b> {{ r.item }}</span>
+          @if (r.status === 'open' && bank()) {
+            <span class="hint" title="How many the bank has">{{ inBank(r.item) }} in bank</span>
+          }
+        </div>
+        <div class="sub">
+          <span class="by">{{ when(r.createdAt) }} · {{ r.member.name }}@if (r.note) { · {{ r.note }}}</span>
+          <span class="acts">
+            @if (r.status === 'open') {
+              @if (canDecide()) {
+                <button class="icon" (click)="openAnswer(r, 'approved')" [disabled]="busy()">Approve</button>
+                <button class="icon" (click)="openAnswer(r, 'declined')" [disabled]="busy()">Decline</button>
+              }
+              @if (r.member.id === myId()) {
+                <button class="icon" (click)="cancel(r)" [disabled]="busy()" title="Take back your request">Cancel</button>
+              }
+            }
+          </span>
+        </div>
+        @if (r.decidedBy && r.status !== 'cancelled') {
+          <div class="sub"><span class="by">{{ r.status === 'approved' ? 'Approved' : 'Declined' }} by {{ r.decidedBy }} {{ day(r.decidedAt!) }}@if (r.reply) { · “{{ r.reply }}”}</span></div>
+        }
+        @if (answer(); as a) {
+          @if (a.id === r.id) {
+            <form class="entry" (submit)="$event.preventDefault(); sendAnswer()" [attr.aria-label]="a.decision === 'approved' ? 'Approve' : 'Decline'">
+              @if (a.decision === 'approved') {
+                <div class="line">
+                  <label class="grow">
+                    <span>Take it out of the bank</span>
+                    <select (change)="setAnswer('locationId', $any($event.target).value)">
+                      @for (p of places(r.item); track p.id) {
+                        <option [value]="p.id" [selected]="a.locationId === p.id">From {{ p.name }} ({{ p.count }} there)</option>
+                      }
+                      <option value="" [selected]="!a.locationId">Don't record a withdrawal</option>
+                    </select>
+                  </label>
+                  @if (a.locationId) {
+                    <label class="qty">
+                      <span>How many</span>
+                      <input inputmode="numeric" [value]="a.count" (input)="setAnswer('count', $any($event.target).value)" />
+                    </label>
+                  }
+                </div>
+              }
+              <label class="line-label">
+                <span>Reply</span>
+                <input placeholder="Optional" [attr.maxlength]="LIMITS.note" [value]="a.reply" (input)="setAnswer('reply', $any($event.target).value)" autocomplete="off" />
+              </label>
+              @if (formError()) {
+                <p class="problem" role="alert">{{ formError() }}</p>
+              }
+              <div class="line end">
+                <button type="button" (click)="answer.set(null)">Cancel</button>
+                <button type="submit" class="primary" [disabled]="busy()">{{ a.decision === 'approved' ? 'Approve' : 'Decline' }}</button>
+              </div>
+            </form>
+          }
+        }
+      </li>
+    } @empty {
+      <li class="empty">
+        @if (!requests()) {
+          {{ error() ? '' : 'Loading…' }}
+        } @else {
+          <app-guild-mascot class="big" art="requests" [size]="96" />
+          {{ view() === 'open' ? 'No open requests.' : 'No requests yet.' }} Use ＋ Request to ask for something from the bank.
+        }
+      </li>
+    }
+  </ul>
+
+  <app-guild-mascot class="corner" art="requests" [size]="72" />
+  <div class="foot">
+    <span>{{ canDecide() ? "Everyone's requests" : 'Your requests' }}</span>
+    <span class="flash" aria-live="polite">{{ flash() }}</span>
+  </div>
+</div>

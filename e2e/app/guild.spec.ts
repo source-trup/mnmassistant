@@ -1,43 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, guildTool, openGuildTool, savedState, test, toolButton } from '../support/fixtures';
-import { TestServer } from '../../server/test/support';
-
-/** The real guild server's code, answering the app in place of the one on the internet. */
-const API = 'http://localhost:8787';
-
-/** Playwright can't intercept where a redirect leads, so each one is handed over as a page that goes there itself. */
-const goTo = (url: string) => ({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(url)})</script>` });
-
-async function withServer(page: Page, server: TestServer): Promise<void> {
-  server.now = Date.now();
-  await page.route(`${API}/**`, async (route) => {
-    const r = route.request();
-    const res = await server.send(r.method(), r.url().slice(API.length), {
-      host: API,
-      body: r.postData() ?? undefined,
-      headers: Object.fromEntries(Object.entries(await r.allHeaders()).filter(([k]) => ['authorization', 'origin', 'content-type'].includes(k))),
-    });
-    const to = res.headers.get('location');
-    if (to) return route.fulfill(goTo(to));
-    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) });
-  });
-}
-
-const newServer = (more = {}) => new TestServer({ APP_URL: 'http://localhost:4300/', ALLOWED_ORIGINS: 'http://localhost:4300', ...more });
-
-/** A server where the pretend sign-in works, with the demo guild's role names. */
-function pretendServer(): TestServer {
-  const s = newServer({ DEV_LOGIN: '1' });
-  for (const r of ['council', 'captain', 'veteran', 'member']) s.d1.db.exec(`UPDATE guild_permissions SET role_id = 'role-${r}' WHERE role_id = '${r}'`);
-  return s;
-}
-
-async function signInAs(page: Page, rank: string): Promise<void> {
-  await page.goto('/?guild=local');
-  await page.getByTitle('Menu', { exact: true }).click();
-  await page.getByRole('button', { name: `Pretend to be ${rank}` }).click();
-  await expect(page.locator('.guild-btn')).toBeVisible();
-}
+import { API, goTo, newServer, pretendServer, signInAs, withServer } from '../support/guild';
 
 const sales = (page: Page) => page.locator('app-guild-sales-card');
 const bank = (page: Page) => page.locator('app-guild-bank-card');
@@ -119,7 +82,7 @@ test.describe('guild: Discord sign-in', () => {
     await signIn(page);
     await expect(sales(page)).toBeVisible();
     server.discord.set('1', null);
-    server.now += 10 * 60_000;
+    server.skew += 10 * 60_000;
     await sales(page).getByTitle('Refresh').click();
     await expect(sales(page)).toHaveCount(0);
     await expect(page.locator('nav.tools')).not.toContainText('Guild');
@@ -312,7 +275,7 @@ test.describe('the guild menu', () => {
     await expect(menu).not.toBeVisible();
     await button.click();
     await expect(menu.locator('.menu-title')).toHaveText('Demo Guild');
-    await expect(menu.locator('.nm')).toHaveText(['Guild Sales', 'Guild Bank']);
+    await expect(menu.locator('.nm')).toHaveText(['Guild Sales', 'Guild Bank', 'Bank Requests', 'Guild Crafters', 'Guild Notes']);
     await expect(guildTool(page, 'Guild Sales')).toHaveAttribute('aria-pressed', 'true');
     await expect(guildTool(page, 'Guild Bank')).toHaveAttribute('aria-pressed', 'false');
     // Under its button, and the tooltip is out of the way.

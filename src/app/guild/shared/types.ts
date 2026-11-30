@@ -1,14 +1,39 @@
 /** What the guild server (server/) sends and accepts. Shared by the app and the server, so they can't drift apart. */
 
-export type Permission = 'sales.view' | 'sales.add' | 'sales.edit' | 'bank.view' | 'bank.edit';
-export const PERMISSIONS: readonly Permission[] = ['sales.view', 'sales.add', 'sales.edit', 'bank.view', 'bank.edit'];
+export const PERMISSIONS = [
+  'sales.view',
+  'sales.add',
+  /** Change anyone's, remove, restore, enter for others. */
+  'sales.edit',
+  'bank.view',
+  'bank.edit',
+  /** See, share and work shared timers. */
+  'timers.use',
+  /** Stop sharing anyone's. */
+  'timers.manage',
+  'crafters.view',
+  /** Your own characters. */
+  'crafters.edit',
+  /** Anyone's. */
+  'crafters.manage',
+  'requests.add',
+  /** See everyone's, approve and decline. */
+  'requests.manage',
+  /** Read and write the guild's notes. */
+  'notes.edit',
+  /** Remove anyone's notes. */
+  'notes.manage',
+  /** Read and write the leaders' notes. */
+  'notes.leaders',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
 
 export type SaleKind = 'sold' | 'bought';
 export type BankAction = 'add' | 'remove' | 'move' | 'set';
 export type Source = 'web' | 'discord';
 
 /** Longest text accepted in each field, and the biggest counts. */
-export const LIMITS = { item: 80, location: 60, person: 60, note: 300, quantity: 1_000_000 } as const;
+export const LIMITS = { item: 80, location: 60, person: 60, note: 300, quantity: 1_000_000, noteTitle: 80, noteBody: 20_000, timerMs: 7 * 24 * 3_600_000, skills: 20, craftItems: 80, recipe: 12 } as const;
 
 export interface Me {
   /** Your Discord account's name. */
@@ -123,4 +148,139 @@ export interface BankMovesPage {
 export interface ApiError {
   error: string;
   message: string;
+}
+
+// ---------- checking in ----------
+
+export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes';
+
+/** The answer to "anything new?", asked every little while. */
+export interface Pulse {
+  /** The server's clock, so shared countdowns agree whatever each computer's says. */
+  now: number;
+  memberName: string;
+  permissions: Permission[];
+  /** Goes up whenever that part of the guild's data changes. */
+  revs: Partial<Record<GuildArea, number>>;
+  timers: SharedTimer[];
+  /** Open bank requests: everyone's for those who decide them, otherwise your own. */
+  openRequests: number;
+}
+
+// ---------- shared timers ----------
+
+export type SharedTimerKind = 'timer' | 'camp';
+
+/** Where a countdown is, in the server's time. */
+export interface TimerState {
+  name: string;
+  durationMs: number;
+  endsAt: number | null;
+  pausedMs: number | null;
+  repeat: boolean;
+  warnMs: number | null;
+  ph: number;
+  named: number;
+  phSince: number;
+}
+
+export interface SharedTimer extends TimerState {
+  id: string;
+  kind: SharedTimerKind;
+  owner: { id: string; name: string };
+  /** Anyone may work it; otherwise only its owner. */
+  open: boolean;
+  version: number;
+  updatedAt: number;
+  updatedBy: string;
+  /** Kills others pressed, newest last (for its owner's kill log). Only sent to the owner. */
+  kills?: { id: number; type: 'ph' | 'named'; at: number }[];
+}
+
+export type TimerOp =
+  | { op: 'start' | 'pause' | 'resume' | 'reset' }
+  /** Nudge the time left. */
+  | { op: 'adjust'; ms: number }
+  /** Set the time left. */
+  | { op: 'left'; ms: number }
+  | { op: 'ph' | 'named'; requestId: string };
+
+// ---------- crafters ----------
+
+export interface CraftSkill {
+  skill: string;
+  level: number;
+}
+
+export interface CraftItem {
+  item: string;
+  featured: boolean;
+  note: string;
+  skill: string;
+  trivial: number | null;
+  recipe: { text: string; qty: number }[];
+}
+
+export interface Crafter {
+  id: string;
+  /** Whose character it is; null for someone an officer entered who isn't signed up. */
+  member: { id: string; name: string } | null;
+  name: string;
+  note: string;
+  skills: CraftSkill[];
+  items: CraftItem[];
+  version: number;
+  updatedAt: number;
+}
+
+/** What the item databases know about making an item. */
+export interface KnownRecipe {
+  skill: string;
+  trivial: number | null;
+  station: string;
+  makes: number;
+  items: { name: string; qty: number; alternative?: boolean }[];
+}
+
+// ---------- bank requests ----------
+
+export type RequestStatus = 'open' | 'approved' | 'declined' | 'cancelled';
+
+export interface BankRequest {
+  id: string;
+  item: string;
+  count: number;
+  note: string;
+  member: { id: string; name: string };
+  status: RequestStatus;
+  reply: string;
+  createdAt: number;
+  decidedAt: number | null;
+  decidedBy: string;
+}
+
+// ---------- notes ----------
+
+export type NoteScope = 'all' | 'leaders';
+
+export interface GuildNoteInfo {
+  id: string;
+  scope: NoteScope;
+  title: string;
+  version: number;
+  createdBy: { id: string; name: string };
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export interface GuildNote extends GuildNoteInfo {
+  body: string;
+}
+
+export interface GuildNoteVersion {
+  version: number;
+  title: string;
+  body: string;
+  by: string;
+  at: number;
 }

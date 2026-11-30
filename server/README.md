@@ -3,10 +3,11 @@
 A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
 The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
 
-| Rank | Sales | Bank |
-| --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations |
+| Rank | Sales | Bank | Timers | Crafters | Requests | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's |
+| `leader` | as officer | as officer | as officer | as officer | as officer | also the leaders' notes |
 
 ## Try it on your own computer
 
@@ -102,6 +103,23 @@ Item data is adapted from the
 [Monsters and Memories Wiki](https://monstersandmemories.miraheze.org/) through
 [Worth the Camp](https://worththecamp.com/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and from
 [MnMdb](https://mnm-db.com/) ([MIT](https://github.com/Boisteroux/mnm-tools/blob/main/LICENSE)).
+
+## Discord alerts
+
+Optional, through channel webhooks, so the app needs no permissions in the server. Someone with **Manage Webhooks** makes one
+(channel → **Edit Channel → Integrations → Webhooks**) and copies its address. The address is a secret: anyone who has it can
+post there. Add it in Cloudflare, with the guild's id in capitals (dashes become `_`):
+
+```sh
+npx wrangler secret put WEBHOOK_REQUESTS_DARKNESS
+npx wrangler secret put WEBHOOK_FEED_DARKNESS
+```
+
+- **`WEBHOOK_REQUESTS_…`**: each new bank request, mentioning the roles that answer them. For the mention to notify people,
+  the roles must allow being mentioned, or the channel must be one they follow.
+- **`WEBHOOK_FEED_…`**: what goes in and out of the bank, and answers to requests.
+
+Without one, that alert is simply off. Posts mention nobody but those roles, whatever anyone types.
 
 ## Backups
 

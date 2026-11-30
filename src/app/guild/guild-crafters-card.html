@@ -1,0 +1,172 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="crafting" [size]="26" />
+    <span class="name">@if (!guild.style()) {⚒️ }Guild Crafters</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <button class="icon" (click)="store.toggleGuildPanel('crafters')" title="Hide (show it again from the guild menu)">✕</button>
+  </div>
+
+  @if (form(); as f) {
+    <form class="entry tall" (submit)="$event.preventDefault(); save()" aria-label="Crafter">
+      <div class="line">
+        <label class="grow">
+          <span>Character</span>
+          <input [attr.maxlength]="LIMITS.person" [value]="f.name" (input)="set('name', $any($event.target).value)" autocomplete="off" />
+        </label>
+        @if (canManage()) {
+          <label class="grow">
+            <span>Member</span>
+            <select (change)="set('memberId', $any($event.target).value)">
+              <option value="" [selected]="!f.memberId">Nobody here yet</option>
+              @for (m of members(); track m.id) {
+                <option [value]="m.id" [selected]="f.memberId === m.id">{{ m.name }}{{ m.id === myId() ? ' (you)' : '' }}</option>
+              }
+            </select>
+          </label>
+        }
+      </div>
+      <label class="line-label">
+        <span>Note</span>
+        <input placeholder="Optional: prices, when you're on…" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
+      </label>
+
+      <div class="group-title">Skills</div>
+      <datalist id="guild-craft-skills">
+        @for (s of SKILLS; track s) {
+          <option [value]="s"></option>
+        }
+      </datalist>
+      @for (s of f.skills; track s.key) {
+        <div class="line">
+          <label class="grow">
+            <input list="guild-craft-skills" placeholder="Skill" aria-label="Skill" maxlength="40" [value]="s.skill" (input)="setSkill(s.key, { skill: $any($event.target).value })" autocomplete="off" />
+          </label>
+          <label class="qty">
+            <input inputmode="numeric" placeholder="Level" [attr.aria-label]="(s.skill || 'Skill') + ' level'" [value]="s.level" (input)="setSkill(s.key, { level: $any($event.target).value })" />
+          </label>
+          <button type="button" class="icon" (click)="dropSkill(s.key)" [attr.aria-label]="'Remove ' + (s.skill || 'skill')" title="Remove">✕</button>
+        </div>
+      }
+      @if (f.skills.length < LIMITS.skills) {
+        <button type="button" class="add-row" (click)="addSkill()">＋ Skill</button>
+      }
+
+      <div class="group-title">Things they make</div>
+      <datalist id="guild-craft-items">
+        @for (n of typing(); track n) {
+          <option [value]="n"></option>
+        }
+      </datalist>
+      @for (i of f.items; track i.key) {
+        <div class="craft-item">
+          <div class="line">
+            <label class="grow">
+              <input list="guild-craft-items" placeholder="Item" aria-label="Item" [attr.maxlength]="LIMITS.item" [value]="i.item" (input)="setItem(i.key, { item: $any($event.target).value }); typed.set($any($event.target).value)" (change)="fillRecipe(i.key)" autocomplete="off" spellcheck="false" />
+            </label>
+            <label class="star" [title]="i.featured ? 'Featured: always shown' : 'Shown when the crafter is opened up'">
+              <input type="checkbox" [checked]="i.featured" (change)="setItem(i.key, { featured: $any($event.target).checked })" /> ★ Feature
+            </label>
+            <button type="button" class="icon" (click)="dropItem(i.key)" [attr.aria-label]="'Remove ' + (i.item || 'item')" title="Remove">✕</button>
+          </div>
+          <textarea rows="2" placeholder="Materials, one per line: 2x Copper Bar" [attr.aria-label]="'Materials for ' + (i.item || 'this item')" [value]="i.recipe" (input)="setItem(i.key, { recipe: $any($event.target).value })"></textarea>
+          <input placeholder="Note (optional)" [attr.aria-label]="'Note for ' + (i.item || 'this item')" [attr.maxlength]="LIMITS.note" [value]="i.note" (input)="setItem(i.key, { note: $any($event.target).value })" autocomplete="off" />
+        </div>
+      }
+      @if (f.items.length < LIMITS.craftItems) {
+        <button type="button" class="add-row" (click)="addItem()">＋ Item</button>
+      }
+
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="line end">
+        @if (f.editing) {
+          <button type="button" class="danger" (click)="remove(f.editing)" [disabled]="busy()">Remove</button>
+          <span class="spacer"></span>
+        }
+        <button type="button" (click)="form.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">Save</button>
+      </div>
+    </form>
+  } @else {
+    <div class="filters">
+      <input type="search" placeholder="Find an item, skill or name…" aria-label="Find an item, skill or name" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+      <select aria-label="Skill" (change)="skill.set($any($event.target).value)">
+        <option value="" [selected]="!skill()">All skills</option>
+        @for (s of known(); track s) {
+          <option [value]="s" [selected]="skill() === s">{{ s }}</option>
+        }
+      </select>
+      @if (canAdd()) {
+        <button class="primary" (click)="openForm()" title="Add a crafting character">＋ Crafter</button>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="problem" role="alert">{{ error() }}</p>
+    }
+
+    <ul class="rows">
+      @for (c of shown(); track c.id) {
+        <li class="row">
+          <div class="main">
+            <span class="what">{{ c.name }}@if (c.member && c.member.name.toLowerCase() !== c.name.toLowerCase()) {<span class="whose"> · {{ c.member.name }}</span>}</span>
+            <span class="acts">
+              @if (c.items.length > visibleItems(c).length || expanded().has(c.id)) {
+                <button class="icon" (click)="toggle(c.id)" [attr.aria-expanded]="expanded().has(c.id)">{{ expanded().has(c.id) ? 'Less ▴' : 'All ' + c.items.length + ' ▾' }}</button>
+              }
+              @if (canEdit(c)) {
+                <button class="icon" (click)="openForm(c)" title="Edit" [attr.aria-label]="'Edit ' + c.name">✎</button>
+              }
+            </span>
+          </div>
+          <div class="chips">
+            @for (s of c.skills; track s.skill) {
+              <button class="chip" [class.on]="skill() === s.skill" (click)="skill.set(skill() === s.skill ? '' : s.skill)" [title]="'Show everyone with ' + s.skill">{{ s.skill }} <b>{{ s.level }}</b></button>
+            }
+          </div>
+          @if (c.note) {
+            <div class="sub"><span class="by" [title]="c.note">{{ c.note }}</span></div>
+          }
+          @for (i of visibleItems(c); track i.item) {
+            <div class="made">
+              <div class="main">
+                <span class="what">@if (i.featured) {<span class="starred" title="Featured">★ </span>}{{ i.item }}</span>
+                @if (i.skill) {
+                  <span class="hint">{{ i.skill }}{{ i.trivial !== null ? ' ' + i.trivial : '' }}</span>
+                }
+                @if (i.recipe.length) {
+                  <button class="icon" (click)="toChecklist(i)" [attr.aria-label]="'Checklist for ' + i.item" title="Make a checklist of the materials on your board">☑ List</button>
+                }
+              </div>
+              @if (i.recipe.length) {
+                <div class="recipe">{{ recipeText(i) }}</div>
+              }
+              @if (i.note) {
+                <div class="recipe note">{{ i.note }}</div>
+              }
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="empty">
+          @if (!crafters()) {
+            {{ error() ? '' : 'Loading…' }}
+          } @else if (search() || skill()) {
+            Nobody matches.
+          } @else {
+            <app-guild-mascot class="big" art="crafting" [size]="96" />
+            No crafters yet. ＋ Crafter adds one of your characters.
+          }
+        </li>
+      }
+    </ul>
+
+    <app-guild-mascot class="corner" art="crafting" [size]="72" />
+    <div class="foot">
+      <span>{{ shown().length }} {{ shown().length === 1 ? 'crafter' : 'crafters' }}</span>
+      <span class="flash" aria-live="polite">{{ flash() }}</span>
+    </div>
+  }
+</div>

@@ -1,4 +1,5 @@
 import type { Ctx } from './env.ts';
+import type { KnownRecipe } from '../../src/app/guild/shared/types.ts';
 import { keyOf } from './http.ts';
 
 /** What's known about an item, ready to show: the lines of the app's item card. Empty parts are left out. */
@@ -17,6 +18,7 @@ export interface ItemCard {
   more?: number;
   zones?: string[];
   crafted?: string;
+  recipes?: KnownRecipe[];
   /** Its page, and whose data this is. */
   url?: string;
   from: 'wtc' | 'mnmdb' | 'both';
@@ -80,7 +82,7 @@ export function embedOf(name: string, c: ItemCard): object {
         ]
       : [],
     fact('Found in', c.zones?.join(', ')),
-    fact('Crafted', c.crafted),
+    [...fact('Crafted', c.crafted), ...fact('Materials', c.recipes?.[0]?.items.map((i) => `${i.alternative ? 'or ' : ''}${i.qty}× ${i.name}`).join(', '))],
     [`-# ${CREDIT[c.from]}`],
   ];
   const description = blocks

@@ -2,12 +2,13 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { TrackerStore } from '../tracker.store';
 import { guildApiUrl } from './guild-config';
 import { guildStyleOf, guildVars } from './guild-style';
-import type { ApiError, Me, Permission } from './shared/types';
+import type { ApiError, GuildArea, Me, Permission, Pulse, SharedTimer } from './shared/types';
 
 const TOKEN_KEY = 'mnm-assistant.guild';
 const VERIFIER_KEY = 'mnm-assistant.guild-verifier';
-/** How often open panels and your rank are refreshed while the page is in view. */
-const REFRESH_MS = 60_000;
+/** How often to ask the guild server "anything new?" while the page is in view; quicker with a shared timer on the board. */
+const PULSE_MS = 20_000;
+const FAST_PULSE_MS = 10_000;
 
 export interface PretendRank {
   name: string;
@@ -67,14 +68,29 @@ export class GuildService {
   /** Your name in the guild's Discord server. */
   readonly myName = computed(() => this.current()?.memberName || (this.me()?.name ?? ''));
   readonly memberId = computed(() => this.current()?.memberId ?? '');
-  /** Goes up whenever the open panels should look again. */
-  readonly tick = signal(0);
+
+  /** How many times each part of the guild's data has changed: panels read theirs, and reload when it moves. */
+  private readonly revs = signal<Partial<Record<GuildArea, number>>>({});
+  /** Every timer shared in the guild, in the server's time (see GuildTimers). */
+  readonly timers = signal<SharedTimer[]>([]);
+  /** Bank requests waiting: everyone's for those who decide them, otherwise your own. */
+  readonly openRequests = signal(0);
+  /** What the server's clock says, minus what this computer's does. */
+  readonly clockOffset = signal(0);
+  /** Goes up with every answered check-in. */
+  readonly pulses = signal(0);
+  /** An item someone pressed "Request" on, for the Requests panel's form. */
+  readonly requestDraft = signal<{ item: string } | null>(null);
+  /** Goes up when a shared timer is changed from here: check-ins already on their way would bring back the old one. */
+  private timerChanges = 0;
+  private nextPulse?: ReturnType<typeof setTimeout>;
 
   constructor() {
     if (!this.enabled) return;
     void this.start();
-    setInterval(() => this.refresh(), REFRESH_MS);
-    document.addEventListener('visibilitychange', () => this.refresh());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void this.pulse();
+    });
     // Signed in or out in another tab.
     window.addEventListener('storage', (e) => {
       if (e.key !== TOKEN_KEY) return;
@@ -121,11 +137,90 @@ export class GuildService {
       if (this.token() !== token) return;
       this.me.set(me);
       this.problem.set(me.guilds.length ? '' : SIGN_IN_PROBLEMS['not-member']);
-      this.store.setGuildAccess({ sales: this.can('sales.view'), bank: this.can('bank.view') });
+      this.applyAccess();
     } catch (e) {
       // A passing fault leaves what's shown alone; being signed out is handled in request().
       if (this.signedIn()) this.problem.set((e as Error).message);
+      this.pulseLater();
+      return;
     }
+    await this.pulse();
+  }
+
+  private applyAccess(): void {
+    this.store.setGuildAccess({
+      sales: this.can('sales.view'),
+      bank: this.can('bank.view'),
+      crafters: this.can('crafters.view'),
+      requests: this.can('requests.add'),
+      notes: this.can('notes.edit'),
+    });
+    this.store.setGuildTimersOn(this.can('timers.use'));
+  }
+
+  // ---------- checking in ----------
+
+  /** Asks the server what's new, soon: something was just changed here. */
+  nudge(): void {
+    clearTimeout(this.nextPulse);
+    this.nextPulse = setTimeout(() => void this.pulse(), 400);
+  }
+
+  private pulseLater(): void {
+    clearTimeout(this.nextPulse);
+    if (!this.signedIn()) return;
+    this.nextPulse = setTimeout(() => void this.pulse(), this.store.guildTimers().length || this.store.timers().some((t) => t.shared) ? FAST_PULSE_MS : PULSE_MS);
+  }
+
+  private async pulse(): Promise<void> {
+    clearTimeout(this.nextPulse);
+    const token = this.token();
+    if (!token) return;
+    if (document.visibilityState !== 'visible') return; // again as soon as it's back in view
+    if (!this.current()) {
+      // Signed in, but the server couldn't say who you are yet (or you had no access then).
+      this.nextPulse = setTimeout(() => void this.refreshMe(), PULSE_MS);
+      return;
+    }
+    const changes = this.timerChanges;
+    const sent = Date.now();
+    try {
+      const p = await this.guildRequest<Pulse>('GET', 'pulse');
+      if (this.token() !== token) return;
+      const got = Date.now();
+      // Half the round trip is the best guess at when the server looked at its clock. Small differences don't matter.
+      const offset = Math.round(p.now - (sent + got) / 2);
+      if (Math.abs(offset - this.clockOffset()) > 750) this.clockOffset.set(offset);
+      this.learn(p);
+      if (changes === this.timerChanges) this.timers.set(p.timers);
+      this.problem.set('');
+      this.pulses.update((n) => n + 1);
+    } catch (e) {
+      if (this.signedIn() && (e as GuildError).status !== 403) this.problem.set((e as Error).message);
+    }
+    this.pulseLater();
+  }
+
+  private learn(p: Pulse): void {
+    const g = this.current();
+    if (g && (g.memberName !== p.memberName || g.permissions.join() !== p.permissions.join())) {
+      this.me.update((me) => me && { ...me, guilds: me.guilds.map((x) => (x.id === g.id ? { ...x, memberName: p.memberName, permissions: p.permissions } : x)) });
+      this.applyAccess();
+    }
+    const revs = this.revs();
+    if ((Object.keys(p.revs) as GuildArea[]).some((a) => revs[a] !== p.revs[a])) this.revs.set(p.revs);
+    this.openRequests.set(p.openRequests);
+  }
+
+  /** Moves when that part of the guild's data changes (read it in an effect to reload then). */
+  rev(area: GuildArea): number {
+    return this.revs()[area] ?? 0;
+  }
+
+  /** A shared timer as the server now has it (null: no longer shared). */
+  setTimer(id: string, t: SharedTimer | null): void {
+    this.timerChanges++;
+    this.timers.update((list) => [...list.filter((x) => x.id !== id), ...(t ? [t] : [])].sort((a, b) => a.name.localeCompare(b.name)));
   }
 
   private async start(): Promise<void> {
@@ -153,7 +248,6 @@ export class GuildService {
       this.token.set(token);
       write(localStorage, TOKEN_KEY, token);
       await this.refreshMe();
-      this.tick.update((n) => n + 1);
     } catch (e) {
       this.problem.set((e as Error).message);
     }
@@ -164,13 +258,13 @@ export class GuildService {
     write(localStorage, TOKEN_KEY, '');
     this.me.set(null);
     this.problem.set('');
-    this.store.setGuildAccess({ sales: false, bank: false });
-  }
-
-  private refresh(): void {
-    if (document.visibilityState !== 'visible' || !this.signedIn()) return;
-    void this.refreshMe();
-    this.tick.update((n) => n + 1);
+    this.revs.set({});
+    this.timers.set([]);
+    this.openRequests.set(0);
+    this.pulses.set(0);
+    clearTimeout(this.nextPulse);
+    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false });
+    this.store.setGuildTimersOn(false);
   }
 
   // ---------- requests ----------

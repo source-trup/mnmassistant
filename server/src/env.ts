@@ -13,6 +13,7 @@ export interface Env {
   STATE_SECRET?: string;
   /** "1" only in .dev.vars: pretend sign-in, and only on localhost. */
   DEV_LOGIN?: string;
+  // Also, optionally, each guild's Discord webhooks (see notify.ts): WEBHOOK_REQUESTS_<GUILD>, WEBHOOK_FEED_<GUILD>.
 }
 
 /** One request's surroundings. `now` and `fetch` are passed in so tests can control them. */
@@ -23,4 +24,6 @@ export interface Ctx {
   fetch: typeof fetch;
   /** Pretend sign-in is on: roles come from the database instead of Discord. */
   dev: boolean;
+  /** Lets something finish after the answer has been sent. */
+  defer: (work: Promise<unknown>) => void;
 }

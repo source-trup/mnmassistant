@@ -5,26 +5,31 @@ import { allGuilds, guildById, memberOf, need, type Member } from './members.ts'
 import { addSale, editSale, listSales, removeSale, restoreSale, saleById, saleHistory, undoSale } from './sales.ts';
 import { addLocation, archiveLocation, bankMoves, bankOp, getBank, renameLocation } from './bank.ts';
 import { interactions } from './interactions.ts';
+import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
+import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
+import { pulse } from './pulse.ts';
+import { addRequest, cancelRequest, decideRequest, listRequests } from './requests.ts';
+import { endTimer, shareTimer, timerOp, updateTimer } from './timers.ts';
 import type { Me } from '../../src/app/guild/shared/types.ts';
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    return handle(req, env);
+  async fetch(req: Request, env: Env, run: ExecutionContext): Promise<Response> {
+    return handle(req, env, undefined, undefined, (work) => run.waitUntil(work));
   },
   async scheduled(_event: unknown, env: Env): Promise<void> {
     await cleanUp(context(env, false));
   },
 };
 
-function context(env: Env, dev: boolean, now = Date.now(), fetcher: typeof fetch = (...a) => fetch(...a)): Ctx {
-  return { env, db: env.DB, now, fetch: fetcher, dev };
+function context(env: Env, dev: boolean, now = Date.now(), fetcher: typeof fetch = (...a) => fetch(...a), defer: Ctx['defer'] = () => {}): Ctx {
+  return { env, db: env.DB, now, fetch: fetcher, dev, defer };
 }
 
 /** The whole server. `now` and `fetcher` are only passed by tests. */
-export async function handle(req: Request, env: Env, now?: number, fetcher?: typeof fetch): Promise<Response> {
+export async function handle(req: Request, env: Env, now?: number, fetcher?: typeof fetch, defer?: Ctx['defer']): Promise<Response> {
   const url = new URL(req.url);
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  const ctx = context(env, env.DEV_LOGIN === '1' && local, now, fetcher);
+  const ctx = context(env, env.DEV_LOGIN === '1' && local, now, fetcher, defer);
   const origin = req.headers.get('origin');
   const allowed = origin !== null && env.ALLOWED_ORIGINS.split(',').some((o) => o.trim() === origin);
 
@@ -146,6 +151,48 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
         return json({ ok: true });
       }
     }
+  }
+
+  if (what === 'pulse' && !a && m === 'GET') return json(await pulse(ctx, me));
+
+  if (what === 'timers') {
+    if (!a && m === 'POST') return json(await shareTimer(ctx, me, await bodyJson(req)), 201);
+    if (a && !b && m === 'PATCH') return json(await updateTimer(ctx, me, a, await bodyJson(req)));
+    if (a && !b && m === 'DELETE') {
+      await endTimer(ctx, me, a);
+      return json({ ok: true });
+    }
+    if (a && b === 'op' && m === 'POST') return json(await timerOp(ctx, me, a, await bodyJson(req)));
+  }
+
+  if (what === 'crafters') {
+    if (!a && m === 'GET') return json(await listCrafters(ctx, me));
+    if (!a && m === 'POST') return json(await addCrafter(ctx, me, await bodyJson(req)), 201);
+    if (a && !b && m === 'PATCH') return json(await editCrafter(ctx, me, a, await bodyJson(req)));
+    if (a && !b && m === 'DELETE') {
+      await removeCrafter(ctx, me, a);
+      return json({ ok: true });
+    }
+  }
+  if (what === 'recipes' && !a && m === 'GET') return json(await knownRecipes(ctx, me, (q.get('item') ?? '').slice(0, 100)));
+
+  if (what === 'requests') {
+    if (!a && m === 'GET') return json(await listRequests(ctx, me));
+    if (!a && m === 'POST') return json(await addRequest(ctx, me, await bodyJson(req)), 201);
+    if (a && b === 'cancel' && m === 'POST') return json(await cancelRequest(ctx, me, a));
+    if (a && b === 'decide' && m === 'POST') return json(await decideRequest(ctx, me, a, await bodyJson(req)));
+  }
+
+  if (what === 'notes') {
+    if (!a && m === 'GET') return json(await listNotes(ctx, me));
+    if (!a && m === 'POST') return json(await addNote(ctx, me, await bodyJson(req)), 201);
+    if (a && !b && m === 'GET') return json(await noteById(ctx, me, a));
+    if (a && !b && m === 'PATCH') return json(await editNote(ctx, me, a, await bodyJson(req)));
+    if (a && !b && m === 'DELETE') {
+      await removeNote(ctx, me, a);
+      return json({ ok: true });
+    }
+    if (a && b === 'history' && m === 'GET') return json(await noteHistory(ctx, me, a));
   }
 
   if (what === 'members' && !a && m === 'GET') {

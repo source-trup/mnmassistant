@@ -111,6 +111,9 @@
             @for (p of r.places; track p.locationId) {
               <div class="sub">
                 <span class="by">{{ p.name }} · {{ p.count }}</span>
+                @if (!canEdit() && guild.can('requests.add')) {
+                  <button class="icon" (click)="request(r.item)" [attr.aria-label]="'Request ' + r.item" title="Ask for this from the bank">Request</button>
+                }
                 @if (canEdit()) {
                   <span class="acts">
                     <button class="icon" (click)="openForm('add', r.item, p.locationId)" title="Add more" [attr.aria-label]="'Add ' + r.item">＋</button>

@@ -33,6 +33,8 @@ export interface GuildPicture {
 
 export interface GuildStyle {
   colors: GuildColors;
+  /** What the guild calls the rank its leaders' notes are for. */
+  leaders?: string;
   art?: Partial<Record<GuildArt, GuildPicture>> & { crest: GuildPicture };
 }
 
@@ -50,6 +52,7 @@ const DARKNESS: GuildStyle = {
     edge: '#e0364a',
     gold: '#e9c063',
   },
+  leaders: 'Council',
   art: {
     crest: picture('darkness/knight'),
     sales: picture('darkness/mug'),

@@ -1,7 +1,7 @@
 /** Size of one grid cell in pixels. */
 export const GRID = 20;
 
-export type PanelSizeKind = 'timer' | 'session' | 'standard' | 'namedPh' | 'buffs' | 'note' | 'checklist' | 'players' | 'levels' | 'spells' | 'leveling' | 'map' | 'classes' | 'prices' | 'wiki' | 'wishlist' | 'gear' | 'guildSales' | 'guildBank';
+export type PanelSizeKind = 'timer' | 'session' | 'standard' | 'namedPh' | 'buffs' | 'note' | 'checklist' | 'players' | 'levels' | 'spells' | 'leveling' | 'map' | 'classes' | 'prices' | 'wiki' | 'wishlist' | 'gear' | 'guild' | 'guildTimer';
 
 /**
  * Footprint of each panel type in grid cells. The footprint includes one cell of gutter on the
@@ -27,8 +27,8 @@ export const PANEL_SIZE: Record<PanelSizeKind, { w: number; h: number }> = {
   gear: { w: 27, h: 34 }, // 520 x 660 (resizable)
   map: { w: 27, h: 30 }, // 520 x 580 (resizable)
   spells: { w: 22, h: 28 }, // 420 x 540 (resizable; this is the starting size)
-  guildSales: { w: 25, h: 30 }, // 480 x 580 (resizable)
-  guildBank: { w: 25, h: 30 }, // 480 x 580 (resizable)
+  guild: { w: 25, h: 30 }, // 480 x 580: the guild's panels (resizable)
+  guildTimer: { w: 15, h: 13 }, // 280 x 240: a timer someone shares (resizable)
 };
 
 /**

@@ -5,13 +5,14 @@ import { NameInput } from '../name-input';
 import { PanelTitle } from '../panel-title';
 import { formatDuration, parseDuration } from '../time';
 import { TrackerStore } from '../tracker.store';
+import { ShareTimer } from '../guild/share-timer';
 import { PopoutService } from '../popout/popout.service';
 import { TimerFace, timerStatus } from './timer-face';
 
 /** A plain countdown panel. (A Named / PH timer has the same countdown plus the camp's kill counts.) */
 @Component({
   selector: 'app-timer-card',
-  imports: [PanelTitle, NameInput, TimerFace],
+  imports: [PanelTitle, NameInput, TimerFace, ShareTimer],
   templateUrl: './timer-card.html',
   styleUrl: './timer-card.scss',
 })

@@ -2,6 +2,7 @@ import { LIMITS, type Bank, type BankAction, type BankLocation, type BankMove, t
 import type { Ctx } from './env.ts';
 import { badRequest, conflict, contains, keyOf, notFound, oneOf, requestId, text, whole } from './http.ts';
 import { need, type Member } from './members.ts';
+import { esc, notify } from './notify.ts';
 import { ensureItem } from './sales.ts';
 
 /** The guild bank: what's where, and a permanent history of every change. */
@@ -103,7 +104,9 @@ export async function bankOp(ctx: Ctx, me: Member, input: Record<string, unknown
     if (/UNIQUE.*bank_moves/.test(why)) return again(await movesOf(ctx, me, op));
     throw e;
   }
-  return publicMoves(await movesOf(ctx, me, op));
+  const done = publicMoves(await movesOf(ctx, me, op));
+  notify(ctx, me.guildId, 'feed', `🏦 ${done.map((d) => `**${d.delta > 0 ? '+' : ''}${d.delta}** ${esc(d.item)} · ${esc(d.location)} (${d.before} → ${d.after})`).join(', ')} by ${esc(me.name)}${reason ? `: ${esc(reason)}` : ''}`);
+  return done;
 }
 
 function publicMoves(moves: MoveRow[]): BankMove[] {

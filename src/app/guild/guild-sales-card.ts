@@ -103,7 +103,7 @@ export class GuildSalesCard {
     });
     // Refreshes by itself, unless "Show more" was used: that would fold the list back up.
     effect(() => {
-      if (this.guild.tick()) untracked(() => this.paged || void this.load());
+      if (this.guild.rev('sales')) untracked(() => this.paged || void this.load());
     });
   }
 

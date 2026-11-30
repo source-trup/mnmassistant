@@ -1,0 +1,79 @@
+<div class="card" [attr.data-status]="status()" [class.warning]="warning()">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="timers" [size]="22" />
+    <span class="name">{{ t()?.name ?? 'Shared timer' }}</span>
+    @if (t(); as t) {
+      @if (t.repeat) {
+        <span class="tag" title="Repeats automatically">↻</span>
+      }
+      @if (!t.canWork) {
+        <span class="tag" [title]="'Only ' + t.owner.name + ' can change it'">🔒</span>
+      }
+    }
+    <button class="icon" (click)="store.toggleGuildTimer(panel().id)" title="Take it off your board (it stays shared)">✕</button>
+  </div>
+
+  @if (t(); as t) {
+    <div class="clock-wrap">
+      <button
+        class="clock"
+        [disabled]="!t.canWork"
+        (click)="primary()"
+        (contextmenu)="editLeft($event)"
+        [title]="t.canWork ? (status() === 'idle' ? 'Start' : 'Restart') + ' for everyone · right-click to set the time left' : 'Only ' + t.owner.name + ' can change it'"
+      >
+        <span class="time" [class.hidden]="editing()">{{ status() === 'done' ? 'READY' : display() }}</span>
+        <span class="sub">
+          @switch (status()) {
+            @case ('idle') { {{ t.canWork ? 'click to start · ' : 'not started · ' }}{{ length() }} }
+            @case ('running') { {{ t.canWork ? 'click to restart' : 'running' }} }
+            @case ('paused') { {{ t.canWork ? 'paused · click to resume' : 'paused' }} }
+            @case ('done') { {{ over() }}{{ t.canWork ? ' · click to restart' : '' }} }
+          }
+        </span>
+      </button>
+      @if (editing()) {
+        <input #box class="time-edit" [value]="editStart" placeholder="4:30" aria-label="Time left" (keydown.enter)="applyLeft(box)" (keydown.escape)="editing.set(false)" (blur)="applyLeft(box)" />
+      }
+    </div>
+    <div class="bar"><div class="fill" [style.width.%]="progress() * 100"></div></div>
+
+    @if (t.kind === 'camp') {
+      <div class="kills">
+        @if (t.canWork) {
+          <button class="kill ph" (click)="op('ph')" [disabled]="waiting()" title="+1 PH and restart the countdown, for everyone">+ PH <b>{{ t.ph }}</b></button>
+          <button class="kill named" (click)="op('named')" [disabled]="waiting()" title="+1 named and restart the countdown, for everyone">+ Named <b>{{ t.named }}</b></button>
+        } @else {
+          <span class="kill ph">PH <b>{{ t.ph }}</b></span>
+          <span class="kill named">Named <b>{{ t.named }}</b></span>
+        }
+      </div>
+    }
+    @if (t.canWork) {
+      <div class="actions">
+        <button (click)="adjust(-60000)" [disabled]="waiting() || (status() !== 'running' && status() !== 'paused')" title="Subtract 1 minute">−1m</button>
+        @if (status() === 'running') {
+          <button (click)="op('pause')" [disabled]="waiting()">Pause</button>
+        } @else if (status() === 'paused') {
+          <button (click)="op('resume')" [disabled]="waiting()">Resume</button>
+        }
+        <button (click)="adjust(60000)" [disabled]="waiting() || (status() !== 'running' && status() !== 'paused')" title="Add 1 minute">+1m</button>
+        @if (status() !== 'idle') {
+          <button (click)="op('reset')" [disabled]="waiting()" title="Stop the countdown, for everyone">Reset</button>
+        }
+      </div>
+    }
+    <div class="by">
+      <span [title]="changed()">Shared by {{ t.owner.name }}</span>
+      @if (t.canEnd) {
+        <button class="icon" (click)="stopSharing()" title="Stop sharing it, for everyone">Stop</button>
+      }
+    </div>
+    @if (timers.problem()) {
+      <p class="problem" role="alert">{{ timers.problem() }}</p>
+    }
+  } @else {
+    <p class="gone">{{ guild.pulses() ? 'This timer is no longer shared.' : 'Loading…' }}</p>
+  }
+</div>

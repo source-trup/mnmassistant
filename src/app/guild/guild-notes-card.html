@@ -1,0 +1,116 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="notes" [size]="26" />
+    <span class="name">@if (!guild.style()) {📜 }Guild Notes</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <button class="icon" (click)="store.toggleGuildPanel('notes')" title="Hide (show it again from the guild menu)">✕</button>
+  </div>
+
+  @if (error()) {
+    <p class="problem" role="alert">{{ error() }}</p>
+  }
+
+  @if (draft(); as d) {
+    <form class="note-form" (submit)="$event.preventDefault(); save()" aria-label="Note">
+      <div class="filters">
+        <input class="note-title" placeholder="Title" aria-label="Title" [attr.maxlength]="LIMITS.noteTitle" [value]="d.title" (input)="set('title', $any($event.target).value)" autocomplete="off" />
+        @if (!d.id && canLead()) {
+          <select aria-label="Who can see it" (change)="set('scope', $any($event.target).value)">
+            <option value="all" [selected]="d.scope === 'all'">Everyone</option>
+            <option value="leaders" [selected]="d.scope === 'leaders'">🔒 {{ leaders() }} only</option>
+          </select>
+        } @else if (d.scope === 'leaders') {
+          <span class="tag" data-kind="out">🔒 {{ leaders() }}</span>
+        }
+      </div>
+      <textarea aria-label="Note" placeholder="Write something…" [attr.maxlength]="LIMITS.noteBody" [value]="d.body" (input)="set('body', $any($event.target).value)"></textarea>
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      @if (clash() && open(); as o) {
+        <div class="entry">
+          <span class="hint">{{ o.updatedBy }}'s version, saved {{ when(o.updatedAt) }}:</span>
+          <pre class="note-body small">{{ o.body || '(empty)' }}</pre>
+          <div class="line end">
+            <button type="button" (click)="dropMine()">Use theirs</button>
+            <button type="button" class="primary" (click)="keepMine()" [disabled]="busy()" title="Theirs stays in the history">Save mine instead</button>
+          </div>
+        </div>
+      } @else {
+        <div class="line end">
+          <button type="button" (click)="cancel()">Cancel</button>
+          <button type="submit" class="primary" [disabled]="busy()">Save</button>
+        </div>
+      }
+    </form>
+  } @else if (open(); as n) {
+    <div class="filters">
+      <button (click)="back()" title="All notes">‹ Notes</button>
+      <span class="note-name">@if (n.scope === 'leaders') {🔒 }{{ n.title }}</span>
+      <button class="primary" (click)="write(n)">✎ Edit</button>
+    </div>
+    <div class="note-scroll">
+      @if (history(); as h) {
+        <ul class="rows plain">
+          @for (v of h; track v.version) {
+            <li class="row">
+              <div class="sub">
+                <span class="by"><b>{{ v.title }}</b> · {{ when(v.at) }} · {{ v.by }}</span>
+                @if (v.version !== n.version) {
+                  <button class="icon" (click)="restore(v)" title="Put this version in the editor, to look over and save">Restore</button>
+                } @else {
+                  <span>now</span>
+                }
+              </div>
+              <pre class="note-body small">{{ v.body || '(empty)' }}</pre>
+            </li>
+          }
+        </ul>
+      } @else {
+        <pre class="note-body">{{ n.body || '(empty)' }}</pre>
+      }
+    </div>
+    <div class="foot">
+      <span [title]="'Written by ' + n.createdBy.name">{{ n.updatedBy }}, {{ when(n.updatedAt) }}</span>
+      <span class="flash" aria-live="polite">{{ flash() }}</span>
+      <button class="icon" [class.on]="!!history()" (click)="toggleHistory()" [attr.aria-pressed]="!!history()">History</button>
+      @if (canRemove()) {
+        <button class="icon" (click)="remove()" [disabled]="busy()">Remove</button>
+      }
+    </div>
+  } @else {
+    <div class="filters">
+      <input type="search" placeholder="Find a note…" aria-label="Find a note" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" />
+      <button class="primary" (click)="write()">＋ Note</button>
+    </div>
+    <ul class="rows">
+      @for (n of shown(); track n.id) {
+        <li>
+          <button class="row note-row" (click)="read(n.id)">
+            <span class="main">
+              <span class="what">@if (n.scope === 'leaders') {<span [title]="'Only the ' + leaders() + ' can see this'">🔒 </span>}{{ n.title }}</span>
+            </span>
+            <span class="sub"><span class="by">{{ n.updatedBy }}, {{ when(n.updatedAt) }}</span></span>
+          </button>
+        </li>
+      } @empty {
+        <li class="empty">
+          @if (!notes()) {
+            {{ error() ? '' : 'Loading…' }}
+          } @else if (search()) {
+            No notes match.
+          } @else {
+            <app-guild-mascot class="big" art="notes" [size]="96" />
+            No notes yet. ＋ Note starts one everyone can read and edit.
+          }
+        </li>
+      }
+    </ul>
+    <app-guild-mascot class="corner" art="notes" [size]="72" />
+    <div class="foot">
+      <span>{{ notes()?.length ?? 0 }} {{ notes()?.length === 1 ? 'note' : 'notes' }}</span>
+      <span class="flash" aria-live="polite">{{ flash() }}</span>
+    </div>
+  }
+</div>

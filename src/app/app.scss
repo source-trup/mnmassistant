@@ -305,6 +305,33 @@ h1 {
 .guild-menu {
   position-anchor: --guild-btn;
 
+  .count {
+    flex: none;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    color: var(--bg);
+    background: var(--spirit);
+  }
+  .state {
+    flex: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--bone);
+
+    &.ready {
+      color: var(--done);
+    }
+  }
+  .timer-item:disabled {
+    opacity: 0.75;
+    cursor: default;
+  }
   .guild-head {
     display: flex;
     align-items: center;
@@ -316,7 +343,7 @@ h1 {
       radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 60%),
       var(--dialog-bg);
 
-    .menu-title {
+    .guild-head .menu-title {
       padding-left: 0;
       font-size: 1.02rem;
       letter-spacing: 0.08em;

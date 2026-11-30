@@ -71,8 +71,32 @@
           <span class="nm">{{ t.label }}</span>
           <span class="sub">{{ t.hint }}</span>
         </span>
+        @if (t.badge) {
+          <span class="count" [title]="t.badge + ' open'">{{ t.badge }}</span>
+        }
         <span class="check" aria-hidden="true">{{ t.shown ? '✓' : '' }}</span>
       </button>
+    }
+    @if (sharedTimers().length) {
+      <hr />
+      <span class="menu-title">Shared timers</span>
+      @for (t of sharedTimers(); track t.id) {
+        <button
+          class="item timer-item"
+          [class.on]="t.shown"
+          [attr.aria-pressed]="t.shown"
+          [disabled]="!!t.localId"
+          (click)="store.toggleGuildTimer(t.id); guildMenu.hidePopover()"
+          [title]="t.localId ? 'Yours: it\'s on your board' : t.shown ? 'On your board: click to take it off' : 'Click to put it on your board'"
+        >
+          <span class="txt">
+            <span class="nm">{{ t.name }}</span>
+            <span class="sub">{{ t.mine ? 'Shared by you' : 'Shared by ' + t.owner.name }}{{ t.canWork ? '' : ' · watch only' }}</span>
+          </span>
+          <span class="state" [class.ready]="t.state === 'READY'">{{ t.state }}</span>
+          <span class="check" aria-hidden="true">{{ t.shown ? '✓' : '' }}</span>
+        </button>
+      }
     }
   </div>
 
@@ -384,16 +408,22 @@
               <div class="panel-loading"></div>
             }
           }
-          @case ('guildSales') {
+          @case ('guild') {
             @defer (on immediate) {
-              <app-guild-sales-card />
+              @switch (p.item.kind) {
+                @case ('sales') { <app-guild-sales-card /> }
+                @case ('bank') { <app-guild-bank-card /> }
+                @case ('crafters') { <app-guild-crafters-card /> }
+                @case ('requests') { <app-guild-requests-card /> }
+                @case ('notes') { <app-guild-notes-card /> }
+              }
             } @placeholder {
               <div class="panel-loading"></div>
             }
           }
-          @case ('guildBank') {
+          @case ('guildTimer') {
             @defer (on immediate) {
-              <app-guild-bank-card />
+              <app-guild-timer-card [panel]="p.item" />
             } @placeholder {
               <div class="panel-loading"></div>
             }

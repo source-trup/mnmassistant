@@ -36,6 +36,7 @@ import {
   GearPanel,
   GuildPanel,
   GuildPanelKind,
+  GuildTimerPanel,
   GameClockSettings,
   GameWindow,
   StandardCounter,
@@ -83,7 +84,8 @@ export type Panel =
   | ({ id: string; kind: 'wiki'; item: WikiPanel } & Rect)
   | ({ id: string; kind: 'wishlist'; item: WishlistPanel } & Rect)
   | ({ id: string; kind: 'gear'; item: GearPanel } & Rect)
-  | ({ id: string; kind: 'guildSales' | 'guildBank'; item: GuildPanel } & Rect);
+  | ({ id: string; kind: 'guild'; item: GuildPanel } & Rect)
+  | ({ id: string; kind: 'guildTimer'; item: GuildTimerPanel } & Rect);
 
 /** Panel id of the single Spells panel, and the smallest it can be resized to (grid cells). */
 export const SPELL_PANEL_ID = 'spells';
@@ -108,10 +110,15 @@ export const PRICE_MIN = { w: 16, h: 14 };
 export const WIKI_PANEL_ID = 'wiki';
 export const WIKI_MIN = { w: 16, h: 14 };
 
-/** The guild panels (Guild Sales, Guild Bank): their ids, and the smallest they can be resized to. */
-export const GUILD_PANELS: readonly GuildPanelKind[] = ['sales', 'bank'];
+/** The guild panels: their ids, and the smallest they can be resized to. */
+export const GUILD_PANELS: readonly GuildPanelKind[] = ['sales', 'bank', 'crafters', 'requests', 'notes'];
 export const guildPanelId = (kind: GuildPanelKind): string => `guild:${kind}`;
 export const GUILD_MIN = { w: 18, h: 16 };
+/** A shared timer's panel id, and the smallest it can be. */
+export const guildTimerId = (id: string): string => `gtimer:${id}`;
+export const GUILD_TIMER_MIN = { w: 13, h: 11 };
+/** Most shared timers on one board. */
+const GUILD_TIMERS_MAX = 30;
 
 /** Panel id of the single Wishlist panel, and the smallest it can be resized to. */
 export const WISHLIST_PANEL_ID = 'wishlist';
@@ -307,10 +314,8 @@ function normalizeWikiPanel(raw: any): WikiPanel {
 }
 
 function defaultGuildPanels(): Record<GuildPanelKind, GuildPanel> {
-  return {
-    sales: { kind: 'sales', shown: true, ...PANEL_SIZE.guildSales, ...UNPLACED },
-    bank: { kind: 'bank', shown: false, ...PANEL_SIZE.guildBank, ...UNPLACED },
-  };
+  const panel = (kind: GuildPanelKind, shown = false): GuildPanel => ({ kind, shown, ...PANEL_SIZE.guild, ...UNPLACED });
+  return { sales: panel('sales', true), bank: panel('bank'), crafters: panel('crafters'), requests: panel('requests'), notes: panel('notes') };
 }
 
 function normalizeGuildPanels(raw: any): Record<GuildPanelKind, GuildPanel> {
@@ -328,6 +333,20 @@ function normalizeGuildPanels(raw: any): Record<GuildPanelKind, GuildPanel> {
     };
   }
   return out;
+}
+
+function normalizeGuildTimers(raw: any): GuildTimerPanel[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : [])
+    .filter((p: any) => p && typeof p.id === 'string' && /^[\w-]{1,64}$/.test(p.id) && !seen.has(p.id) && seen.add(p.id))
+    .slice(0, GUILD_TIMERS_MAX)
+    .map((p: any) => ({
+      id: p.id,
+      w: Math.max(GUILD_TIMER_MIN.w, Math.floor(Number(p.w)) || PANEL_SIZE.guildTimer.w),
+      h: Math.max(GUILD_TIMER_MIN.h, Math.floor(Number(p.h)) || PANEL_SIZE.guildTimer.h),
+      x: Number.isInteger(p.x) ? p.x : -1,
+      y: Number.isInteger(p.y) ? p.y : -1,
+    }));
 }
 
 function defaultWishlistPanel(): WishlistPanel {
@@ -816,6 +835,7 @@ function defaultState(): AppState {
     wishlistPanel: defaultWishlistPanel(),
     gearPanel: defaultGearPanel(),
     guildPanels: defaultGuildPanels(),
+    guildTimers: [],
     customItems: [],
     gameClock: { windows: [], offset: 0 },
   };
@@ -847,6 +867,7 @@ function normalizeState(parsed: any): AppState | null {
     x: t.x ?? -1,
     y: t.y ?? -1,
     warnMs: Number(t.warnMs) > 0 ? Number(t.warnMs) : undefined,
+    shared: typeof t.shared?.id === 'string' ? { id: t.shared.id, lastKill: Number(t.shared.lastKill) || 0 } : undefined,
     mode: t.mode === 'session' ? ('session' as const) : undefined,
     sessions: t.mode === 'session' ? normalizeSessions(t.sessions) : undefined,
   }));
@@ -871,6 +892,7 @@ function normalizeState(parsed: any): AppState | null {
     wishlistPanel: normalizeWishlistPanel(parsed.wishlistPanel),
     gearPanel: normalizeGearPanel(parsed.gearPanel),
     guildPanels: normalizeGuildPanels(parsed.guildPanels),
+    guildTimers: normalizeGuildTimers(parsed.guildTimers),
     customItems: normalizeCustomItems(parsed.customItems),
     gameClock: normalizeGameClock(parsed.gameClock),
     notes: (Array.isArray(parsed.notes) ? parsed.notes : []).filter((n: any) => n && typeof n === 'object').map(normalizeNote),
@@ -919,7 +941,10 @@ export class TrackerStore {
   readonly gearPanel = signal<GearPanel>(defaultGearPanel());
   readonly guildPanels = signal<Record<GuildPanelKind, GuildPanel>>(defaultGuildPanels());
   /** Which guild panels you may see right now (set by GuildService; none when signed out). Not saved. */
-  readonly guildAccess = signal<Record<GuildPanelKind, boolean>>({ sales: false, bank: false });
+  readonly guildAccess = signal<Record<GuildPanelKind, boolean>>({ sales: false, bank: false, crafters: false, requests: false, notes: false });
+  /** Timers others in your guild share, put on your board; and whether you may see them right now (not saved). */
+  readonly guildTimers = signal<GuildTimerPanel[]>([]);
+  readonly guildTimersOn = signal(false);
   /** Items you made yourself (Gear Planner, Wishlist). */
   readonly customItems = signal<CustomItem[]>([]);
   /** The toolbar game clock: your spawn windows and any adjustment. */
@@ -991,7 +1016,8 @@ export class TrackerStore {
       .map((p) => ({ id: GEAR_PANEL_ID, kind: 'gear' as const, item: p, x: p.x, y: p.y, w: p.w, h: p.h })),
     ...GUILD_PANELS.map((k) => this.guildPanels()[k])
       .filter((p) => p.shown && this.guildAccess()[p.kind])
-      .map((p) => ({ id: guildPanelId(p.kind), kind: p.kind === 'sales' ? ('guildSales' as const) : ('guildBank' as const), item: p, x: p.x, y: p.y, w: p.w, h: p.h })),
+      .map((p) => ({ id: guildPanelId(p.kind), kind: 'guild' as const, item: p, x: p.x, y: p.y, w: p.w, h: p.h })),
+    ...(this.guildTimersOn() ? this.guildTimers() : []).map((p) => ({ id: guildTimerId(p.id), kind: 'guildTimer' as const, item: p, x: p.x, y: p.y, w: p.w, h: p.h })),
   ]);
 
   /** Named / PH timers that have been put away, in the order they were created. */
@@ -1073,6 +1099,7 @@ export class TrackerStore {
     else if (id === WISHLIST_PANEL_ID) this.updateWishlistPanel({ x, y });
     else if (id === GEAR_PANEL_ID) this.updateGearPanel({ x, y });
     else if (id.startsWith('guild:')) this.updateGuildPanel(id.slice(6) as GuildPanelKind, { x, y });
+    else if (id.startsWith('gtimer:')) this.updateGuildTimer(id.slice(7), { x, y });
     else this.updateNote(id, { x, y });
   }
 
@@ -1140,6 +1167,7 @@ export class TrackerStore {
       const spot = pos.get(guildPanelId(k));
       if (spot) this.updateGuildPanel(k, spot);
     }
+    this.guildTimers.update((list) => list.map((p) => ({ ...p, ...pos.get(guildTimerId(p.id)) })));
   }
 
   /**
@@ -1199,6 +1227,7 @@ export class TrackerStore {
       for (const k of GUILD_PANELS) if (gp[k].shown && this.guildAccess()[k]) next[k] = place(gp[k], gp[k]);
       return next;
     });
+    if (this.guildTimersOn()) this.guildTimers.update((list) => list.map((p) => place(p, p)));
   }
 
   // ---------- timers ----------
@@ -1839,6 +1868,13 @@ export class TrackerStore {
 
   // ---------- notes ----------
 
+  /** Adds a checklist with these items on it. */
+  addChecklist(name: string, items: { text: string; qty: number | null }[]): void {
+    const note = makeNote('checklist');
+    this.notes.update((list) => [...list, { ...note, name: name.slice(0, 60), items: items.map((i) => ({ id: newId(), done: false, text: i.text, qty: i.qty })) } as NoteItem]);
+    this.placeUnplaced();
+  }
+
   addNote(type: NoteItem['type'] = 'text'): void {
     this.notes.update((list) => [...list, makeNote(type)]);
     this.placeUnplaced();
@@ -2117,6 +2153,72 @@ export class TrackerStore {
     }
   }
 
+  /** Shows a guild panel if it isn't already (another panel's button asked for it). */
+  openGuildPanel(kind: GuildPanelKind): void {
+    if (!this.guildPanels()[kind].shown) this.showGuildPanel(kind);
+  }
+
+  // ---------- shared timers ----------
+
+  /** Whether shared timers may be seen now; ones whose spot was taken meanwhile get a new one. */
+  setGuildTimersOn(on: boolean): void {
+    if (on === this.guildTimersOn()) return;
+    this.guildTimersOn.set(on);
+    if (!on) return;
+    for (const p of this.guildTimers()) {
+      if (!this.canPlace(guildTimerId(p.id), { x: p.x, y: p.y, w: p.w, h: p.h })) this.updateGuildTimer(p.id, UNPLACED);
+    }
+    this.placeUnplaced();
+  }
+
+  updateGuildTimer(id: string, patch: Partial<GuildTimerPanel>): void {
+    this.guildTimers.update((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }
+
+  /** Puts a shared timer on the board, or takes it off. */
+  toggleGuildTimer(id: string): void {
+    if (this.guildTimers().some((p) => p.id === id)) this.guildTimers.update((list) => list.filter((p) => p.id !== id));
+    else if (this.guildTimers().length < GUILD_TIMERS_MAX) {
+      this.guildTimers.update((list) => [...list, { id, ...PANEL_SIZE.guildTimer, ...UNPLACED }]);
+      this.placeUnplaced();
+    }
+  }
+
+  /** The Named / PH timer a countdown belongs to, if it's one's. */
+  campOfTimer(timerId: string): NamedPhCounter | undefined {
+    return this.counters().find((c): c is NamedPhCounter => c.kind === 'namedPh' && c.timerId === timerId);
+  }
+
+  /**
+   * Someone else worked a timer you share: your copy follows, and their kills go into your kill log (that's where its
+   * respawn estimate and drop odds come from).
+   */
+  applyShared(
+    timerId: string,
+    s: { endsAt: number | null; pausedRemainingMs: number | null; ph: number; named: number; phSinceNamed: number },
+    kills: { id: number; type: 'ph' | 'named'; at: number }[],
+  ): void {
+    const t = this.timers().find((x) => x.id === timerId);
+    if (!t?.shared) return;
+    if (t.endsAt !== s.endsAt) {
+      const now = Date.now();
+      if (s.endsAt === null || s.endsAt > now) this.timerAlerted.delete(timerId);
+      if (!t.warnMs || s.endsAt === null || s.endsAt - now > t.warnMs) this.timerWarned.delete(timerId);
+    }
+    const lastKill = Math.max(t.shared.lastKill, ...kills.map((k) => k.id));
+    this.updateTimer(timerId, { endsAt: s.endsAt, pausedRemainingMs: s.pausedRemainingMs, shared: { ...t.shared, lastKill } });
+    const camp = this.campOfTimer(timerId);
+    if (!camp) return;
+    this.updateNph(camp.id, (n) => ({ ...n, ph: s.ph, named: s.named, phSinceNamed: s.phSinceNamed }));
+    const events = kills.filter((k) => k.id > t.shared!.lastKill).map((k): CampEvent => ({ id: newId(), t: k.at, type: k.type, loot: [] }));
+    if (events.length) this.updateLog(this.logKeyOf(camp), this.logNameFor(camp), (h) => [...h, ...events].sort((a, b) => a.t - b.t).slice(-MAX_HISTORY));
+  }
+
+  /** An alert for a shared timer on your board, said the way your own timers are. */
+  announce(phrase: string): void {
+    this.alert(false, phrase);
+  }
+
   private showGuildPanel(kind: GuildPanelKind): void {
     const p = this.guildPanels()[kind];
     const fits = p.x >= 0 && p.y >= 0 && this.canPlace(guildPanelId(kind), { x: p.x, y: p.y, w: p.w, h: p.h });
@@ -2299,9 +2401,10 @@ export class TrackerStore {
         return PRICE_MIN;
       case 'wiki':
         return WIKI_MIN;
-      case 'guildSales':
-      case 'guildBank':
+      case 'guild':
         return GUILD_MIN;
+      case 'guildTimer':
+        return GUILD_TIMER_MIN;
       case 'wishlist':
         return WISHLIST_MIN;
       case 'gear':
@@ -2365,9 +2468,11 @@ export class TrackerStore {
       case 'gear':
         this.updateGearPanel(size);
         break;
-      case 'guildSales':
-      case 'guildBank':
+      case 'guild':
         this.updateGuildPanel(p.item.kind, size);
+        break;
+      case 'guildTimer':
+        this.updateGuildTimer(p.item.id, size);
         break;
     }
     return true;
@@ -2554,6 +2659,7 @@ export class TrackerStore {
     const active = [state.gearPanel.active, this.gearPanel().active].find((id) => chars.some((c) => c.id === id)) ?? chars[0]?.id ?? null;
     this.gearPanel.set({ ...state.gearPanel, characters: chars, active });
     this.guildPanels.set(state.guildPanels);
+    this.guildTimers.set(state.guildTimers);
     // Your own items are kept too: the file's are added to yours.
     this.customItems.update((mine) => mergeCustomItems(mine, state.customItems));
     this.gameClock.set(state.gameClock);
@@ -2674,6 +2780,7 @@ export class TrackerStore {
       wishlistPanel: this.wishlistPanel(),
       gearPanel: this.gearPanel(),
       guildPanels: this.guildPanels(),
+      guildTimers: this.guildTimers(),
       customItems: this.customItems(),
       gameClock: this.gameClock(),
       soundOn: this.soundOn(),
@@ -2711,6 +2818,7 @@ export class TrackerStore {
     this.wishlistPanel.set(state.wishlistPanel);
     this.gearPanel.set(state.gearPanel);
     this.guildPanels.set(state.guildPanels);
+    this.guildTimers.set(state.guildTimers);
     this.customItems.set(state.customItems);
     this.gameClock.set(state.gameClock);
     this.buffSets.set(state.buffSets);

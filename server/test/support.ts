@@ -65,7 +65,7 @@ export const DEMO = {
   name: 'Demo Guild',
   discordServerId: '100',
   roles: [
-    { id: 'council', rank: 'officer' as const },
+    { id: 'council', rank: 'leader' as const },
     { id: 'captain', rank: 'officer' as const },
     { id: 'veteran', rank: 'member' as const },
     { id: 'member', rank: 'member' as const },
@@ -76,9 +76,15 @@ export const DEMO = {
 export class TestServer {
   d1 = new FakeD1();
   now = Date.UTC(2026, 10, 29, 12);
+  /** In the app's browser tests, how far the server's clock is ahead of the computer's. */
+  skew = 0;
   /** Discord's answer to "who is this in that server": by user id. Null: not in it. 'down': Discord is broken. */
   discord = new Map<string, { roles: string[]; nick?: string } | null | 'down'>();
   lookups = 0;
+  /** What was posted to Discord's webhooks. */
+  posts: { url: string; content: string; allowed_mentions: { parse: string[]; roles: string[] } }[] = [];
+  webhookDown = false;
+  private deferred: Promise<unknown>[] = [];
   env: Env;
   private n = 0;
 
@@ -115,6 +121,11 @@ export class TestServer {
       const id = new Headers(init?.headers).get('authorization')!.replace('Bearer ', '');
       return Response.json({ id, username: `user${id}` });
     }
+    if (url.startsWith('https://discord.com/api/webhooks/')) {
+      this.posts.push({ url, ...JSON.parse(String(init?.body)) });
+      if (this.webhookDown) throw new TypeError('network');
+      return new Response(null, { status: 204 });
+    }
     throw new Error(`unexpected fetch ${url}`);
   }) as typeof fetch;
 
@@ -125,7 +136,12 @@ export class TestServer {
       headers: { ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}), ...opts.headers },
       body: opts.body === undefined ? undefined : typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body),
     });
-    return handle(req, this.env, this.now, this.fetch);
+    return handle(req, this.env, this.now, this.fetch, (work) => this.deferred.push(work));
+  }
+
+  /** Waits for whatever was left to finish after the answers. */
+  async settle(): Promise<void> {
+    await Promise.all(this.deferred.splice(0));
   }
 
   /** Signs someone in the whole way round, as the website does. */

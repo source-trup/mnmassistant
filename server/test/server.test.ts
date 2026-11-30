@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { exactCoin, parseCoin } from '../../src/app/guild/shared/money.ts';
+import { PERMISSIONS } from '../../src/app/guild/shared/types.ts';
 import { ROLES_FRESH_MS, ROLES_STALE_MS } from '../src/members.ts';
 import { guildSql } from '../src/setup.ts';
 import { TestServer } from './support.ts';
@@ -23,7 +24,7 @@ describe('sign-in', () => {
     const s = new TestServer();
     const t = await s.signIn('1', ['veteran', 'something-else'], 'Alice');
     const me = (await (await s.send('GET', '/api/me', { token: t })).json()) as any;
-    assert.deepEqual(me.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view']);
+    assert.deepEqual(me.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit']);
     // The name in the guild's server, not the Discord account's; a new nickname is picked up at the next check.
     assert.deepEqual([me.name, me.guilds[0].memberName], ['user1', 'Alice']);
     s.discord.set('1', { roles: ['veteran'], nick: 'Alicia' });
@@ -31,7 +32,10 @@ describe('sign-in', () => {
     assert.equal(((await (await s.send('GET', '/api/me', { token: t })).json()) as any).guilds[0].memberName, 'Alicia');
     const o = await s.signIn('2', ['captain']);
     const officer = (await (await s.send('GET', '/api/me', { token: o })).json()) as any;
-    assert.deepEqual(officer.guilds[0].permissions, ['sales.view', 'sales.add', 'sales.edit', 'bank.view', 'bank.edit']);
+    assert.ok(officer.guilds[0].permissions.includes('bank.edit') && !officer.guilds[0].permissions.includes('notes.leaders'));
+    const l = await s.signIn('3', ['council']);
+    const leader = (await (await s.send('GET', '/api/me', { token: l })).json()) as any;
+    assert.deepEqual(leader.guilds[0].permissions, [...PERMISSIONS]);
   });
 
   test('someone outside the guild, or without a listed rank, is turned away and not recorded', async () => {

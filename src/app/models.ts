@@ -35,6 +35,11 @@ export interface TimerItem extends GridPos, Sized {
    * it can hold counters whose counts are kept per session for the stats. Missing means a countdown.
    */
   mode?: 'session';
+  /**
+   * Shared with your guild: its id on the guild server, and the last of the kills others pressed on it that's already in
+   * your log. Missing means it isn't shared.
+   */
+  shared?: { id: string; lastKill: number };
   /** Session timer: every session, oldest first. The last one is still going while its `end` is null. */
   sessions?: TimerSession[];
 }
@@ -280,7 +285,14 @@ export interface WikiPanel extends GridPos {
   page: string | null;
 }
 
-export type GuildPanelKind = 'sales' | 'bank';
+export type GuildPanelKind = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes';
+
+/** A timer someone in your guild shares, put on your board. Only its id and place are kept; the rest is the guild server's. */
+export interface GuildTimerPanel extends GridPos {
+  id: string;
+  w: number;
+  h: number;
+}
 
 /**
  * A guild panel's place on the board. What it shows comes from the guild server and is never saved here, so it can't end
@@ -421,6 +433,7 @@ export interface AppState {
   wikiPanel: WikiPanel;
   wishlistPanel: WishlistPanel;
   guildPanels: Record<GuildPanelKind, GuildPanel>;
+  guildTimers: GuildTimerPanel[];
   gearPanel: GearPanel;
   /** Items you made yourself. */
   customItems: CustomItem[];

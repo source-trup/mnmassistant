@@ -6,12 +6,17 @@ export interface GuildSetup {
   name: string;
   discordServerId: string;
   /** Role id → rank. "note" is only for people reading the file. */
-  roles: { id: string; rank: 'member' | 'officer'; note?: string }[];
+  roles: { id: string; rank: Rank; note?: string }[];
 }
 
-export const RANKS: Record<'member' | 'officer', readonly Permission[]> = {
-  member: ['sales.view', 'sales.add', 'bank.view'],
-  officer: PERMISSIONS,
+export type Rank = 'member' | 'officer' | 'leader';
+
+const MEMBER: readonly Permission[] = ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit'];
+
+export const RANKS: Record<Rank, readonly Permission[]> = {
+  member: MEMBER,
+  officer: [...MEMBER, 'sales.edit', 'bank.edit', 'timers.manage', 'crafters.manage', 'requests.manage', 'notes.manage'],
+  leader: PERMISSIONS,
 };
 
 /** SQL that makes the guild and its permissions match the file. */
@@ -28,7 +33,7 @@ export function guildSql(g: GuildSetup, now: number): string {
   ];
   for (const r of g.roles) {
     if (!/^[\w-]{1,40}$/.test(r.id)) throw new Error(`"${r.id}" isn't a role id.`);
-    if (!RANKS[r.rank]) throw new Error(`"${r.rank}" should be member or officer.`);
+    if (!RANKS[r.rank]) throw new Error(`"${r.rank}" should be member, officer or leader.`);
     for (const p of RANKS[r.rank]) out.push(`INSERT OR IGNORE INTO guild_permissions (guild_id, role_id, permission) VALUES (${q(g.id)}, ${q(r.id)}, ${q(p)});`);
   }
   out.push(
