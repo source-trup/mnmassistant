@@ -15,14 +15,14 @@
           <input aria-label="Player" [attr.maxlength]="LIMITS.person" [value]="f.name" (input)="set('name', $any($event.target).value)" autocomplete="off" spellcheck="false" />
         </label>
         <div class="seg" role="group" aria-label="List">
-          @for (l of LISTS; track l) {
-            <button type="button" [attr.data-list]="l" [class.on]="f.list === l" [attr.aria-pressed]="f.list === l" (click)="set('list', l)">{{ INFO[l].icon }} {{ INFO[l].name }}</button>
+          @for (l of yours(); track l) {
+            <button type="button" [attr.data-list]="l" [attr.title]="l === 'banned' ? 'Do not recruit' : null" [class.on]="f.list === l" [attr.aria-pressed]="f.list === l" (click)="set('list', l)">{{ INFO[l].icon }} {{ INFO[l].name }}</button>
           }
         </div>
       </div>
       <label>
         <span>Why?</span>
-        <textarea rows="3" aria-label="Why?" [placeholder]="f.list === 'naughty' ? 'What happened?' : 'What did they do right?'" [attr.maxlength]="LIMITS.note" [value]="f.reason" (input)="set('reason', $any($event.target).value)"></textarea>
+        <textarea rows="3" aria-label="Why?" [placeholder]="f.list === 'naughty' ? 'What happened?' : f.list === 'nice' ? 'What did they do right?' : 'Why shouldn’t the guild recruit them?'" [attr.maxlength]="LIMITS.note" [value]="f.reason" (input)="set('reason', $any($event.target).value)"></textarea>
       </label>
       @if (reviewHint(f); as hint) {
         <span class="hint">{{ hint }}</span>
@@ -41,18 +41,18 @@
   } @else {
     <div class="filters">
       <input type="search" placeholder="Check or add a name…" aria-label="Check or add a name" [attr.maxlength]="LIMITS.person" [value]="query()" (input)="query.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
-      <button class="primary" (click)="openForm(view() === 'nice' ? 'nice' : 'naughty', check()?.found ? '' : query().trim())" title="Add a player to either list">＋ Add</button>
+      <button class="primary" (click)="openForm(startList(), check()?.found ? '' : query().trim())" title="Add a player to a list">＋ Add</button>
     </div>
 
     @if (check(); as c) {
       @if (c.found; as p) {
         <div class="status" [attr.data-list]="p.list" aria-live="polite">
-          <span>{{ INFO[p.list].icon }} <b>{{ p.name }}</b> is on the <b>{{ INFO[p.list].name }}</b> list{{ p.reviewed ? '' : ' (not reviewed)' }}</span>
+          <span>{{ INFO[p.list].icon }} <b>{{ p.name }}</b> is on the <b>{{ INFO[p.list].full }}</b> list{{ p.reviewed ? '' : ' (not reviewed)' }}</span>
         </div>
       } @else {
         <div class="status" aria-live="polite">
-          <span><b>{{ c.name }}</b> isn't on either list. Add to</span>
-          @for (l of LISTS; track l) {
+          <span><b>{{ c.name }}</b> isn't on any list. Add to</span>
+          @for (l of yours(); track l) {
             <button (click)="openForm(l, c.name)">{{ INFO[l].icon }} {{ INFO[l].name }}</button>
           }
         </div>
@@ -62,7 +62,7 @@
     <div class="seg views" role="group" aria-label="Show">
       <button [class.on]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">All</button>
       @for (l of LISTS; track l) {
-        <button [attr.data-list]="l" [class.on]="view() === l" [attr.aria-pressed]="view() === l" (click)="view.set(l)">{{ INFO[l].icon }} {{ INFO[l].name }} <b>{{ count(l) }}</b></button>
+        <button [attr.data-list]="l" [attr.title]="l === 'banned' ? 'Do not recruit' : null" [class.on]="view() === l" [attr.aria-pressed]="view() === l" (click)="view.set(l)">{{ INFO[l].icon }} {{ INFO[l].name }} <b>{{ count(l) }}</b></button>
       }
       @if (canManage() && (unreviewed() || view() === 'review')) {
         <button [class.on]="view() === 'review'" [attr.aria-pressed]="view() === 'review'" (click)="view.set('review')" title="Entries waiting for you to approve">To review <b>{{ unreviewed() }}</b></button>
@@ -79,16 +79,16 @@
       } @else if (!all().length) {
         <p class="empty">
           <app-guild-mascot class="big" art="players" [size]="96" />
-          Nobody yet. ＋ Add puts a player on the Naughty list (avoid them) or the Nice list (happily group with them again).
+          Nobody yet. ＋ Add puts a player on the Naughty list (avoid them) or the Nice list (happily group with them again){{ canManage() ? ', or on the Banned list (do not recruit)' : '' }}.
         </p>
       } @else if (!groups().length) {
         <p class="empty">{{ query().trim() ? 'No match.' : 'Nothing left to review.' }}</p>
       } @else {
-        <div class="cols" [class.one]="groups().length === 1">
+        <div class="cols" [class.one]="groups().length === 1" [class.three]="groups().length === 3">
           @for (g of groups(); track g.list) {
             <section class="col" [attr.data-list]="g.list" [attr.aria-label]="INFO[g.list].name + ' list'">
               @if (view() !== g.list) {
-                <h4>{{ INFO[g.list].icon }} {{ INFO[g.list].name }} <span class="n">{{ g.entries.length }}</span></h4>
+                <h4>{{ INFO[g.list].icon }} {{ INFO[g.list].full }} <span class="n">{{ g.entries.length }}</span></h4>
               }
               @for (p of g.entries; track p.id) {
                 <article class="player" [class.opened]="open() === p.id" [class.pending]="!p.reviewed" [attr.aria-label]="p.name">
@@ -106,11 +106,19 @@
                     }
                   </div>
                   <p class="why">{{ p.reason }}</p>
-                  <div class="meta" [title]="'Added ' + when(p.addedAt) + (p.reviewed ? ', approved by ' + p.reviewed.by + ' ' + when(p.reviewed.at) : '')">{{ p.addedBy.name }} · {{ day(p.addedAt) }}</div>
+                  @if (p.banned; as b) {
+                    <div class="meta" [title]="'Banned ' + when(b.at) + '. Added by ' + p.addedBy.name + ' ' + when(p.addedAt)">Banned by {{ b.by }} · {{ day(b.at) }}</div>
+                  } @else {
+                    <div class="meta" [title]="'Added ' + when(p.addedAt) + (p.reviewed ? ', approved by ' + p.reviewed.by + ' ' + when(p.reviewed.at) : '')">{{ p.addedBy.name }} · {{ day(p.addedAt) }}</div>
+                  }
 
                   @if (open() === p.id) {
                     <div class="more">
-                      @if (p.reviewed; as r) {
+                      @if (p.list === 'banned') {
+                        @if (!canManage()) {
+                          <p class="state wait">Only {{ players.reviewers() }} can change the Banned list.</p>
+                        }
+                      } @else if (p.reviewed; as r) {
                         <p class="state">✓ Approved by {{ r.by }}, {{ day(r.at) }}</p>
                       } @else {
                         <p class="state wait">{{ notReviewed() }}</p>
@@ -118,17 +126,19 @@
                       @for (n of p.notes; track n.id) {
                         <div class="said">
                           <span><b>{{ n.by.name }}</b> {{ n.note }} <small>{{ day(n.at) }}</small></span>
-                          @if (n.by.id === myId() || canManage()) {
+                          @if (canManage() || (n.by.id === myId() && canNote(p))) {
                             <button class="icon" (click)="dropNote(p, n.id)" [disabled]="busy()" [attr.aria-label]="'Remove the note by ' + n.by.name" title="Remove this note">✕</button>
                           }
                         </div>
                       }
-                      <form class="say" (submit)="$event.preventDefault(); addNote(p)">
-                        <input placeholder="Add a note…" [attr.aria-label]="'Add a note about ' + p.name" [attr.maxlength]="LIMITS.note" [value]="note()" (input)="note.set($any($event.target).value)" autocomplete="off" />
-                        <button type="submit" [disabled]="busy() || !note().trim()">Add note</button>
-                      </form>
+                      @if (canNote(p)) {
+                        <form class="say" (submit)="$event.preventDefault(); addNote(p)">
+                          <input placeholder="Add a note…" [attr.aria-label]="'Add a note about ' + p.name" [attr.maxlength]="LIMITS.note" [value]="note()" (input)="note.set($any($event.target).value)" autocomplete="off" />
+                          <button type="submit" [disabled]="busy() || !note().trim()">Add note</button>
+                        </form>
+                      }
                       <div class="tools">
-                        <button class="icon" (click)="copyToMine(p)" [disabled]="mine(p)" [title]="mine(p) ? 'Already on your own list' : 'Put them on your own ' + INFO[p.list].name + ' list too (only you see it)'">{{ mine(p) ? '✓ On mine' : '⧉ Copy to mine' }}</button>
+                        <button class="icon" (click)="copyToMine(p)" [disabled]="mine(p)" [title]="mine(p) ? 'Already on your own list' : 'Put them on your own ' + INFO[ownKind(p)].name + ' list too (only you see it)'">{{ mine(p) ? '✓ On mine' : '⧉ Copy to mine' }}</button>
                         <span class="gap"></span>
                         @if (canManage()) {
                           <button class="icon" [class.on]="!!history()" (click)="toggleHistory(p)" [attr.aria-pressed]="!!history()">History</button>

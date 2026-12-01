@@ -42,7 +42,7 @@
 
   @if (guildEntry(); as g) {
     <div class="status guild" [attr.data-list]="g.list" aria-live="polite">
-      <span>{{ g.list === 'naughty' ? '😈' : '😇' }} On {{ guild.current()?.name }}'s <b>{{ g.list === 'naughty' ? 'Naughty' : 'Nice' }}</b> list: {{ g.reason }}</span>
+      <span>{{ GUILD_LISTS[g.list].icon }} On {{ guild.current()?.name }}'s <b>{{ GUILD_LISTS[g.list].full }}</b> list: {{ g.reason }}</span>
       @if (!g.reviewed) {
         <span class="pill" [title]="'Not reviewed yet: ' + guildPlayers.reviewers() + ' needs to review and approve this entry.'">Not reviewed</span>
       }

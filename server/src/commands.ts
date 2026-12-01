@@ -68,7 +68,7 @@ export const COMMANDS = [
   {
     ...inServer,
     name: 'check',
-    description: 'Is a player on the guild’s Naughty or Nice list?',
+    description: 'Is a player on the guild’s Naughty, Nice or Banned list?',
     options: [player],
   },
 ];

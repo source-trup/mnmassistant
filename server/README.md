@@ -5,8 +5,8 @@ The app itself stays on GitHub Pages. **The server decides who may see and chang
 
 | Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, and change anyone's |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned |
 | `leader` | as officer | as officer | as officer | as officer | as officer | also the leaders' notes | as officer |
 
 ## Try it on your own computer

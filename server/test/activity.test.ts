@@ -60,6 +60,20 @@ describe("what's new", () => {
     assert.deepEqual(await lines(await s.signIn('3', ['member'], 'Mem')), []);
   });
 
+  test('banning someone is news when it happens, from whoever did it, not from whoever added the entry', async () => {
+    const { s, council, captain, member, lines } = await guild();
+    const p = (await s.api(member, 'POST', 'players', { requestId: s.rid(), name: 'Grabby', list: 'naughty', reason: 'Took it' })).body;
+    assert.deepEqual(await lines(member), []);
+    s.now += 13 * DAY;
+    const [m, c, k] = [await s.signIn('3', ['member'], 'Mem'), await s.signIn('2', ['captain'], 'Cap'), await s.signIn('1', ['council'], 'Kael')];
+    await s.api(c, 'PATCH', `players/${p.id}`, { version: 1, list: 'banned' });
+    await s.api(c, 'POST', 'players', { requestId: s.rid(), name: 'Robber', list: 'banned', reason: 'x' });
+    for (const who of [m, k]) assert.deepEqual((await lines(who)).sort(), ['Cap put Grabby on the Banned list', 'Cap put Robber on the Banned list']);
+    assert.deepEqual(await lines(c), []);
+    void council;
+    void captain;
+  });
+
   test("one person's run of bank changes is one line; someone else's between them, or a pause, makes another", async () => {
     const { s, council, captain, member, move, lines } = await guild();
     for (const item of ['Silk', 'Wool', 'Iron']) {

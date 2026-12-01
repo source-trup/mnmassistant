@@ -658,7 +658,7 @@ test.describe('naughty and nice', () => {
     await expect(entry(page, 'Goodhealer').locator('.pill')).toHaveCount(0); // the Council's own
     const box = card(page).getByLabel('Check or add a name');
     await box.fill('Grabby');
-    await expect(card(page).locator('.status')).toContainText("Grabby isn't on either list");
+    await expect(card(page).locator('.status')).toContainText("Grabby isn't on any list");
     await card(page).locator('.status').getByRole('button', { name: 'Naughty' }).click();
     await expect(form(page).getByLabel('Player')).toHaveValue('Grabby');
     await form(page).getByRole('button', { name: 'Add' }).click();
@@ -754,7 +754,7 @@ test.describe('naughty and nice', () => {
     const vet = await someoneElse(server, 'Vet', 'role-veteran');
     await put(server, vet, 'Grabby', 'naughty', 'Took the loot');
     const asked: string[] = [];
-    page.on('request', (r) => r.url().endsWith('/players') && asked.push(r.method()));
+    page.on('request', (r) => new URL(r.url()).pathname.endsWith('/players') && asked.push(r.method()));
     await withServer(page, server);
     await signInAs(page, 'Member');
     await openTool(page, 'Nice list');
@@ -785,6 +785,64 @@ test.describe('naughty and nice', () => {
     await expect(own.locator('.status.guild')).toHaveCount(0);
   });
 
+  test('the banned list: everyone sees it, Captains and Council change it', async ({ page }) => {
+    const server = pretendServer();
+    const vet = await someoneElse(server, 'Vet', 'role-veteran');
+    await put(server, vet, 'Grabby', 'naughty', 'Took the loot');
+    await withServer(page, server);
+    await signInAs(page, 'Captain');
+    await openGuildTool(page, 'Naughty & Nice');
+    const banned = card(page).locator('section[data-list=banned]');
+    await expect(banned.locator('h4')).toContainText('⛔ Banned / Do not recruit');
+    await card(page).getByRole('button', { name: '⛔ Banned 0' }).click();
+    await card(page).getByRole('button', { name: '＋ Add' }).click();
+    await expect(form(page).getByRole('button', { name: '⛔ Banned' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(form(page)).toContainText('Only a Captain or Council member can change it.');
+    await form(page).getByLabel('Player').fill('Robber');
+    await form(page).getByLabel('Why?').fill('Emptied the old bank');
+    await form(page).getByRole('button', { name: 'Add' }).click();
+    await expect(entry(page, 'Robber')).toContainText('Banned by Pretend Captain');
+    // Someone's entry can be moved there.
+    await card(page).getByRole('button', { name: 'All', exact: true }).click();
+    await entry(page, 'Grabby').locator('.who').click();
+    await entry(page, 'Grabby').getByRole('button', { name: 'Edit' }).click();
+    await form(page).getByRole('button', { name: '⛔ Banned' }).click();
+    await form(page).getByRole('button', { name: 'Save' }).click();
+    await expect(banned.getByRole('article')).toHaveCount(2);
+    await expect(entry(page, 'Grabby').locator('.pill')).toHaveCount(0);
+
+    await signOut(page);
+    await signInAs(page, 'Veteran');
+    await card(page).getByRole('button', { name: '⛔ Banned 2' }).click();
+    const r = entry(page, 'Robber');
+    await expect(r).toContainText('Emptied the old bank');
+    await r.locator('.who').click();
+    await expect(r).toContainText('Only a Captain or Council member can change the Banned list.');
+    await expect(r.getByRole('button', { name: /Edit|Remove|History|Add note|Approve/ })).toHaveCount(0);
+    const box = card(page).getByLabel('Check or add a name');
+    await box.fill('robber');
+    await expect(card(page).locator('.status')).toContainText('⛔ Robber is on the Banned / Do not recruit list');
+    await box.fill('Newcomer');
+    await expect(card(page).locator('.status').getByRole('button')).toHaveText([/Naughty/, /Nice/]);
+    await box.fill('');
+    await card(page).getByRole('button', { name: '＋ Add' }).click();
+    await expect(form(page).getByRole('group', { name: 'List' }).getByRole('button')).toHaveText([/Naughty/, /Nice/]);
+    await form(page).getByRole('button', { name: 'Cancel' }).click();
+    // Your own lists: they go on the Naughty one, which also says what the guild's does.
+    await r.getByRole('button', { name: 'Copy to mine' }).click();
+    await expect.poll(async () => (await savedState(page)).players.naughty.map((p: any) => [p.name, p.note])).toEqual([['Robber', 'Emptied the old bank']]);
+    await openTool(page, 'Naughty list');
+    const own = page.locator('app-player-list-card');
+    await own.getByPlaceholder('Check or add a name…').fill('robber');
+    await expect(own.locator('.status.guild')).toContainText("⛔ On Demo Guild's Banned / Do not recruit list: Emptied the old bank");
+    // A Captain's change shows up.
+    const captain = await someoneElse(server, 'Cap2', 'role-captain');
+    const id = (await captain('GET', 'players?banned=1')).body.find((p: any) => p.name === 'Robber').id;
+    await captain('DELETE', `players/${id}`);
+    await checkIn(page);
+    await expect(r).toHaveCount(0);
+  });
+
   test('both lists fit side by side when it’s wide, and nothing spills when it’s narrow', async ({ page }) => {
     const server = pretendServer();
     const vet = await someoneElse(server, 'Vet', 'role-veteran');
@@ -792,14 +850,16 @@ test.describe('naughty and nice', () => {
     await put(server, vet, 'A'.repeat(60), 'nice', 'x'.repeat(200));
     const council = await someoneElse(server, 'Council', 'role-council');
     await put(server, council, 'Goodhealer', 'nice', 'Great heals');
+    await put(server, council, 'Robber', 'banned', 'Emptied the old bank and left the guild the same evening');
     await withServer(page, server);
     await signInAs(page, 'Captain');
     const state = await savedState(page);
-    for (const [w, sideBySide] of [[18, false], [36, true]] as const) {
+    for (const [w, sideBySide, all] of [[18, false, false], [36, true, false], [56, true, true]] as const) {
       await loadState(page, { ...state, guildPanels: { players: { shown: true, w, h: 26, x: 0, y: 0 } } });
       await expect(entry(page, 'Goodhealer')).toBeVisible();
-      const [a, b] = await card(page).locator('section').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      const [a, b, c] = await card(page).locator('section').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
       expect(a.top === b.top, String(w)).toBe(sideBySide);
+      expect(b.top === c.top, String(w)).toBe(all);
       const spills = await card(page).locator('.card').evaluate((el) => {
         const box = el.getBoundingClientRect();
         return [...el.querySelectorAll('button, .pill, .why, input')].filter((x) => x.getBoundingClientRect().right > box.right + 0.5 && x.checkVisibility()).map((x) => x.className || x.textContent);

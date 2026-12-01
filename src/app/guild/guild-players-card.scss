@@ -8,12 +8,16 @@
 [data-list='nice'] {
   --list: var(--named);
 }
+[data-list='banned'] {
+  --list: #a371f7;
+}
 
 .seg button[data-list].on {
   color: var(--text);
   background: color-mix(in srgb, var(--list) 24%, transparent);
 }
 .views {
+  flex-wrap: wrap;
   max-width: 100%;
 
   button {
@@ -68,6 +72,19 @@
 @container (min-width: 480px) {
   .cols:not(.one) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  /* The third has a row of its own until there's room. */
+  .cols:not(.one) > [data-list='banned'] {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 720px) {
+  .cols.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > [data-list='banned'] {
+      grid-column: auto;
+    }
   }
 }
 .col {

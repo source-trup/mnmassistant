@@ -1,5 +1,5 @@
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { GuildPlayers } from '../guild/guild-players.service';
+import { GuildPlayers, PLAYER_LIST_INFO } from '../guild/guild-players.service';
 import { GuildService } from '../guild/guild.service';
 import { PlayerEntry, PlayerListKind, PlayerListPanel } from '../models';
 import { TrackerStore, playerKey } from '../tracker.store';
@@ -58,6 +58,7 @@ export class PlayerListCard {
     return { state: found.kind === this.kind() ? ('here' as const) : ('other' as const), name: found.entry.name, note: found.entry.note };
   });
 
+  protected readonly GUILD_LISTS = PLAYER_LIST_INFO;
   private readonly typing = computed(() => !!this.query().trim());
   /** What your guild says about the typed name (signed-in members only). */
   protected readonly guildEntry = computed(() => (this.typing() ? this.guildPlayers.find(this.query()) : null));

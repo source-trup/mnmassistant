@@ -334,7 +334,10 @@ describe('/check', () => {
     assert.equal(r.data.flags, 64);
     assert.equal(r.data.content, '😈 **Grabby** is on the **Naughty** list (not reviewed): Took \\*everything\\*\nAdded by Mem, 2026-11-29\n> Mem: Twice');
     assert.match((await b.run('1', ['member'], 'check', { player: 'Helpy' })).data.content, /^😇 \*\*Helpy\*\* is on the \*\*Nice\*\* list: Kind/);
-    assert.equal((await b.run('1', ['member'], 'check', { player: 'Nobody' })).data.content, "**Nobody** isn't on either list.");
+    assert.equal((await b.run('1', ['member'], 'check', { player: 'Nobody' })).data.content, "**Nobody** isn't on any list.");
+    await b.s.api(captain, 'POST', 'players', { requestId: b.s.rid(), name: 'Gone', list: 'banned', reason: 'Robbed us' });
+    assert.deepEqual((await b.suggest('1', ['member'], 'check', 'player', 'go')).map((c) => c.value), ['Gone']);
+    assert.equal((await b.run('1', ['member'], 'check', { player: 'gone' })).data.content, '⛔ **Gone** is on the **Banned / Do not recruit** list: Robbed us\nBanned by Cap, 2026-11-29');
     b.s.d1.db.exec("DELETE FROM guild_permissions WHERE role_id = 'member' AND permission = 'players.add'");
     assert.match((await b.run('1', ['member'], 'check', { player: 'Grabby' })).data.content, /doesn't allow/);
     assert.deepEqual(await b.suggest('1', ['member'], 'check', 'player', 'gr'), []);

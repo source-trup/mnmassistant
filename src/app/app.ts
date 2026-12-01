@@ -187,7 +187,7 @@ export class App {
       { ...tool('requests', '🙋', 'Bank Requests', this.guild.can('requests.manage') ? 'Answer what members ask for' : 'Ask for something from the bank'), badge: this.guild.openRequests() },
       tool('crafters', '⚒️', 'Guild Crafters', 'Who can make what, and how'),
       tool('notes', '📜', 'Guild Notes', 'Notes you keep together'),
-      { ...tool('players', '⚖️', 'Naughty & Nice', 'Who to avoid, and who to group with again'), badge: this.guild.unreviewed(), badgeHint: 'to review' },
+      { ...tool('players', '⚖️', 'Naughty & Nice', 'Who to avoid, who to group with again, and who not to recruit'), badge: this.guild.unreviewed(), badgeHint: 'to review' },
     ].filter((t) => access[t.kind]);
   });
   protected readonly guildToolNames = computed(() => this.guildTools().map((t) => t.label).join(', '));

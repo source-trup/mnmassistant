@@ -2,9 +2,10 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { GuildService } from './guild.service';
 import type { GuildPlayer, PlayerList } from './shared/types';
 
-export const PLAYER_LIST_INFO: Record<PlayerList, { icon: string; name: string }> = {
-  naughty: { icon: '😈', name: 'Naughty' },
-  nice: { icon: '😇', name: 'Nice' },
+export const PLAYER_LIST_INFO: Record<PlayerList, { icon: string; name: string; full: string }> = {
+  naughty: { icon: '😈', name: 'Naughty', full: 'Naughty' },
+  nice: { icon: '😇', name: 'Nice', full: 'Nice' },
+  banned: { icon: '⛔', name: 'Banned', full: 'Banned / Do not recruit' },
 };
 
 /** Two ways of typing a name that mean the same player (as the server has it). */
@@ -12,7 +13,7 @@ export function guildNameKey(name: string): string {
   return name.normalize('NFKC').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 }
 
-/** The guild's naughty and nice lists: for its own panel, and for checking names in your own lists. */
+/** The guild's naughty, nice and banned lists: for its own panel, and for checking names in your own lists. */
 @Injectable({ providedIn: 'root' })
 export class GuildPlayers {
   private readonly guild = inject(GuildService);
@@ -43,7 +44,7 @@ export class GuildPlayers {
     const n = ++this.asked;
     const rev = this.guild.rev('players');
     const guild = this.guild.guildId();
-    const list = await this.guild.guildRequest<GuildPlayer[]>('GET', 'players');
+    const list = await this.guild.guildRequest<GuildPlayer[]>('GET', 'players?banned=1');
     if (n !== this.asked) return; // a later answer is on its way
     this.gotRev = rev;
     this.got.set({ guild, list });

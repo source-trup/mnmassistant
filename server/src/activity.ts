@@ -1,7 +1,8 @@
-import type { Activity, ActivityItem } from '../../src/app/guild/shared/types.ts';
+import type { Activity, ActivityItem, PlayerList } from '../../src/app/guild/shared/types.ts';
 import type { Ctx } from './env.ts';
 import { whole } from './http.ts';
 import type { Member } from './members.ts';
+import { ON_LIST } from './players.ts';
 
 /**
  * What others in the guild have done lately: bank changes, notes, and naughty and nice entries. Only what your rank may see,
@@ -10,6 +11,7 @@ import type { Member } from './members.ts';
 
 const BACK_MS = 14 * 24 * 3_600_000;
 const SHOWN = 30;
+const LIST_NAMES: Record<PlayerList, string> = { naughty: 'Naughty', nice: 'Nice', banned: 'Banned' };
 /** One person's bank changes with no longer than this between them are one line. */
 const TOGETHER_MS = 30 * 60_000;
 
@@ -44,8 +46,9 @@ export async function activity(ctx: Ctx, me: Member): Promise<Activity> {
       'players.add',
       ctx.db
         .prepare(
-          `SELECT p.id, p.name, p.list, p.created_at AS at, m.name AS "by" FROM players p JOIN members m ON m.id = p.created_by
-           WHERE p.guild_id = ?1 AND p.removed_at IS NULL AND p.created_at > ?2 AND p.created_by <> ?3 ORDER BY p.created_at DESC LIMIT ${SHOWN}`,
+          // Someone banned is news when they were banned, by whoever did it.
+          `SELECT p.id, p.name, ${ON_LIST}, COALESCE(p.banned_at, p.created_at) AS at, m.name AS "by" FROM players p JOIN members m ON m.id = COALESCE(p.banned_by, p.created_by)
+           WHERE p.guild_id = ?1 AND p.removed_at IS NULL AND COALESCE(p.banned_at, p.created_at) > ?2 AND m.id <> ?3 ORDER BY 4 DESC LIMIT ${SHOWN}`,
         )
         .bind(me.guildId, since, me.id),
     ),
@@ -70,12 +73,12 @@ export async function activity(ctx: Ctx, me: Member): Promise<Activity> {
       by: n.by,
       text: `${n.version === 1 ? 'wrote' : 'changed'} the note “${n.title}”`,
     })),
-    ...rows<{ id: string; name: string; list: string; at: number; by: string }>(players).map((p) => ({
-      id: `player-${p.id}`,
+    ...rows<{ id: string; name: string; list: PlayerList; at: number; by: string }>(players).map((p) => ({
+      id: `${p.list === 'banned' ? 'banned' : 'player'}-${p.id}`,
       area: 'players' as const,
       at: p.at,
       by: p.by,
-      text: `put ${p.name} on the ${p.list === 'naughty' ? 'Naughty' : 'Nice'} list`,
+      text: `put ${p.name} on the ${LIST_NAMES[p.list]} list`,
     })),
     ...rows<{ id: string; name: string; at: number; by: string }>(said).map((n) => ({ id: `said-${n.id}`, area: 'players' as const, at: n.at, by: n.by, text: `added a note about ${n.name}` })),
   ];

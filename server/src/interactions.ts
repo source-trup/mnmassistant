@@ -1,5 +1,5 @@
 import { exactCoin, parseCoin } from '../../src/app/guild/shared/money.ts';
-import type { BankAction, BankMove, Crafter, Sale } from '../../src/app/guild/shared/types.ts';
+import type { BankAction, BankMove, Crafter, PlayerList, Sale } from '../../src/app/guild/shared/types.ts';
 import { addLocation, bankMoves, bankOp, getBank } from './bank.ts';
 import { knownRecipes, listCrafters } from './crafters.ts';
 import type { Ctx } from './env.ts';
@@ -323,13 +323,19 @@ async function crafterReply(ctx: Ctx, me: Member, what: string): Promise<Reply> 
   return { item: what, content: [`Nobody lists ${esc(what)} itself.`, ...cut([...new Set(lines)])].join('\n') };
 }
 
+const LISTS: Record<PlayerList, { icon: string; name: string }> = {
+  naughty: { icon: '😈', name: 'Naughty' },
+  nice: { icon: '😇', name: 'Nice' },
+  banned: { icon: '⛔', name: 'Banned / Do not recruit' },
+};
+
 async function checkReply(ctx: Ctx, me: Member, typed: string): Promise<string> {
   const p = (await listPlayers(ctx, me)).find((x) => keyOf(x.name) === keyOf(typed));
-  if (!p) return `**${esc(typed.trim())}** isn't on either list.`;
-  const naughty = p.list === 'naughty';
+  if (!p) return `**${esc(typed.trim())}** isn't on any list.`;
+  const { icon, name } = LISTS[p.list];
   return [
-    `${naughty ? '😈' : '😇'} **${esc(p.name)}** is on the **${naughty ? 'Naughty' : 'Nice'}** list${p.reviewed ? '' : ' (not reviewed)'}: ${esc(p.reason)}`,
-    `Added by ${esc(p.addedBy.name)}, ${day(p.addedAt)}`,
+    `${icon} **${esc(p.name)}** is on the **${name}** list${p.reviewed ? '' : ' (not reviewed)'}: ${esc(p.reason)}`,
+    p.banned ? `Banned by ${esc(p.banned.by)}, ${day(p.banned.at)}` : `Added by ${esc(p.addedBy.name)}, ${day(p.addedAt)}`,
     ...p.notes.slice(-5).map((n) => `> ${esc(n.by.name)}: ${esc(n.note)}`),
   ].join('\n');
 }

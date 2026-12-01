@@ -6,9 +6,12 @@ import { need, type Member } from './members.ts';
 /**
  * The guild's naughty and nice lists. Anyone adds to them and it shows at once, marked as not reviewed until an officer
  * approves it. What's approved is what the officer saw: a later change by anyone else has to be reviewed again.
+ *
+ * And the banned (do not recruit) list: everyone sees it, and only officers change anything on it, whoever added the entry.
  */
 
-const LISTS: readonly PlayerList[] = ['naughty', 'nice'];
+const LISTS: readonly PlayerList[] = ['naughty', 'nice', 'banned'];
+const BANNED = "Your rank can look at the Banned list, but can't change it.";
 
 interface Row {
   id: string;
@@ -21,11 +24,16 @@ interface Row {
   updated_at: number;
   reviewed_at: number | null;
   reviewed_name: string | null;
+  banned_at: number | null;
+  banned_name: string | null;
   version: number;
 }
 
-const SELECT = `SELECT p.id, p.name, p.list, p.reason, p.created_by, c.name AS created_name, p.created_at, p.updated_at, p.reviewed_at, r.name AS reviewed_name, p.version
-  FROM players p JOIN members c ON c.id = p.created_by LEFT JOIN members r ON r.id = p.reviewed_by`;
+/** Which list an entry is on. */
+export const ON_LIST = "CASE WHEN p.banned_at IS NULL THEN p.list ELSE 'banned' END AS list";
+const SELECT = `SELECT p.id, p.name, ${ON_LIST}, p.reason, p.created_by, c.name AS created_name, p.created_at, p.updated_at, p.reviewed_at, r.name AS reviewed_name,
+    p.banned_at, b.name AS banned_name, p.version
+  FROM players p JOIN members c ON c.id = p.created_by LEFT JOIN members r ON r.id = p.reviewed_by LEFT JOIN members b ON b.id = p.banned_by`;
 
 function toPlayer(r: Row, notes: GuildPlayer['notes'] = []): GuildPlayer {
   return {
@@ -37,6 +45,7 @@ function toPlayer(r: Row, notes: GuildPlayer['notes'] = []): GuildPlayer {
     addedAt: r.created_at,
     updatedAt: r.updated_at,
     reviewed: r.reviewed_at === null ? null : { by: r.reviewed_name ?? '', at: r.reviewed_at },
+    banned: r.banned_at === null ? null : { by: r.banned_name ?? '', at: r.banned_at },
     version: r.version,
     notes,
   };
@@ -76,25 +85,46 @@ async function playerById(ctx: Ctx, me: Member, id: string): Promise<GuildPlayer
 }
 
 const manages = (me: Member) => me.permissions.has('players.manage');
+/** Only those who manage the lists change anything on the banned one. */
+function mayTouch(me: Member, ...lists: PlayerList[]): void {
+  if (lists.includes('banned') && !manages(me)) throw forbidden(BANNED);
+}
+/** What the list column holds: for someone banned, banned_at counts instead. */
+const stored = (list: PlayerList) => (list === 'banned' ? 'naughty' : list);
 
 /** Adds a player. Those who review entries needn't have their own reviewed. */
 export async function addPlayer(ctx: Ctx, me: Member, v: Record<string, unknown>): Promise<GuildPlayer> {
   need(me, 'players.add');
   const rid = requestId(v['requestId']);
   const f = fields(v);
+  mayTouch(me, f.list);
   const had = await ctx.db
     .prepare(`${SELECT} WHERE p.guild_id = ?1 AND p.key = ?2 AND p.removed_at IS NULL AND p.request_id <> ?3`)
     .bind(me.guildId, keyOf(f.name), rid)
     .first<Row>();
-  if (had) throw conflict(`${had.name} is already on the ${had.list} list. Add a note to that entry instead.`);
+  if (had) throw conflict(`${had.name} is already on the ${had.list} list.${had.list !== 'banned' ? ' Add a note to that entry instead.' : manages(me) ? ' Change that entry instead.' : ''}`);
   const id = crypto.randomUUID();
   try {
     await ctx.db
       .prepare(
-        `INSERT INTO players (id, guild_id, key, name, list, reason, created_by, created_at, updated_at, reviewed_at, reviewed_by, request_id, last_op)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?1) ON CONFLICT (guild_id, request_id) DO NOTHING`,
+        `INSERT INTO players (id, guild_id, key, name, list, reason, created_by, created_at, updated_at, reviewed_at, reviewed_by, request_id, last_op, banned_at, banned_by)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?1, ?12, ?13) ON CONFLICT (guild_id, request_id) DO NOTHING`,
       )
-      .bind(id, me.guildId, keyOf(f.name), f.name, f.list, f.reason, me.id, ctx.now, manages(me) ? ctx.now : null, manages(me) ? me.id : null, rid)
+      .bind(
+        id,
+        me.guildId,
+        keyOf(f.name),
+        f.name,
+        stored(f.list),
+        f.reason,
+        me.id,
+        ctx.now,
+        manages(me) ? ctx.now : null,
+        manages(me) ? me.id : null,
+        rid,
+        f.list === 'banned' ? ctx.now : null,
+        f.list === 'banned' ? me.id : null,
+      )
       .run();
   } catch (e) {
     if (/UNIQUE/.test(String((e as Error)?.message))) throw conflict(`Someone just added ${f.name}. Add a note to that entry instead.`);
@@ -111,6 +141,7 @@ export async function editPlayer(ctx: Ctx, me: Member, id: string, v: Record<str
   if (old.addedBy.id !== me.id && !manages(me)) throw forbidden('You can only change entries you added.');
   const version = whole(v['version'], 'version', 1, Number.MAX_SAFE_INTEGER);
   const f = fields({ name: old.name, list: old.list, reason: old.reason, ...v });
+  mayTouch(me, old.list, f.list);
   if (f.name === old.name && f.list === old.list && f.reason === old.reason && version === old.version) return old;
   const op = crypto.randomUUID();
   let done;
@@ -118,10 +149,26 @@ export async function editPlayer(ctx: Ctx, me: Member, id: string, v: Record<str
     [done] = await ctx.db.batch([
       ctx.db
         .prepare(
-          `UPDATE players SET key = ?4, name = ?5, list = ?6, reason = ?7, updated_at = ?8, reviewed_at = ?9, reviewed_by = ?10, version = version + 1, last_op = ?11
-           WHERE guild_id = ?1 AND id = ?2 AND version = ?3 AND removed_at IS NULL`,
+          `UPDATE players SET key = ?4, name = ?5, list = ?6, reason = ?7, updated_at = ?8, reviewed_at = ?9, reviewed_by = ?10, version = version + 1, last_op = ?11,
+             banned_at = CASE WHEN ?12 = 1 THEN COALESCE(banned_at, ?8) END, banned_by = CASE WHEN ?12 = 1 THEN COALESCE(banned_by, ?13) END
+           WHERE guild_id = ?1 AND id = ?2 AND version = ?3 AND removed_at IS NULL AND (banned_at IS NULL OR ?14 = 1)`,
         )
-        .bind(me.guildId, id, version, keyOf(f.name), f.name, f.list, f.reason, ctx.now, manages(me) ? ctx.now : null, manages(me) ? me.id : null, op),
+        .bind(
+          me.guildId,
+          id,
+          version,
+          keyOf(f.name),
+          f.name,
+          stored(f.list),
+          f.reason,
+          ctx.now,
+          manages(me) ? ctx.now : null,
+          manages(me) ? me.id : null,
+          op,
+          f.list === 'banned' ? 1 : 0,
+          me.id,
+          manages(me) ? 1 : 0,
+        ),
       audit(ctx, me, id, op, 'edit', old, f),
     ]);
   } catch (e) {
@@ -155,15 +202,20 @@ export async function approvePlayer(ctx: Ctx, me: Member, id: string, v: Record<
 export async function removePlayer(ctx: Ctx, me: Member, id: string): Promise<void> {
   const old = await playerById(ctx, me, id);
   if (old.addedBy.id !== me.id && !manages(me)) throw forbidden('You can only remove entries you added.');
+  mayTouch(me, old.list);
   const op = crypto.randomUUID();
-  await ctx.db.batch([
-    ctx.db.prepare('UPDATE players SET removed_at = ?3, version = version + 1, last_op = ?4 WHERE guild_id = ?1 AND id = ?2 AND removed_at IS NULL').bind(me.guildId, id, ctx.now, op),
+  const [done] = await ctx.db.batch([
+    ctx.db
+      .prepare('UPDATE players SET removed_at = ?3, version = version + 1, last_op = ?4 WHERE guild_id = ?1 AND id = ?2 AND removed_at IS NULL AND (banned_at IS NULL OR ?5 = 1)')
+      .bind(me.guildId, id, ctx.now, op, manages(me) ? 1 : 0),
     audit(ctx, me, id, op, 'remove', old, null),
   ]);
+  if (!done.meta.changes && !manages(me)) throw conflict('Someone changed this entry in the meantime. Look at it again.');
 }
 
 export async function addPlayerNote(ctx: Ctx, me: Member, id: string, v: Record<string, unknown>): Promise<GuildPlayer> {
   const p = await playerById(ctx, me, id);
+  mayTouch(me, p.list);
   const rid = requestId(v['requestId']);
   const note = text(v['note'], 'Note', LIMITS.note, true);
   if (p.notes.length >= 50) throw conflict('That entry has 50 notes already.');
@@ -176,6 +228,7 @@ export async function addPlayerNote(ctx: Ctx, me: Member, id: string, v: Record<
 
 export async function removePlayerNote(ctx: Ctx, me: Member, id: string, v: Record<string, unknown>): Promise<GuildPlayer> {
   const p = await playerById(ctx, me, id);
+  mayTouch(me, p.list);
   const n = p.notes.find((x) => x.id === v['noteId']);
   if (!n) throw notFound('That note is no longer there.');
   if (n.by.id !== me.id && !manages(me)) throw forbidden('You can only remove your own notes.');

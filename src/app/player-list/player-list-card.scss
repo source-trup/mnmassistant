@@ -81,6 +81,7 @@
 
     &[data-list='naughty'] { --list: var(--done); }
     &[data-list='nice'] { --list: var(--named); }
+    &[data-list='banned'] { --list: #a371f7; }
     span { overflow-wrap: anywhere; }
     .pill {
       flex: none;

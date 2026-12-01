@@ -3,6 +3,7 @@ import { BoardLink } from './board-link.service';
 import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
+import type { PlayerListKind } from '../models';
 import { GuildPlayers, PLAYER_LIST_INFO, guildNameKey } from './guild-players.service';
 import { newRequestId } from './guild.service';
 import type { GuildPlayer, PlayerChange, PlayerList } from './shared/types';
@@ -23,7 +24,10 @@ interface Form {
 
 const ACTIONS: Record<string, string> = { edit: 'Changed', approve: 'Approved', remove: 'Removed' };
 
-/** The guild's naughty and nice lists. Anyone adds; entries show at once, and say so until an officer has approved them. */
+/**
+ * The guild's naughty and nice lists. Anyone adds; entries show at once, and say so until an officer has approved them.
+ * And its banned (do not recruit) list, which everyone sees and only officers change.
+ */
 @Component({
   selector: 'app-guild-players-card',
   imports: [GuildHeadButtons, GuildMascot],
@@ -35,7 +39,9 @@ export class GuildPlayersCard extends GuildPanelBase {
   protected readonly players = inject(GuildPlayers);
   private readonly board = inject(BoardLink);
   protected readonly INFO = PLAYER_LIST_INFO;
-  protected readonly LISTS: readonly PlayerList[] = ['naughty', 'nice'];
+  protected readonly LISTS: readonly PlayerList[] = ['naughty', 'nice', 'banned'];
+  /** The ones you may put someone on. */
+  protected readonly yours = computed(() => this.LISTS.filter((l) => l !== 'banned' || this.canManage()));
 
   protected readonly query = signal('');
   protected readonly view = signal<View>('all');
@@ -51,7 +57,7 @@ export class GuildPlayersCard extends GuildPanelBase {
   protected readonly unreviewed = computed(() => this.all().filter((p) => !p.reviewed).length);
   protected readonly notReviewed = computed(() => `Not reviewed yet: ${this.players.reviewers()} needs to review and approve this entry. Until then, it's only the word of whoever added it.`);
 
-  /** What's typed, checked against both lists. */
+  /** What's typed, checked against the lists. */
   protected readonly check = computed(() => {
     const name = this.query().trim().replace(/\s+/g, ' ');
     return name && this.players.list() ? { name, found: this.players.find(name) } : null;
@@ -80,7 +86,17 @@ export class GuildPlayersCard extends GuildPanelBase {
   }
 
   protected canEdit(p: GuildPlayer): boolean {
-    return this.canManage() || p.addedBy.id === this.myId();
+    return this.canManage() || (p.list !== 'banned' && p.addedBy.id === this.myId());
+  }
+
+  /** Whether you may add a note (and take your own away). */
+  protected canNote(p: GuildPlayer): boolean {
+    return this.canManage() || p.list !== 'banned';
+  }
+
+  /** The list ＋ Add starts with: the one you're looking at. */
+  protected startList(): PlayerList {
+    return this.yours().find((l) => l === this.view()) ?? 'naughty';
   }
 
   // ---------- adding and changing ----------
@@ -96,6 +112,7 @@ export class GuildPlayersCard extends GuildPanelBase {
 
   /** What becomes of the entry's review once it's saved. */
   protected reviewHint(f: Form): string {
+    if (f.list === 'banned') return `Everyone in the guild can see this list. Only ${this.players.reviewers()} can change it.`;
     if (this.canManage()) return '';
     return f.editing?.reviewed
       ? `It was approved as it is: a change has to be reviewed again by ${this.players.reviewers()}.`
@@ -134,7 +151,7 @@ export class GuildPlayersCard extends GuildPanelBase {
   }
 
   protected async remove(p: GuildPlayer): Promise<void> {
-    if (!(await this.confirm.ask(`Remove ${p.name}?`, `${p.name} will be off the guild's ${PLAYER_LIST_INFO[p.list].name} list for everyone, along with any notes.`, 'Remove'))) return;
+    if (!(await this.confirm.ask(`Remove ${p.name}?`, `${p.name} will be off the guild's ${PLAYER_LIST_INFO[p.list].full} list for everyone, along with any notes.`, 'Remove'))) return;
     await this.run(async () => {
       await this.guild.guildRequest('DELETE', `players/${p.id}`);
       this.show(`Removed ${p.name}`);
@@ -181,19 +198,25 @@ export class GuildPlayersCard extends GuildPanelBase {
 
   // ---------- your own lists ----------
 
-  /** Already on your own list of the same kind. */
+  /** Which of your own lists they'd go on. */
+  protected ownKind(p: GuildPlayer): PlayerListKind {
+    return p.list === 'nice' ? 'nice' : 'naughty';
+  }
+
+  /** Already on it. */
   protected mine(p: GuildPlayer): boolean {
-    return this.store.findPlayer(p.name)?.kind === p.list;
+    return this.store.findPlayer(p.name)?.kind === this.ownKind(p);
   }
 
   protected async copyToMine(p: GuildPlayer): Promise<void> {
+    const kind = this.ownKind(p);
     const had = this.store.findPlayer(p.name);
-    if (had && had.kind !== p.list) {
-      const ok = await this.confirm.ask(`Move ${p.name}?`, `${p.name} is on your own ${PLAYER_LIST_INFO[had.kind].name} list. Move them to your ${PLAYER_LIST_INFO[p.list].name} list?`, 'Move', 'primary');
+    if (had && had.kind !== kind) {
+      const ok = await this.confirm.ask(`Move ${p.name}?`, `${p.name} is on your own ${PLAYER_LIST_INFO[had.kind].name} list. Move them to your ${PLAYER_LIST_INFO[kind].name} list?`, 'Move', 'primary');
       if (!ok) return;
     }
-    if (!this.guild.ownTab) this.store.copyPlayer(p.list, p.name, p.reason);
-    else if (!(await this.board.ask({ do: 'player', list: p.list, name: p.name, note: p.reason }))) return this.show('Open your board in another tab first');
-    this.show(`Now on your own ${PLAYER_LIST_INFO[p.list].name} list`);
+    if (!this.guild.ownTab) this.store.copyPlayer(kind, p.name, p.reason);
+    else if (!(await this.board.ask({ do: 'player', list: kind, name: p.name, note: p.reason }))) return this.show('Open your board in another tab first');
+    this.show(`Now on your own ${PLAYER_LIST_INFO[kind].name} list`);
   }
 }

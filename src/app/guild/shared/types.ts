@@ -25,9 +25,9 @@ export const PERMISSIONS = [
   'notes.manage',
   /** Read and write the leaders' notes. */
   'notes.leaders',
-  /** See the guild's naughty and nice lists, and add to them. */
+  /** See the guild's naughty, nice and banned lists, and add to the first two. */
   'players.add',
-  /** Approve entries, and change or remove anyone's. */
+  /** Approve entries, change or remove anyone's, and keep the banned list. */
   'players.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -305,7 +305,8 @@ export interface BankRequest {
 
 // ---------- naughty and nice ----------
 
-export type PlayerList = 'naughty' | 'nice';
+/** Banned: do not recruit. Everyone sees it; only those who manage the lists change anything on it. */
+export type PlayerList = 'naughty' | 'nice' | 'banned';
 
 export interface GuildPlayer {
   id: string;
@@ -317,6 +318,8 @@ export interface GuildPlayer {
   updatedAt: number;
   /** Who approved it as it now stands; null while it hasn't been reviewed. */
   reviewed: { by: string; at: number } | null;
+  /** Who put them on the banned list. Missing from an older server. */
+  banned?: { by: string; at: number } | null;
   version: number;
   notes: { id: string; by: { id: string; name: string }; note: string; at: number }[];
 }

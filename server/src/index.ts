@@ -204,7 +204,11 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
   }
 
   if (what === 'players') {
-    if (!a && m === 'GET') return json(await listPlayers(ctx, me));
+    if (!a && m === 'GET') {
+      const all = await listPlayers(ctx, me);
+      // A tab open since before there was a banned list would show it as another.
+      return json(url.searchParams.has('banned') ? all : all.filter((p) => p.list !== 'banned'));
+    }
     if (!a && m === 'POST') return json(await addPlayer(ctx, me, await bodyJson(req)), 201);
     if (a && !b && m === 'PATCH') return json(await editPlayer(ctx, me, a, await bodyJson(req)));
     if (a && !b && m === 'DELETE') {

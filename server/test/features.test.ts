@@ -451,6 +451,80 @@ describe('naughty and nice', () => {
     assert.equal((await s.api(r.member, 'PATCH', `players/${t.id}`, { version: 1, name: 'grabby' })).status, 409);
   });
 
+  test('everyone sees the banned list, and only Captains and Council change anything on it', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    const banned = async (t: string) => (await s.api(t, 'GET', 'players?banned=1')).body.filter((x: any) => x.list === 'banned');
+    for (const who of [r.member, r.veteran]) {
+      const no = await add(s, who, { list: 'banned' });
+      assert.equal(no.status, 403);
+      assert.match(no.body.message, /can look at the Banned list/);
+    }
+    assert.deepEqual(await banned(r.council), []);
+    const p = (await add(s, r.captain, { list: 'banned', reason: 'Robbed us' })).body;
+    assert.deepEqual([p.list, p.banned.by, p.reviewed.by], ['banned', 'Captain', 'Captain']);
+    for (const who of Object.values(r)) assert.deepEqual((await banned(who)).map((x: any) => [x.name, x.reason]), [['Grabby', 'Robbed us']]);
+    assert.equal((await pulse(s, r.council)).unreviewed, 0);
+    // A tab from before there was such a list isn't told of it, and can't add them elsewhere.
+    assert.deepEqual(await all(s, r.council), []);
+    const dup = await add(s, r.member, { name: 'grabby', list: 'nice' });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.body.message, 'Grabby is already on the banned list.');
+    assert.match((await add(s, r.council)).body.message, /on the banned list\. Change that entry/);
+
+    const n = (await s.api(r.council, 'POST', `players/${p.id}/notes`, { requestId: s.rid(), note: 'Also Grabbier' })).body.notes[0];
+    for (const who of [r.member, r.veteran]) {
+      for (const [m, path, b] of [
+        ['PATCH', '', { version: 1, reason: 'x' }],
+        ['PATCH', '', { version: 1, list: 'nice' }],
+        ['DELETE', ''],
+        ['POST', '/notes', { requestId: s.rid(), note: 'x' }],
+        ['POST', '/drop-note', { noteId: n.id }],
+        ['POST', '/approve', { version: 1 }],
+        ['GET', '/history'],
+      ] as [string, string, unknown?][]) assert.equal((await s.api(who, m, `players/${p.id}${path}`, b)).status, 403, m + path);
+    }
+    assert.deepEqual((await banned(r.member)).map((x: any) => [x.reason, x.version, x.notes.length]), [['Robbed us', 1, 1]]);
+    // Another officer's change leaves who banned them, and when.
+    s.now += MIN;
+    const e = (await s.api(r.council, 'PATCH', `players/${p.id}`, { version: 1, reason: 'Robbed us twice' })).body;
+    assert.deepEqual([e.list, e.reason, e.banned], ['banned', 'Robbed us twice', p.banned]);
+    assert.equal((await s.api(r.council, 'DELETE', `players/${p.id}`)).status, 200);
+    assert.deepEqual(await banned(r.member), []);
+    assert.equal((await add(s, r.member)).status, 201); // the name is free again
+  });
+
+  test('an entry moved to the banned list is out of its author’s hands, until it’s moved back', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    const p = (await add(s, r.member)).body;
+    const note = (await s.api(r.veteran, 'POST', `players/${p.id}/notes`, { requestId: s.rid(), note: 'Me too' })).body.notes[0];
+    assert.equal((await s.api(r.member, 'PATCH', `players/${p.id}`, { version: 1, list: 'banned' })).status, 403); // not even their own
+    const b = (await s.api(r.captain, 'PATCH', `players/${p.id}`, { version: 1, list: 'banned' })).body;
+    assert.deepEqual([b.list, b.banned.by, b.addedBy.name, b.notes.length, b.reviewed.by], ['banned', 'Captain', 'Mem', 1, 'Captain']);
+    assert.equal((await s.api(r.member, 'PATCH', `players/${p.id}`, { version: 2, reason: 'x' })).status, 403);
+    assert.equal((await s.api(r.member, 'DELETE', `players/${p.id}`)).status, 403);
+    assert.equal((await s.api(r.veteran, 'POST', `players/${p.id}/drop-note`, { noteId: note.id })).status, 403);
+    const back = (await s.api(r.council, 'PATCH', `players/${p.id}`, { version: 2, list: 'naughty' })).body;
+    assert.deepEqual([back.list, back.banned], ['naughty', null]);
+    const h = (await s.api(r.council, 'GET', `players/${p.id}/history`)).body;
+    assert.deepEqual(h.map((x: any) => [x.by, x.before.list, x.after.list]), [['Council', 'banned', 'naughty'], ['Captain', 'naughty', 'banned']]);
+    assert.equal((await s.api(r.member, 'DELETE', `players/${p.id}`)).status, 200);
+  });
+
+  test('banning wins over what its author does at the same moment', async () => {
+    const s = new TestServer();
+    const r = await ranks(s);
+    for (let i = 0; i < 6; i++) {
+      const p = (await add(s, r.member, { name: `Rush ${i}` })).body;
+      s.d1.overlap = true;
+      const [ban, gone] = await Promise.all([s.api(r.captain, 'PATCH', `players/${p.id}`, { version: 1, list: 'banned' }), s.api(r.member, i % 2 ? 'DELETE' : 'PATCH', `players/${p.id}`, i % 2 ? undefined : { version: 1, reason: 'x' })]);
+      const now = (await s.api(r.council, 'GET', 'players?banned=1')).body.find((x: any) => x.id === p.id);
+      if (ban.status === 200) assert.deepEqual([now?.list, now?.reason, gone.status >= 400], ['banned', 'Took the loot', true], String(i));
+      else assert.notEqual(now?.list, 'banned');
+    }
+  });
+
   test('a reason is needed, and another guild’s lists are out of reach', async () => {
     const s = new TestServer();
     const r = await ranks(s);
