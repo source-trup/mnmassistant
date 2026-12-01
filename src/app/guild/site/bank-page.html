@@ -136,6 +136,9 @@
                     <th scope="col" class="num">{{ COLUMN_LABEL[k] }}</th>
                   }
                   <th scope="col" class="num">How many</th>
+                  @if (canTimes()) {
+                    <th scope="col">In the bank</th>
+                  }
                   <th scope="col" class="at">Where</th>
                   @if (canRequest() && !canEdit()) {
                     <th scope="col"><span class="sr">Ask for it</span></th>
@@ -161,9 +164,12 @@
                       <td class="num hide">{{ valueText(r.facts, k) || '–' }}</td>
                     }
                     <td class="num many">{{ num(l.count) }}</td>
+                    @if (canTimes()) {
+                      <td class="under" data-label="In the bank">{{ l.times ? age(l.times.since) : '' }}</td>
+                    }
                     <td class="at under">
                       @for (p of r.places; track p.id) {
-                        <span>{{ p.name }}@if (r.places.length > 1) { ({{ p.count }})}</span>
+                        <span>{{ p.name }}@if (r.places.length > 1) { ({{ p.count }})}@if (canTimes() && timesOf(p.lots); as t) {, for {{ age(t.here) }}}</span>
                       }
                     </td>
                     @if (canRequest() && !canEdit()) {
@@ -349,9 +355,25 @@
       @for (p of r.places; track p.id) {
         <li>
           <span>{{ p.name }}</span><b>{{ num(p.count) }}</b>
+          @if (canTimes()) {
+            <div class="lots">
+              @for (x of p.lots; track $index) {
+                <p>
+                  @if (p.lots.length > 1) {
+                    <b>{{ num(x.count) }}</b> of them:
+                  }
+                  in the bank <b>{{ age(x.since) }}</b>, here <b>{{ age(x.here) }}</b>
+                  <span class="quiet">&ngsp;(in since {{ day(x.since) }}@if (x.here !== x.since) {, here since {{ day(x.here) }}})</span>
+                </p>
+              }
+            </div>
+          }
         </li>
       }
     </ul>
+    @if (canTimes() && lotsDiffer(r)) {
+      <p class="quiet">When some are taken out or moved, the ones that have been in the bank longest count as going first.</p>
+    }
     @if (canRequest()) {
       @for (m of asks.mineFor(r.item); track m.id) {
         <p class="tell wait">You asked for {{ m.count }} on {{ day(m.createdAt) }}. It's waiting for an answer.</p>

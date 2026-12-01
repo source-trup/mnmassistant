@@ -25,6 +25,8 @@ export const PERMISSIONS = [
   'notes.manage',
   /** Read and write the leaders' notes. */
   'notes.leaders',
+  /** See how long things have been in the bank. */
+  'bank.times',
   /** See the guild's naughty, nice and banned lists, and add to the first two. */
   'players.add',
   /** Approve entries, change or remove anyone's, and keep the banned list. */
@@ -108,6 +110,17 @@ export interface BankStock {
   item: string;
   locationId: string;
   count: number;
+  /** For those who may see how long things have been there: the longest in the bank first. */
+  lots?: BankLot[];
+}
+
+/** Some of an item that came in together. */
+export interface BankLot {
+  count: number;
+  /** When it came into the bank. */
+  since: number;
+  /** When it came to where it is now. */
+  here: number;
 }
 
 /** What's known about an item: JSON text (ItemFacts and OwnFacts, see item-facts.ts), empty when there's nothing. */

@@ -2,6 +2,7 @@ import { bankItemsQuery } from './bank-items.ts';
 import { LIMITS, type Bank, type BankAction, type BankLocation, type BankMove, type BankMovesPage, type BankOp, type Source } from '../../src/app/guild/shared/types.ts';
 import type { Ctx } from './env.ts';
 import { badRequest, conflict, contains, keyOf, notFound, oneOf, requestId, text, whole } from './http.ts';
+import { timesQuery, withTimes, type MoveRow as TimedMove } from './bank-times.ts';
 import { need, type Member } from './members.ts';
 import { esc, notify } from './notify.ts';
 import { ensureItem } from './sales.ts';
@@ -14,7 +15,8 @@ const ACTIONS: readonly BankAction[] = ['add', 'remove', 'move', 'set'];
 /** What's where; and, for the app, what's known about each item. */
 export async function getBank(ctx: Ctx, me: Member, withItems = false): Promise<Bank> {
   need(me, 'bank.view');
-  const [locations, stock, items, last] = await ctx.db.batch([
+  const withAges = withItems && me.permissions.has('bank.times');
+  const [locations, stock, items, last, moves] = await ctx.db.batch([
     ctx.db.prepare('SELECT id, name FROM bank_locations WHERE guild_id = ?1 AND archived_at IS NULL ORDER BY name COLLATE NOCASE').bind(me.guildId),
     ctx.db
       .prepare(
@@ -23,10 +25,12 @@ export async function getBank(ctx: Ctx, me: Member, withItems = false): Promise<
       )
       .bind(me.guildId),
     ...(withItems ? [bankItemsQuery(ctx, me.guildId), ctx.db.prepare(`${LAST} WHERE v.guild_id = ?1 ORDER BY v.id DESC LIMIT 1`).bind(me.guildId)] : []),
+    ...(withAges ? [timesQuery(ctx, me.guildId)] : []),
   ]);
+  const counts = stock.results as unknown as Bank['stock'];
   return {
     locations: locations.results as unknown as Bank['locations'],
-    stock: stock.results as unknown as Bank['stock'],
+    stock: withAges ? withTimes(counts, moves.results as unknown as TimedMove[]) : counts,
     ...(withItems ? { items: items.results as unknown as Bank['items'], last: (last.results[0] as unknown as Bank['last']) ?? null } : {}),
   };
 }

@@ -161,6 +161,13 @@
             <option [value]="k">{{ KEY_LABEL[k] }}</option>
           }
         </select>
+        @if (canTimes()) {
+          <select aria-label="Sort by time" [class.on]="sort().by === 'age' || sort().by === 'here'" (change)="sortByTime($any($event.target).value)">
+            <option value="" [selected]="sort().by !== 'age' && sort().by !== 'here'">Any time</option>
+            <option value="age" [selected]="sort().by === 'age'">Longest in bank</option>
+            <option value="here" [selected]="sort().by === 'here'">Longest in place</option>
+          </select>
+        }
         <select aria-label="Group by" [class.on]="!!group()" (change)="group.set($any($event.target).value)">
           <option value="" [selected]="!group()">One list</option>
           <option value="place" [selected]="group() === 'place'">By location</option>
@@ -221,7 +228,10 @@
               </div>
               <div class="where">
                 @for (p of r.places; track p.id) {
-                  <span class="spot" [class.here]="place() === p.id">{{ p.name }} <b>{{ p.count }}</b></span>
+                  <span class="spot" [class.here]="place() === p.id" [attr.title]="canTimes() && timesOf(p.lots) ? 'There for ' + age(timesOf(p.lots)!.here) : null">{{ p.name }} <b>{{ p.count }}</b>@if (canTimes() && timesOf(p.lots); as t) { · {{ shortAge(t.here) }}}</span>
+                }
+                @if (canTimes() && l.times; as t) {
+                  <span class="spot age" [title]="'In the bank since ' + when(t.since)">In bank {{ shortAge(t.since) }}</span>
                 }
                 @if (!canEdit() && canRequest()) {
                   <button class="icon ask" (click)="request(r.item)" [attr.aria-label]="'Request ' + r.item" title="Ask for this from the bank">Request</button>
@@ -241,6 +251,11 @@
                   }
                   @if (canEdit()) {
                     @for (p of r.places; track p.id) {
+                      @if (canTimes()) {
+                        @for (x of p.lots; track $index) {
+                          <div class="sub"><span class="by" [title]="'In the bank since ' + when(x.since) + ', there since ' + when(x.here)">{{ p.name }}: {{ x.count }} in the bank {{ age(x.since) }}, there {{ age(x.here) }}</span></div>
+                        }
+                      }
                       <div class="sub">
                         <span class="by">{{ p.name }} · {{ p.count }}</span>
                         <span class="acts">

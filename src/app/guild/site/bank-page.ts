@@ -60,6 +60,11 @@ export class BankPage extends BankLogic {
     return row ? { row, card: this.lines().get(row.item)!.card } : null;
   });
 
+  /** Some of it has been there longer than the rest. */
+  protected lotsDiffer(row: { places: readonly { lots: readonly unknown[] }[] }): boolean {
+    return row.places.some((p) => p.lots.length > 1);
+  }
+
   protected choose(item: string): void {
     this.chosen.set(item);
   }
@@ -88,6 +93,13 @@ export class BankPage extends BankLogic {
     { id: 'name:1', label: 'Name, A to Z' },
     { id: 'qty:-1', label: 'Most of it first' },
     { id: 'qty:1', label: 'Least of it first' },
+    ...(this.canTimes()
+      ? [
+          { id: 'age:-1', label: 'Longest in the bank first' },
+          { id: 'age:1', label: 'Newest in the bank first' },
+          { id: 'here:-1', label: 'Longest in its place first' },
+        ]
+      : []),
     ...[...new Set([...this.columns(), ...this.statChoices()])].map((k) => ({ id: `${k}:${firstDir(k)}`, label: `Best ${this.KEY_LABEL[k]} first` })),
   ]);
   protected readonly sortId = computed(() => `${this.sort().by}:${this.sort().dir}`);

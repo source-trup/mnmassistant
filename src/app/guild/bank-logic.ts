@@ -13,8 +13,12 @@ import {
   matches,
   parseSearch,
   passes,
+  ageText,
+  isStat,
+  shortAge,
   sortRows,
   summary,
+  timesOf,
   understood,
   valueOf,
   valueText,
@@ -24,6 +28,7 @@ import {
   type SortBy,
   type StatFilter,
   type StatKey,
+  type Times,
 } from './bank-ledger';
 import { GuildPanelBase } from './guild-panel';
 import { GuildError, newRequestId } from './guild.service';
@@ -48,6 +53,8 @@ export interface BankForm {
 interface Line {
   row: LedgerRow;
   count: number;
+  /** How long it's been there, for those who may see. */
+  times: Times | null;
   card: ReturnType<typeof bankCard>;
   summary: string;
 }
@@ -108,6 +115,14 @@ export abstract class BankLogic extends GuildPanelBase {
   private readonly found = signal<{ typed: string; items: LookupItem[] }>({ typed: '', items: [] });
 
   protected readonly canEdit = computed(() => this.guild.can('bank.edit'));
+  /** How long things have been there is for the guild's leaders. */
+  protected readonly canTimes = computed(() => this.guild.can('bank.times') && this.ledger().some((r) => r.places.some((p) => p.lots.length)));
+  /** The server's time, as of the last check-in. */
+  private readonly clock = computed(() => {
+    this.guild.pulses();
+    this.bank();
+    return Date.now() + this.guild.clockOffset();
+  });
   protected readonly canRequest = computed(() => this.guild.can('requests.add'));
 
   // ---------- the inventory ----------
@@ -151,7 +166,7 @@ export abstract class BankLogic extends GuildPanelBase {
   protected readonly columns = computed<StatKey[]>(() => {
     const typed = this.words().flatMap((w) => (w.stat ? [w.stat] : []));
     const by = this.sorted()?.by;
-    const sortedBy = by && by !== 'name' && by !== 'qty' ? [by] : [];
+    const sortedBy = by && isStat(by) ? [by] : [];
     return [...new Set([...this.stats().map((s) => s.key), ...typed, ...sortedBy])].slice(0, COLUMNS);
   });
 
@@ -165,16 +180,21 @@ export abstract class BankLogic extends GuildPanelBase {
   protected readonly groups = computed<Group[]>(() => {
     const at = this.place();
     const lines = this.lines();
-    const line = (row: LedgerRow, count: number): Line => ({ row, count, ...lines.get(row.item)! });
+    const line = (row: LedgerRow, count: number, where = ''): Line => ({
+      row,
+      count,
+      times: timesOf(row.places.filter((p) => !where || p.id === where).flatMap((p) => p.lots)),
+      ...lines.get(row.item)!,
+    });
     const rows = this.hits()
       .filter((r) => !at || r.places.some((p) => p.id === at))
-      .map((r) => line(r, at ? r.places.find((p) => p.id === at)!.count : r.total));
+      .map((r) => line(r, at ? r.places.find((p) => p.id === at)!.count : r.total, at));
     const make = (key: string, title: string, list: Line[]): Group => ({ key, title, lines: sortRows(list, this.sort()), total: list.reduce((n, l) => n + l.count, 0) });
     switch (this.group()) {
       case 'place':
         return (this.bank()?.locations ?? [])
           .filter((l) => !at || l.id === at)
-          .map((l) => make(l.id, l.name, rows.flatMap((x) => x.row.places.filter((p) => p.id === l.id).map((p) => line(x.row, p.count)))))
+          .map((l) => make(l.id, l.name, rows.flatMap((x) => x.row.places.filter((p) => p.id === l.id).map((p) => line(x.row, p.count, p.id)))))
           .filter((g) => g.lines.length);
       case 'slot':
         // Something that fits two slots is under both.
@@ -206,8 +226,13 @@ export abstract class BankLogic extends GuildPanelBase {
 
   protected setSort(by: SortBy): void {
     const now = this.sort();
-    const first = by === 'name' ? 1 : by === 'qty' ? -1 : firstDir(by);
+    const first = by === 'name' ? 1 : isStat(by) ? firstDir(by) : -1;
     this.sorted.set({ by, dir: now.by === by ? (now.dir === 1 ? -1 : 1) : first });
+  }
+
+  /** The longest there first; or not by time. */
+  protected sortByTime(by: string): void {
+    this.sorted.set(by === 'age' || by === 'here' ? { by, dir: -1 } : null);
   }
 
   protected addStat(select: HTMLSelectElement): void {
@@ -245,6 +270,18 @@ export abstract class BankLogic extends GuildPanelBase {
   protected toggle(key: string): void {
     this.open.set(this.open() === key ? '' : key);
   }
+
+  // ---------- how long it's been there ----------
+
+  protected age(since: number): string {
+    return ageText(Math.max(0, this.clock() - since));
+  }
+
+  protected shortAge(since: number): string {
+    return shortAge(Math.max(0, this.clock() - since));
+  }
+
+  protected timesOf = timesOf;
 
   // ---------- loading ----------
 

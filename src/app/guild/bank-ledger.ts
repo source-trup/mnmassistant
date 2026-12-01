@@ -1,7 +1,7 @@
 import { GEAR_CLASSES, INSTRUMENTS, SLOT_LABEL, SLOT_TYPES, STATS, STAT_LABEL, type SlotType, type Stat } from '../gear/gear';
 import { cardFromFacts, cardMissing, type CardData } from '../item-card/card-data';
 import { EXTRA_STATS, mergeFacts, type ExtraStat, type ItemFacts, type OwnFacts } from './shared/item-facts';
-import type { Bank, LookupItem } from './shared/types';
+import type { Bank, BankLot, LookupItem } from './shared/types';
 
 /** The Guild Bank's inventory: one row per item, searched, filtered and sorted. */
 
@@ -25,7 +25,8 @@ export interface LedgerRow {
   editedBy: string | null;
   editedAt: number | null;
   total: number;
-  places: { id: string; name: string; count: number }[];
+  /** The lots, for those who may see how long things have been there; none otherwise. */
+  places: { id: string; name: string; count: number; lots: readonly BankLot[] }[];
 }
 
 export interface StatFilter {
@@ -70,7 +71,7 @@ export function ledgerOf(b: Bank): LedgerRow[] {
       rows.set(s.item, row);
     }
     row.total += s.count;
-    row.places.push({ id: s.locationId, name: names.get(s.locationId) ?? '?', count: s.count });
+    row.places.push({ id: s.locationId, name: names.get(s.locationId) ?? '?', count: s.count, lots: s.lots ?? [] });
   }
   for (const r of rows.values()) r.places.sort((x, y) => x.name.localeCompare(y.name));
   return [...rows.values()];
@@ -301,21 +302,68 @@ export function understood(words: readonly Word[]): string {
 
 // ---------- sorting ----------
 
-export type SortBy = 'name' | 'qty' | StatKey;
+/** 'age' and 'here': how long in the bank, and where it is now. */
+export type SortBy = 'name' | 'qty' | 'age' | 'here' | StatKey;
+export const isStat = (by: SortBy): by is StatKey => by !== 'name' && by !== 'qty' && by !== 'age' && by !== 'here';
 export interface Sort {
   by: SortBy;
   dir: 1 | -1;
 }
 
 /** Items without the stat come last, whichever way it's sorted; ties are by name. */
-export function sortRows<T extends { row: LedgerRow; count: number }>(rows: readonly T[], sort: Sort): T[] {
+export function sortRows<T extends { row: LedgerRow; count: number; times?: Times | null }>(rows: readonly T[], sort: Sort): T[] {
   const name = (a: T, b: T) => a.row.item.localeCompare(b.row.item, undefined, { sensitivity: 'base', numeric: true });
   return [...rows].sort((a, b) => {
     if (sort.by === 'name') return name(a, b) * sort.dir;
     if (sort.by === 'qty') return (a.count - b.count) * sort.dir || name(a, b);
+    if (!isStat(sort.by)) {
+      // The longest is the one that came first.
+      const key = sort.by === 'age' ? 'since' : 'here';
+      const [p, q] = [a.times?.[key], b.times?.[key]];
+      if (p === undefined || q === undefined) return Number(p === undefined) - Number(q === undefined) || name(a, b);
+      return (q - p) * sort.dir || name(a, b);
+    }
     const x = valueOf(a.row.facts, sort.by);
     const y = valueOf(b.row.facts, sort.by);
     if (!x !== !y) return x ? -1 : 1;
     return (x - y) * sort.dir || name(a, b);
   });
+}
+
+// ---------- how long it's been there ----------
+
+/** Of some of an item: when the longest of it came into the bank, and to where it is. */
+export interface Times {
+  since: number;
+  here: number;
+}
+
+export function timesOf(lots: readonly BankLot[]): Times | null {
+  return lots.length ? { since: Math.min(...lots.map((l) => l.since)), here: Math.min(...lots.map((l) => l.here)) } : null;
+}
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const many = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** "5 hours", "12 days", "4 months", "1 year 2 months". */
+export function ageText(ms: number): string {
+  if (ms < HOUR) return 'under an hour';
+  if (ms < 2 * DAY) return many(Math.floor(ms / HOUR), 'hour');
+  const days = Math.floor(ms / DAY);
+  if (days < 60) return many(days, 'day');
+  const months = Math.floor(days / 30.44);
+  if (months < 12) return many(months, 'month');
+  const rest = months % 12;
+  return many(Math.floor(months / 12), 'year') + (rest ? ` ${many(rest, 'month')}` : '');
+}
+
+/** The same, where there's little room: "5h", "12d", "4mo", "1y 2mo". */
+export function shortAge(ms: number): string {
+  return ageText(ms)
+    .replace('under an hour', '<1h')
+    .replace(/ years?/, 'y')
+    .replace(/ months?/, 'mo')
+    .replace(/ days?/, 'd')
+    .replace(/ hours?/, 'h');
 }

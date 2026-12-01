@@ -234,7 +234,7 @@ test.describe('guild bank', () => {
     await fill({ 'How many': '4' });
     await form.getByLabel(/^To/).selectOption('Mule');
     await form.getByRole('button', { name: 'Save' }).click();
-    await expect(row.locator('.spot')).toHaveText(['Mule 4', 'Vault 6']);
+    await expect(row.locator('.spot')).toHaveText([/^Mule 4/, /^Vault 6/, /^In bank/]); // the Council's times with them
 
     await row.getByLabel('Take out Silk at Vault').click();
     await fill({ 'How many': '99' });

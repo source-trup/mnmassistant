@@ -116,9 +116,11 @@ test('every page fits every window, whatever the text size, and its buttons can 
             .filter((e) => {
               e.scrollIntoView({ block: 'center', inline: 'nearest' });
               const r = e.getBoundingClientRect();
-              return r.width < 1 || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
+              // What's taller than the window (a long reason, in big text) can be scrolled through; it only has to be there.
+              const tall = r.height > innerHeight;
+              return r.width < 1 || r.left < -1 || r.right > innerWidth + 1 || (!tall && (r.top < -1 || r.bottom > innerHeight + 1)) || r.bottom < 0 || r.top > innerHeight;
             })
-            .map((e) => e.textContent?.trim().slice(0, 30)),
+            .map((e) => `${e.textContent?.trim().slice(0, 30)} ${JSON.stringify(e.getBoundingClientRect())}`),
         );
         if (lost.length) problems.push(`${kind} ${size} ${width}x${height}: out of reach: ${lost.slice(0, 4).join(' | ')}`);
       }
