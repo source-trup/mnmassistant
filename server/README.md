@@ -79,7 +79,8 @@ Use a test server of your own first; the guild's later is the same.
 2. With **Developer Mode** on (Settings → Advanced), copy the server id and each role's id.
 3. Copy `guild.example.json` to `guild.local.json` (git-ignored), fill it in, then
    `node scripts/setup-guild.ts guild.local.json --remote`. Run it again whenever ranks change.
-4. Put `DISCORD_CLIENT_ID` and `DISCORD_BOT_TOKEN` in `.dev.vars`, then `node scripts/register-commands.ts <server id>`.
+4. Put `DISCORD_CLIENT_ID` and `DISCORD_BOT_TOKEN` in `.dev.vars`, then `node scripts/register-commands.ts <server id>`. Run it again
+   whenever `src/commands.ts` changes (after deploying).
 
 ### 4. The app
 
@@ -126,9 +127,30 @@ Without one, that alert is simply off. Posts mention nobody but those roles, wha
 
 ## Backups
 
-D1 keeps every minute of the last 7 days on the free plan: `npx wrangler d1 time-travel info mnm-guild-live`,
-and `… restore mnm-guild-live --timestamp=<when>`. For longer, `node scripts/backup.ts` saves a copy to `backups/` (git-ignored);
-keep those somewhere private. `sqlite3 check.sqlite < backups/<file>.sql` opens one to look at.
+- **The last 7 days, to the minute:** D1 keeps these by itself (free plan): `npx wrangler d1 time-travel info mnm-guild-live`, and
+  `… restore mnm-guild-live --timestamp=<when>`. Try this first.
+- **A copy a day:** the Worker makes one around 09:17 UTC and puts it in Cloudflare KV (free), apart from the database. Each stays 35 days, and
+  each month's first one 400 days; then KV drops it. It has everything the guild entered, so nothing removed is gone from the copies until
+  then, but no sign-ins, and no item data (that's rebuilt). It's only set up once: `npx wrangler kv namespace create mnm-guild-backups`, with the id in
+  `wrangler.jsonc`. A day it fails shows as failed under **Settings → Trigger events** and in the Worker's logs.
+- **A copy on your computer:** `node scripts/backup.ts` exports the whole database to `backups/` (git-ignored). Keep those somewhere private.
+
+```sh
+node scripts/backups.ts                        # lists the daily copies, and complains if the latest is old
+node scripts/backups.ts get daily/2026-12-01   # downloads one to backups/, with the SQL to restore it
+```
+
+To restore one, put it into a **new** database, and look it over before switching to it:
+
+```sh
+npx wrangler d1 create mnm-guild-restored      # put its database_id and name into wrangler.jsonc
+npm run migrate:remote
+npx wrangler d1 execute DB --remote --file backups/daily-2026-12-01.sql
+node scripts/update-items.ts --remote
+npx wrangler deploy
+```
+
+Everyone signs in again after that. `sqlite3 check.sqlite < backups/<file>.sql` opens an export from `backup.ts` to look at.
 
 ## How it's kept straight
 

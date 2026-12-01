@@ -191,6 +191,26 @@ export interface Pulse {
   unreviewed?: number;
 }
 
+/** Something someone else in the guild did. */
+export interface ActivityItem {
+  id: string;
+  /** The panel it's about. */
+  area: 'bank' | 'notes' | 'players';
+  at: number;
+  by: string;
+  /** Follows the name: "added 10× Silk to the bank". */
+  text: string;
+}
+
+export interface Activity {
+  /** Newest first. */
+  items: ActivityItem[];
+  /** What you've looked at already: later ones are new to you. */
+  seenAt: number;
+  /** The server's clock, to say what you've seen now. */
+  now: number;
+}
+
 // ---------- shared timers ----------
 
 export type SharedTimerKind = 'timer' | 'camp';

@@ -37,11 +37,16 @@
       <label title="Items a tradeskill makes"><input type="checkbox" [checked]="f.crafted" (change)="set({ crafted: !f.crafted })" /> Crafted</label>
       <label title="No known drop and not craftable: quest rewards, starting gear, vendor items, or simply unknown so far"><input type="checkbox" [checked]="f.quest" (change)="set({ quest: !f.quest })" /> Quest &amp; other</label>
       <label title="Include drops from raid bosses"><input type="checkbox" [checked]="f.raid" (change)="set({ raid: !f.raid })" /> Raid</label>
+      @if (stock.known()) {
+        <label title="Only what the guild bank has, wherever else it comes from"><input type="checkbox" [checked]="onlyBank()" (change)="setOnlyBank(!onlyBank())" /> 🏦 In the guild bank</label>
+      }
     </span>
   </div>
   <p class="lead" aria-live="polite">
     {{ results().length }} upgrade{{ results().length === 1 ? '' : 's' }}{{ f.slot ? ' for ' + slotName(f.slot) : '' }}, biggest first.
-    @if (f.crafted || f.quest) {
+    @if (onlyBank()) {
+      Only what the guild bank has, so the other filters are ignored (except the slot).
+    } @else if (f.crafted || f.quest) {
       The mob level only limits drops.
     }
     @if (!c.cls) {
@@ -76,6 +81,14 @@
           <span class="rep">over <span [appItemTip]="u.replaces[0]">{{ u.replaces[0].name }}</span>@if (u.replaces.length > 1) { + <span [appItemTip]="u.replaces[1]">{{ u.replaces[1].name }}</span>}</span>
         }
       </div>
+      @if (stock.count(u.item.name); as n) {
+        <div class="bank">
+          <span>🏦 The guild bank has {{ n }}</span>
+          @if (stock.canAsk()) {
+            <button class="small" (click)="stock.ask(u.item.name)" [attr.aria-label]="'Request ' + u.item.name + ' from the guild bank'">Request</button>
+          }
+        </div>
+      }
       <div class="how">
         @if (dropOf(u); as d) {
             @let k = con(d.hi);
@@ -100,7 +113,7 @@
         } @else if (craftedOf(u); as text) {
           <span>⚒ Crafted: {{ text }}</span>
         } @else if (u.how.kind === 'mine') {
-          <span>🛠 Your item{{ u.how.text ? ': ' + u.how.text : '' }}</span>
+          <span>{{ u.item.custom?.guild ? '🏦 The guild’s own item' : '🛠 Your item' }}{{ u.how.text ? ': ' + u.how.text : '' }}</span>
         } @else {
           <span class="muted">Quest or other (no known drop)</span>
         }
@@ -109,7 +122,7 @@
   } @empty {
     @if (!recommended() || level() !== null) {
       <li class="empty">
-        {{ recommended() ? 'No upgrades found from mobs around your level. Try the Upgrades view with a higher mob level.' : 'No upgrades match these filters.' }}
+        {{ recommended() ? 'No upgrades found from mobs around your level. Try the Upgrades view with a higher mob level.' : onlyBank() ? 'The guild bank has no upgrades for this character' + (f.slot ? ' in this slot.' : '.') : 'No upgrades match these filters.' }}
       </li>
     }
   }

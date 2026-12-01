@@ -1,5 +1,6 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ConfirmService } from '../confirm.service';
+import { GuildStock } from '../guild/guild-stock.service';
 import { ItemSearch } from '../loot/item-search';
 import { LootItem, WishItem, WishlistPanel } from '../models';
 import { PriceService, coin, itemSources } from '../prices/price.service';
@@ -56,6 +57,13 @@ import { ItemEditorService } from '../item-card/item-editor.service';
                 <span class="title">{{ r.item.name }}</span>
                 <span class="from" [class.unknown]="!r.from">{{ r.from || 'where? click to add' }}</span>
               </button>
+              @if (r.bank) {
+                @if (stock.canAsk()) {
+                  <button class="small bank" (click)="stock.ask(r.item.name)" [title]="'The guild bank has ' + r.bank + ': click to request it'" [attr.aria-label]="'Request ' + r.item.name + ' from the guild bank'">🏦 {{ r.bank }}</button>
+                } @else {
+                  <span class="bank" [title]="'The guild bank has ' + r.bank">🏦 {{ r.bank }}</span>
+                }
+              }
               @if (r.price) {
                 <span class="price" title="Typical Trem asking price (last 30 days)">~{{ r.price }}</span>
               }
@@ -196,6 +204,10 @@ import { ItemEditorService } from '../item-card/item-editor.service';
       font-size: 0.75rem;
       color: var(--named);
     }
+    .bank {
+      flex: none;
+      color: var(--spirit);
+    }
     .x {
       flex: none;
       opacity: 0.6;
@@ -220,11 +232,13 @@ export class WishlistCard {
   private readonly prices = inject(PriceService);
   private readonly confirm = inject(ConfirmService);
   private readonly editor = inject(ItemEditorService);
+  protected readonly stock = inject(GuildStock);
 
   private readonly opened = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     void this.prices.load();
+    effect(() => this.stock.keepFresh());
   }
 
   protected readonly counts = computed(() => {
@@ -243,7 +257,7 @@ export class WishlistCard {
         ? drops[0].mob + (drops[0].rate !== null ? ` (${(drops[0].rate * 100).toFixed(0)}%)` : '') + (drops.length > 1 ? ` +${drops.length - 1} more` : '')
         : '';
       const typical = it ? this.prices.typicalAsk(it) : null;
-      return { item, from: item.from || auto, price: typical !== null ? coin(typical) : '' };
+      return { item, from: item.from || auto, price: typical !== null ? coin(typical) : '', bank: item.got ? 0 : this.stock.count(item.name) };
     });
   });
 

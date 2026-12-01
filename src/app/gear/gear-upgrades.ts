@@ -19,6 +19,7 @@ import {
   recommend,
   wtcItemUrl,
 } from './gear';
+import { GuildStock } from '../guild/guild-stock.service';
 import { GearDataService } from './gear-data.service';
 import { ItemTip } from '../item-card/item-tip';
 
@@ -43,6 +44,7 @@ export class GearUpgrades {
 
   protected readonly store = inject(TrackerStore);
   protected readonly data = inject(GearDataService);
+  protected readonly stock = inject(GuildStock);
 
   protected readonly SLOT_TYPES = SLOT_TYPES;
   protected readonly SLOT_LABEL = SLOT_LABEL;
@@ -71,8 +73,14 @@ export class GearUpgrades {
       return lvl === null ? [] : recommend(items, byId, npcs, who, this.weights(), lvl);
     }
     const f = this.finder();
+    const slot = (f.slot as SlotType | null) ?? null;
+    if (this.onlyBank()) {
+      // Where else it comes from doesn't matter.
+      const all: FinderOptions = { slot, maxMob: null, drops: true, crafted: true, quest: true, raid: true };
+      return findUpgrades(items.filter((i) => this.stock.count(i.name)), byId, npcs, who, this.weights(), all);
+    }
     const opts: FinderOptions = {
-      slot: (f.slot as SlotType | null) ?? null,
+      slot,
       maxMob: this.maxMob(),
       drops: f.drops,
       crafted: f.crafted,
@@ -85,6 +93,15 @@ export class GearUpgrades {
   protected readonly shown = computed(() => this.results().slice(0, this.limit()));
 
   // ---------- filters ----------
+
+  private readonly bankTicked = signal(false);
+  /** Only what the guild bank has. */
+  protected readonly onlyBank = computed(() => this.bankTicked() && this.stock.known());
+
+  protected setOnlyBank(on: boolean): void {
+    this.bankTicked.set(on);
+    this.limit.set(PAGE);
+  }
 
   protected set(patch: Partial<GearFinder>): void {
     this.store.setGearFinder(patch);

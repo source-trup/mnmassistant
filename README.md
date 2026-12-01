@@ -85,7 +85,7 @@ Across the top of the page, left to right:
 | **🕰️ Game time** | The [game clock](#game-time), with how long until 6 PM and 6 AM; click it for more. |
 | **?** | The quick guide. |
 | **🔔 / 🔕** | Mutes all alerts. |
-| **☰** | Tidy panels, Save layout to file, Load layout from file, Reset all timers, Reset all counters, [Theme](#themes) picker, Test sound & voice, Quick guide. |
+| **☰** | Tidy panels, Save layout to file, Load layout from file, Reset all timers, Reset all counters, [Theme](#themes) picker, Test sound & voice, whether to share [anonymous usage stats](#anonymous-usage-stats), [guild sign-in](#guild-panels) with Discord (or signing out), Quick guide. |
 
 **Quick guide:** **?** in the toolbar (or **☰ → Quick guide**) opens a short "How to use" guide. It starts with the
 tools, then the rest of the toolbar, panels, timers, Named / PH timers, buffs and notes, and saving. It opens by itself
@@ -464,16 +464,25 @@ yours rather than replacing them.
 
 For members of a guild that uses them. Until the guild server is set up in this copy of the app, none of this appears.
 **☰ → Guild sign-in with Discord** adds a tile with your guild's name to the toolbar. Click it for the guild's panels your Discord rank allows (ticked
-when open). Everyone else's app is unchanged.
+when open). Everyone else's app is unchanged. The ranks named here (Captain and Council) are Darkness's; another guild's are whatever it sets up.
 
 | Panel | What it does |
 | --- | --- |
-| **🤝 Guild Sales** | Members' sales and purchases: item, how many, total price, who, and optionally the character, the other person, the date and a note. **＋ Enter** adds yours; **Undo** takes back one you entered. Filter by item, sold or bought, and member; the totals cover everything that matches. Officers can also edit, remove and restore, see what was changed (📜), and enter sales for others. |
-| **🏦 Guild Bank** | The guild's ledger: what the bank holds, where, and what each thing is, with its icon, stats and item card from the item databases. Search in plain words (a name, `chest wisdom`, `int 5+`, `cleric weapon`, `2h`, `instruments`, `percussion 50`) or pick a slot, class and stats, and click a column to sort by it. Click a location to see just that one, or list everything by location or slot. **History** is permanent, and has every change. Officers make entries (**＋ Entry** looks items up as you type; add, take out, move or correct), manage **Locations**, and can create items the databases don't have, or correct ones they do, the same way as 🛠 My items. Others can **Request** an item. |
-| **🙋 Bank Requests** | Ask for something the bank has (pick it from the list, or press **Request** on it in Guild Bank), up to as many as it has; take it back any time before it's answered. You see your own requests. Officers see everyone's (the number in the guild menu is how many are waiting) and approve or decline with a reply; approving can take the items out of the bank at the same time, recorded like any withdrawal. |
-| **⚒️ Guild Crafters** | Members' crafting characters: skills and levels, things they make, and the materials. ★ featured items always show; **All** opens the rest. Click a skill to see everyone who has it, best first, or search for an item. **☑ List** makes a checklist of the materials on your board. You keep your own characters (recipes the item databases know fill themselves in); officers can keep anyone's, and enter someone who isn't signed up. |
-| **📜 Guild Notes** | Notes everyone can read and edit, and notes only the leaders can see. Every save is kept in **History**. If someone saves while you're writing, you see theirs and choose; nothing is lost. |
-| **⚖️ Naughty & Nice** | The guild's own two lists, side by side when the panel is wide: players to avoid and players to group with again, each with a reason. Type a name to check it against both, or to add it. Anyone can add; entries show right away, marked **Not reviewed** until an officer approves them (officers' own need no review). Changing your entry after it was approved means it's reviewed again. One entry per player: open it to add a note, or **Copy to mine** for your own list. You edit and remove your own entries; officers can change anyone's, see the **History**, and have a **To review** list (the number in the guild menu). Your own Naughty and Nice lists stay private; when you check a name there, they also tell you what the guild's say. |
+| **🤝 Guild Sales** | Members' sales and purchases: item, how many, total price, who, and optionally the character, the other person, the date and a note. **＋ Enter** adds yours; **Undo** takes back one you entered. Filter by item, sold or bought, and member; the totals cover everything that matches. Captains and Council can also edit, remove and restore, see what was changed (📜), and enter sales for others. |
+| **🏦 Guild Bank** | The guild's ledger: what the bank holds, where, and what each thing is, with its icon, stats and item card from the item databases. Search in plain words (a name, `chest wisdom`, `int 5+`, `cleric weapon`, `2h`, `instruments`, `percussion 50`) or pick a slot, class and stats, and click a column to sort by it. Click a location to see just that one, or list everything by location or slot. **History** is permanent, and has every change. Captains and Council make entries (**＋ Entry** looks items up as you type; add, take out, move or correct), manage **Locations**, and can create items the databases don't have, or correct ones they do, the same way as 🛠 My items. Others can **Request** an item. |
+| **🙋 Bank Requests** | Ask for something the bank has (pick it from the list, or press **Request** on it in Guild Bank), up to as many as it has; take it back any time before it's answered. You see your own requests. Captains and Council see everyone's (the number in the guild menu is how many are waiting) and approve or decline with a reply; approving can take the items out of the bank at the same time, recorded like any withdrawal. |
+| **⚒️ Guild Crafters** | Members' crafting characters: skills and levels, things they make, and the materials. ★ featured items always show; **All** opens the rest. Click a skill to see everyone who has it, best first, or search for an item. **☑ List** makes a checklist of the materials on your board. You keep your own characters (recipes the item databases know fill themselves in); Captains and Council can keep anyone's, and enter someone who isn't signed up. |
+| **📜 Guild Notes** | Notes everyone can read and edit, and notes only the Council can see. Every save is kept in **History**. If someone saves while you're writing, you see theirs and choose; nothing is lost. |
+| **⚖️ Naughty & Nice** | The guild's own two lists, side by side when the panel is wide: players to avoid and players to group with again, each with a reason. Type a name to check it against both, or to add it. Anyone can add; entries show right away, marked **Not reviewed** until a Captain or Council member approves them (their own need no review). Changing your entry after it was approved means it's reviewed again. One entry per player: open it to add a note, or **Copy to mine** for your own list. You edit and remove your own entries; Captains and Council can change anyone's, see the **History**, and have a **To review** list (the number in the guild menu). Your own Naughty and Nice lists stay private; when you check a name there, they also tell you what the guild's say. |
+
+**What's new.** The guild's menu lists what others did lately: bank changes (a run of them by one person is one line), notes, and Naughty &
+Nice entries. Click one to open its panel. A dot on the guild's tile, and a gold edge on the line, mark what you haven't seen; opening the menu
+counts as seeing it, on all your computers. Only what your rank may see is listed, for two weeks, and never your own doings.
+
+**The bank in your own tools.** The Gear Planner's upgrades and the Wishlist show **🏦** and how many when the guild bank has an item; click
+**Request** (in the Wishlist, the 🏦 itself) to ask for it. **🏦 In the guild bank** among the upgrade filters shows just what the bank has,
+wherever else it comes from. Items the guild made itself can be picked and worn in the Gear Planner like your own; signed out, their names stay
+but not their stats.
 
 **In its own tab.** **↗** on a guild panel's title bar, or beside it in the guild menu, opens the panel in a browser tab of its own,
 filling the window. The address can be bookmarked (`?panel=bank`, `sales`, `requests`, `crafters`, `notes` or `players`); if you're
@@ -486,14 +495,23 @@ everyone's guild menu, and **Others can control it** (on to start with) lets the
 they do shows on yours within a few seconds, and kills they log go into your kill history, so the respawn estimate and drop
 odds use them too; your earlier history isn't shared. Unticked, others can only watch. Anyone can put a shared timer on their
 board from the guild menu, where it alerts them like their own. It stays shared while your computer is off, until you untick it
-or delete the timer, or an officer stops it. Everyone's countdown agrees, even if their computer's clock doesn't.
+or delete the timer, or a Captain or Council member stops it. Everyone's countdown agrees, even if their computer's clock doesn't.
 
 A guild can have its own look: colors and a mascot on its panels and menu, while the rest of the app keeps your theme.
 The mascot keeps still until you use the panel, and always if your computer is set to show less motion. Looks are in
 `src/app/guild/guild-style.ts`, with their pictures in `public/guild/`.
 
-Prices need units (`2g 35s`), because a bare number could mean anything. The same things can be done from Discord with
-**/sale** and **/bank**.
+Prices need units (`2g 35s`), because a bare number could mean anything.
+
+**In Discord.** The replies are only shown to you.
+
+| Command | What it does |
+| --- | --- |
+| **/sale** | Enter, list, undo, edit and remove sales. |
+| **/bank** | What the bank has and what went in and out; for Captains and Council, making entries. |
+| **/request** | Ask for something the bank has. The reply has a button to cancel it. |
+| **/crafter** | Who makes an item, or has a skill. For an item nobody lists: the skill it takes, and who has it. |
+| **/check** | Whether a player is on the guild's Naughty or Nice list, and why. |
 
 What you enter in these panels, and timers you share, are stored on the guild's server and shown to its members. With it goes your Discord id,
 your name in the guild's Discord and your roles there, which decide what you may do. It isn't kept in this browser
@@ -847,6 +865,12 @@ between setups such as one layout per camp:
   kill and loot history, your notes, buff sets, and your theme.
 - **☰ → Load layout from file…** replaces the whole board with a saved file, after confirming. Timers and buffs come
   back **stopped**. Kill history and buff sets from the file are **added** to yours, not swapped out.
+
+- **Open in two tabs,** the one you opened last has the board, and the other stops and says so (two would overwrite each other). **Use it
+  here** takes the board back. [Guild panels in their own tab](#guild-panels) don't count.
+- **If it can't be saved** (the browser's storage is full or blocked), a message says so and offers to save to a file instead.
+- **If a saved board can't be read,** you get a new one, and the old one is kept: download it from the message at the bottom. Nothing is saved
+  over it.
 
 > Browser data can be wiped by clearing site data or using a different browser or profile. Save a layout file now
 > and then if your history matters to you.

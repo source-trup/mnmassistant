@@ -4,6 +4,7 @@ import { LEVEL_CAP } from '../level-range/level-range';
 import { GearCharacter, GearPanel } from '../models';
 import { formatAgo } from '../time';
 import { TrackerStore } from '../tracker.store';
+import { GuildStock } from '../guild/guild-stock.service';
 import { GEAR_CLASSES, RACES, weightsFor } from './gear';
 import { GearDataService } from './gear-data.service';
 import { GearDoll } from './gear-doll';
@@ -36,8 +37,11 @@ export class GearCard {
     { id: 'recommended', label: 'Recommended', hint: 'The biggest upgrades you can get around your level' },
   ] as const;
 
+  private readonly stock = inject(GuildStock);
+
   constructor() {
     void this.data.load();
+    effect(() => this.stock.keepFresh());
     // Only Bards use instruments, and MnMdb is a big download for everyone else.
     effect(() => {
       if (this.character()?.cls === 'Bard') untracked(() => this.data.needInstruments());

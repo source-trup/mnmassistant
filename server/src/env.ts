@@ -1,5 +1,7 @@
 export interface Env {
   DB: D1Database;
+  /** Where the daily copy goes (backup.ts). */
+  BACKUPS?: KVNamespace;
   /** Where the website is; sign-in always returns here. */
   APP_URL: string;
   /** Comma-separated origins allowed to call the API from a browser. */

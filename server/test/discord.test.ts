@@ -28,11 +28,12 @@ class Bot {
   async run(user: string, roles: string[], line: string, opts: Record<string, string | number> = {}, id?: string, resolved?: object): Promise<any> {
     const [name, sub] = line.split(' ');
     const options = Object.entries(opts).map(([n, value]) => ({ name: n, type: typeof value === 'number' ? 4 : 3, value }));
-    return this.post(user, roles, { type: 2, data: { name, options: [{ name: sub, type: 1, options }], resolved } }, '100', id);
+    return this.post(user, roles, { type: 2, data: { name, options: sub ? [{ name: sub, type: 1, options }] : options, resolved } }, '100', id);
   }
   async suggest(user: string, roles: string[], line: string, focus: string, value: string): Promise<any[]> {
     const [name, sub] = line.split(' ');
-    const r = await this.post(user, roles, { type: 4, data: { name, options: [{ name: sub, type: 1, options: [{ name: focus, type: 3, value, focused: true }] }] } });
+    const options = [{ name: focus, type: 3, value, focused: true }];
+    const r = await this.post(user, roles, { type: 4, data: { name, options: sub ? [{ name: sub, type: 1, options }] : options } });
     return r.data.choices;
   }
 }
@@ -218,18 +219,124 @@ describe('item cards in replies', () => {
 
 describe('command definitions', () => {
   test("within Discord's limits, required options first", () => {
-    for (const c of COMMANDS) {
-      for (const s of c.options as any[]) {
-        assert.match(s.name, /^[a-z]{1,32}$/);
-        assert.ok(s.description.length <= 100, s.description);
-        assert.ok(s.options.length <= 25);
-        let optional = false;
-        for (const o of s.options) {
-          assert.ok(o.description.length <= 100, o.description);
-          if (!o.required) optional = true;
-          else assert.ok(!optional, `${c.name} ${s.name} ${o.name}`);
-        }
+    const boxes = (where: string, options: any[]) => {
+      assert.ok(options.length <= 25);
+      let optional = false;
+      for (const o of options) {
+        assert.ok(o.description.length <= 100, o.description);
+        if (!o.required) optional = true;
+        else assert.ok(!optional, `${where} ${o.name}`);
       }
+    };
+    for (const c of COMMANDS) {
+      assert.match(c.name, /^[a-z]{1,32}$/);
+      assert.ok(c.description.length <= 100, c.description);
+      const options = c.options as any[];
+      // All parts, or all boxes: Discord refuses a mixture.
+      assert.ok(options.every((o) => o.type === 1) || options.every((o) => o.type !== 1), c.name);
+      if (options[0].type !== 1) boxes(c.name, options);
+      else
+        for (const s of options) {
+          assert.match(s.name, /^[a-z]{1,32}$/);
+          assert.ok(s.description.length <= 100, s.description);
+          boxes(`${c.name} ${s.name}`, s.options);
+        }
     }
+  });
+});
+
+describe('/request', () => {
+  async function withBank() {
+    const b = new Bot();
+    const council = await b.s.signIn('90', ['council'], 'Kael');
+    const vault = (await b.s.api(council, 'POST', 'bank/locations', { name: 'Vault' })).body.id;
+    const put = (item: string, count: number) => b.s.api(council, 'POST', 'bank/moves', { requestId: b.s.rid(), action: 'add', item, count, locationId: vault });
+    await put('Silk', 5);
+    await put('Iron Ore', 1);
+    return { b, council };
+  }
+
+  test('asks for what the bank has, only they see it, and it can be cancelled', async () => {
+    const { b, council } = await withBank();
+    assert.deepEqual((await b.suggest('1', ['member'], 'request', 'item', 'si')).map((c) => c.value), ['Silk']);
+    const r = await b.run('1', ['member'], 'request', { item: 'silk', count: 2, note: 'For a robe' });
+    assert.equal(r.data.flags, 64);
+    assert.match(r.data.content, /Asked for \*\*2× Silk\*\*/);
+    const list = async () => (await b.s.api(council, 'GET', 'requests')).body.map((x: any) => [x.item, x.count, x.note, x.member.name, x.status]);
+    assert.deepEqual(await list(), [['Silk', 2, 'For a robe', 'Nick1', 'open']]);
+    const button = r.data.components[0].components[0];
+    assert.equal(button.label, 'Cancel request');
+    const others = await b.post('2', ['member'], { type: 3, data: { custom_id: button.custom_id } });
+    assert.match(others.data.content, /no longer there/);
+    assert.match((await b.post('1', ['member'], { type: 3, data: { custom_id: button.custom_id } })).data.content, /Cancelled: 2× Silk/);
+    assert.equal((await list())[0][4], 'cancelled');
+  });
+
+  test('one unless they say; the same command twice asks once; not what the bank lacks', async () => {
+    const { b, council } = await withBank();
+    for (let i = 0; i < 2; i++) await b.run('1', ['member'], 'request', { item: 'Iron Ore' }, 'interaction-same');
+    assert.equal((await b.s.api(council, 'GET', 'requests')).body.length, 1);
+    assert.match((await b.run('1', ['member'], 'request', { item: 'Gold' })).data.content, /The bank has no Gold/);
+    assert.match((await b.run('1', ['member'], 'request', { item: 'Silk', count: 6 })).data.content, /only has 5 Silk/);
+    assert.match((await b.run('1', ['other'], 'request', { item: 'Silk' })).data.content, /no access/);
+    assert.deepEqual(await b.suggest('1', ['other'], 'request', 'item', 'si'), []);
+    // Answered meanwhile: cancelling says so.
+    const r = await b.run('1', ['member'], 'request', { item: 'Silk' });
+    const id = (await b.s.api(council, 'GET', 'requests')).body.find((x: any) => x.item === 'Silk').id;
+    await b.s.api(council, 'POST', `requests/${id}/decide`, { decision: 'declined' });
+    assert.match((await b.post('1', ['member'], { type: 3, data: { custom_id: r.data.components[0].components[0].custom_id } })).data.content, /answered in the meantime/);
+  });
+});
+
+describe('/crafter', () => {
+  async function withCrafters() {
+    const b = new Bot();
+    const vet = await b.s.signIn('90', ['veteran'], 'Vet');
+    const add = (name: string, level: number, items: string[] = []) =>
+      b.s.api(vet, 'POST', 'crafters', { requestId: b.s.rid(), name, skills: [{ skill: 'Smithing', level }], items: items.map((item) => ({ item, featured: false, note: 'No *rush*', skill: 'Smithing', trivial: null, recipe: [{ text: 'Iron', qty: 2 }] })) });
+    await add('Forge', 120, ['Iron Dagger']);
+    await add('Anvil', 200);
+    return b;
+  }
+
+  test('by item, by skill, by part of a name', async () => {
+    const b = await withCrafters();
+    assert.deepEqual((await b.suggest('1', ['member'], 'crafter', 'what', 'smi')).map((c) => c.value), ['Smithing']);
+    assert.deepEqual((await b.suggest('1', ['member'], 'crafter', 'what', 'dag')).map((c) => c.value), ['Iron Dagger']);
+    const item = await b.run('1', ['member'], 'crafter', { what: 'iron dagger' });
+    assert.equal(item.data.flags, 64);
+    assert.equal(item.data.content, '**Forge** (Vet) makes Iron Dagger · Smithing 120 · 2× Iron · No \\*rush\\*');
+    assert.equal((await b.run('1', ['member'], 'crafter', { what: 'smithing' })).data.content, '**Anvil** (Vet) · Smithing 200\n**Forge** (Vet) · Smithing 120');
+    assert.match((await b.run('1', ['member'], 'crafter', { what: 'dagg' })).data.content, /Forge/);
+    assert.equal((await b.run('1', ['member'], 'crafter', { what: 'Moon @everyone' })).data.content.startsWith('Nobody lists Moon'), true);
+    assert.match((await b.run('1', ['other'], 'crafter', { what: 'smithing' })).data.content, /no access/);
+  });
+
+  test('an item nobody lists: who has the skill that makes it', async () => {
+    const b = await withCrafters();
+    const card = JSON.stringify({ from: 'wtc', recipes: [{ skill: 'Smithing', trivial: 50, station: '', makes: 1, items: [] }, { skill: 'Baking', trivial: null, station: '', makes: 1, items: [] }] });
+    b.s.d1.db.prepare("INSERT INTO known_items (key, name, label, card) VALUES ('steel dagger', 'Steel Dagger', '', ?)").run(card);
+    const said = (await b.run('1', ['member'], 'crafter', { what: 'Steel Dagger' })).data.content.split('\n');
+    assert.deepEqual(said, ['Nobody lists Steel Dagger itself.', "It's made with Smithing (trivial 50). Who has the skill:", '**Anvil** (Vet) · Smithing 200', '**Forge** (Vet) · Smithing 120', "It's made with Baking. Nobody in the guild lists that skill."]);
+  });
+});
+
+describe('/check', () => {
+  test('says which list, why and by whom; or that they are on neither', async () => {
+    const b = new Bot();
+    const mem = await b.s.signIn('90', ['member'], 'Mem');
+    const captain = await b.s.signIn('91', ['captain'], 'Cap');
+    const p = (await b.s.api(mem, 'POST', 'players', { requestId: b.s.rid(), name: 'Grabby', list: 'naughty', reason: 'Took *everything*' })).body;
+    await b.s.api(captain, 'POST', 'players', { requestId: b.s.rid(), name: 'Helpy', list: 'nice', reason: 'Kind' });
+    await b.s.api(mem, 'POST', `players/${p.id}/notes`, { requestId: b.s.rid(), note: 'Twice' });
+    assert.deepEqual((await b.suggest('1', ['member'], 'check', 'player', 'gr')).map((c) => c.value), ['Grabby']);
+    const r = await b.run('1', ['member'], 'check', { player: ' grabby ' });
+    assert.equal(r.data.flags, 64);
+    assert.equal(r.data.content, '😈 **Grabby** is on the **Naughty** list (not reviewed): Took \\*everything\\*\nAdded by Mem, 2026-11-29\n> Mem: Twice');
+    assert.match((await b.run('1', ['member'], 'check', { player: 'Helpy' })).data.content, /^😇 \*\*Helpy\*\* is on the \*\*Nice\*\* list: Kind/);
+    assert.equal((await b.run('1', ['member'], 'check', { player: 'Nobody' })).data.content, "**Nobody** isn't on either list.");
+    b.s.d1.db.exec("DELETE FROM guild_permissions WHERE role_id = 'member' AND permission = 'players.add'");
+    assert.match((await b.run('1', ['member'], 'check', { player: 'Grabby' })).data.content, /doesn't allow/);
+    assert.deepEqual(await b.suggest('1', ['member'], 'check', 'player', 'gr'), []);
   });
 });

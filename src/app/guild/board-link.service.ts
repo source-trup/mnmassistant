@@ -21,6 +21,8 @@ export class BoardLink {
     if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(CHANNEL);
     channel.onmessage = (e) => {
+      // The tab that has the board now does it.
+      if (this.store.storage.paused()) return;
       const m = e.data as { ask?: unknown; at?: unknown; task?: unknown } | null;
       if (!m || typeof m.ask !== 'string' || typeof m.at !== 'number' || Date.now() - m.at > WAIT_MS) return;
       if (this.perform(m.task)) channel.postMessage({ done: m.ask });

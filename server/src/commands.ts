@@ -17,6 +17,7 @@ const member = { type: USER, name: 'member', description: "Someone else's (Capta
 const sale = (description: string, required = true) => ({ type: STRING, name: 'sale', description, required, autocomplete: true, max_length: 100 });
 const location = (name: string, description: string, required = true) => ({ type: STRING, name, description, required, autocomplete: true, max_length: LIMITS.person });
 const count = (description: string, min = 1) => ({ type: INTEGER, name: 'count', description, required: true, min_value: min, max_value: LIMITS.quantity });
+const player = { type: STRING, name: 'player', description: 'Their name', required: true, autocomplete: true, max_length: LIMITS.person };
 const reason = { type: STRING, name: 'reason', description: 'Why, or who for', max_length: LIMITS.note };
 
 const sub = (name: string, description: string, options: unknown[] = []) => ({ type: SUB, name, description, options });
@@ -51,5 +52,23 @@ export const COMMANDS = [
       sub('set', 'Correct a count (Captains and Council)', [item(), count('How many there really are', 0), location('location', 'Where'), reason]),
       sub('newlocation', 'Add a location (Captains and Council)', [{ type: STRING, name: 'name', description: 'Its name', required: true, max_length: LIMITS.person }]),
     ],
+  },
+  {
+    ...inServer,
+    name: 'request',
+    description: 'Ask for something from the guild bank',
+    options: [item(), { ...count('How many (1 unless you say)'), required: false }, { ...note, description: 'Why, or who for' }],
+  },
+  {
+    ...inServer,
+    name: 'crafter',
+    description: 'Who in the guild can make something',
+    options: [{ type: STRING, name: 'what', description: 'An item, or a skill such as Smithing', required: true, autocomplete: true, max_length: LIMITS.item }],
+  },
+  {
+    ...inServer,
+    name: 'check',
+    description: 'Is a player on the guild’s Naughty or Nice list?',
+    options: [player],
   },
 ];

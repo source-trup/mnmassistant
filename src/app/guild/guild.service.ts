@@ -194,6 +194,7 @@ export class GuildService {
     clearTimeout(this.nextPulse);
     const token = this.token();
     if (!token) return;
+    if (this.store.storage.paused()) return; // the board is in another tab
     if (document.visibilityState !== 'visible') return; // again as soon as it's back in view
     if (!this.current()) {
       // Signed in, but the server couldn't say who you are yet (or you had no access then).

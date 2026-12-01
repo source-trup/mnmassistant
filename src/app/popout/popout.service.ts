@@ -69,6 +69,10 @@ export class PopoutService {
       if (left.length !== ids.length) this.ids.set(left);
       else if (!ids.length && this.win) this.close();
     });
+    // The board moved to another tab.
+    effect(() => {
+      if (this.store.storage.paused()) this.close();
+    });
     const mark = () => (this.lastMainInput = Date.now());
     document.addEventListener('pointerdown', mark, true);
     document.addEventListener('keydown', mark, true);

@@ -39,13 +39,19 @@
             } @else {
               🌑
             }
+            @if (news.fresh()) {
+              <span class="news-dot"></span>
+            }
           </span>
           <span class="cap" aria-hidden="true"><span class="cap-name">{{ guild.current()?.name }}</span> ▾</span>
-          <span class="tl">{{ guild.current()?.name }} guild panels</span>
+          <span class="tl">{{ guild.current()?.name }} guild panels{{ news.fresh() ? ', ' + news.fresh() + ' new' : '' }}</span>
         </button>
         <span class="tool-tip" role="tooltip" id="tool-tip-guild">
           <b>{{ guild.current()?.name }}</b>
           <span>Your guild's panels: {{ guildToolNames() }}.</span>
+          @if (news.fresh(); as n) {
+            <span>{{ n }} new {{ n === 1 ? 'thing' : 'things' }} since you last looked.</span>
+          }
           <small>Click to choose</small>
         </span>
       </span>
@@ -79,6 +85,20 @@
       </button>
       <a class="own-tab" [href]="t.href" target="_blank" rel="noopener" (click)="guildMenu.hidePopover()" [attr.aria-label]="'Open ' + t.label + ' in its own tab'" title="Open in its own tab (a link you can bookmark)">↗</a>
       </span>
+    }
+    @if (news.items().length) {
+      <hr />
+      <span class="menu-title">What's new{{ news.fresh() ? ' · ' + news.fresh() : '' }}</span>
+      <div class="news" role="group" aria-label="What's new">
+        @for (n of news.items(); track n.id) {
+          <button class="item" [class.fresh]="n.fresh" (click)="store.openGuildPanel(n.area); guildMenu.hidePopover()" [title]="'Open ' + (n.area === 'bank' ? 'Guild Bank' : n.area === 'notes' ? 'Guild Notes' : 'Naughty & Nice')">
+            <span class="txt">
+              <span class="line"><b>{{ n.by }}</b> {{ n.text }}</span>
+              <span class="sub">{{ newsAge(n.at) }} ago{{ n.fresh ? ' · new' : '' }}</span>
+            </span>
+          </button>
+        }
+      </div>
     }
     @if (sharedTimers().length) {
       <hr />
@@ -500,6 +520,7 @@
   </div>
 }
 
+<app-save-notices (save)="saveLayout()" />
 <app-loot-prompt />
 <app-confirm-dialog />
 <app-popout-host />

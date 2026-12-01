@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { cacheDelete, cacheGet, cacheSet } from '../idb-cache';
+import { GuildStock } from '../guild/guild-stock.service';
 import { WorthTheCampService } from '../leveling/worth-the-camp.service';
 import { TrackerStore } from '../tracker.store';
 import { PriceService } from '../prices/price.service';
@@ -22,13 +23,14 @@ interface ItemCache {
 /**
  * Worth the Camp's items for the Gear Planner: downloaded only when the panel is opened, at most once a day, trimmed
  * to wearable items and kept in this browser. NPC levels come from the same NPC list Leveling Spots uses. Items you
- * made yourself (🛠 My items) are added in front.
+ * made yourself (🛠 My items) are added in front, then the guild's.
  */
 @Injectable({ providedIn: 'root' })
 export class GearDataService {
   private readonly wtc = inject(WorthTheCampService);
   private readonly store = inject(TrackerStore);
   private readonly prices = inject(PriceService);
+  private readonly stock = inject(GuildStock);
 
   readonly status = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   /** Worth the Camp's items (empty until they've loaded). */
@@ -41,8 +43,8 @@ export class GearDataService {
   });
   /** Worth the Camp's items, with what MnMdb adds. */
   readonly known = computed(() => withInstruments(this.wtcItems(), this.instruments()));
-  /** Your own items, then Worth the Camp's: everything the planner can pick from. */
-  readonly items = computed<readonly GearItem[]>(() => [...this.store.customItems().map(customToGear), ...this.known()]);
+  /** Your own items, the guild's, then Worth the Camp's: everything the planner can pick from. */
+  readonly items = computed<readonly GearItem[]>(() => [...this.store.customItems().map(customToGear), ...this.stock.gear(), ...this.known()]);
   readonly fetchedAt = signal<number | null>(null);
   private pending: Promise<void> | null = null;
 

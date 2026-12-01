@@ -16,6 +16,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Where the daily copy goes (src/backup.ts). The id isn't a secret.
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "16c507bad47c419b8feb651c367305ee" }],
   // Not secrets. The secrets (DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET, STATE_SECRET) are set with
   // `wrangler secret put`, and for local work in the git-ignored .dev.vars.
   "vars": {

@@ -126,7 +126,7 @@
           <li>
             <button role="option" (click)="equip(s.item)" [appItemTip]="s.item">
               <span class="nm">{{ s.item.name }}</span>
-              <span class="st">{{ summary(s.item) }}</span>
+              <span class="st">@if (stock.count(s.item.name); as n) {<span class="bank" [title]="'The guild bank has ' + n">🏦 {{ n }}</span> · }{{ summary(s.item) }}</span>
               <span class="g" [class.up]="s.gain > 0" [class.down]="s.gain < 0" title="Score change if you wear it">{{ fmt(s.gain) }}</span>
             </button>
           </li>

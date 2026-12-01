@@ -21,6 +21,7 @@ import { PricesCard } from './prices/prices-card';
 import { WikiCard } from './community-wiki/wiki-card';
 import { WishlistCard } from './wishlist/wishlist-card';
 import { GearCard } from './gear/gear-card';
+import { GuildActivity } from './guild/guild-activity.service';
 import { GuildBankCard } from './guild/guild-bank-card';
 import { GuildCraftersCard } from './guild/guild-crafters-card';
 import { GuildPlayersCard } from './guild/guild-players-card';
@@ -40,10 +41,11 @@ import { HeaderClock } from './game-clock/header-clock';
 import { PopoutHost } from './popout/popout-host';
 import { PopoutService } from './popout/popout.service';
 import { THEMES, themeById } from './themes';
-import { formatDuration, parseDuration } from './time';
+import { formatAgo, formatDuration, parseDuration } from './time';
 import { TimerCard } from './timer-card/timer-card';
 import { ItemTipLayer } from './item-card/item-tip';
 import { ItemEditor } from './item-card/item-editor';
+import { SaveNotices } from './save-notices';
 import { SessionCard } from './session-timer/session-card';
 import { PLAYER_LISTS, Panel, TrackerStore } from './tracker.store';
 
@@ -118,7 +120,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor, SaveNotices],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -129,6 +131,7 @@ export class App {
   protected readonly analytics = inject(Analytics);
   protected readonly guild = inject(GuildService);
   protected readonly guildTimers = inject(GuildTimers);
+  protected readonly news = inject(GuildActivity);
   protected readonly pretendRanks = PRETEND_RANKS;
   private readonly board = viewChild.required<ElementRef<HTMLElement>>('board');
 
@@ -206,7 +209,15 @@ export class App {
   protected readonly guildMenuOpen = signal(false);
 
   protected onGuildMenuToggle(e: Event): void {
-    this.guildMenuOpen.set((e as ToggleEvent).newState === 'open');
+    const open = (e as ToggleEvent).newState === 'open';
+    // Marked as seen once it's been shown, so what's new stays marked while it's being read.
+    if (!open && this.guildMenuOpen()) this.news.see();
+    this.guildMenuOpen.set(open);
+  }
+
+  /** How long ago the server says it was. */
+  protected newsAge(at: number): string {
+    return formatAgo(this.store.now() + this.guild.clockOffset() - at);
   }
 
   /** The "＋ Add" menu's panels (besides the two kinds of timer): ones you can add as many of as you like. */

@@ -25,6 +25,7 @@ import {
   totals,
   wtcItemUrl,
 } from './gear';
+import { GuildStock } from '../guild/guild-stock.service';
 import { GearDataService } from './gear-data.service';
 import { ItemTip } from '../item-card/item-tip';
 import { ItemEditorService } from '../item-card/item-editor.service';
@@ -55,6 +56,7 @@ export class GearDoll {
 
   protected readonly store = inject(TrackerStore);
   protected readonly data = inject(GearDataService);
+  protected readonly stock = inject(GuildStock);
 
   protected readonly LEFT = LEFT;
   protected readonly RIGHT = RIGHT;

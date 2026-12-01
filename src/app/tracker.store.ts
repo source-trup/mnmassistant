@@ -45,6 +45,7 @@ import {
   TimerItem,
   TimerSession,
 } from './models';
+import { BoardStorage, STORAGE_KEY } from './board-storage';
 import { DEFAULT_THEME, applyTheme, normalizeThemeId, themeById } from './themes';
 import { formatDuration, spokenDuration } from './time';
 import {
@@ -59,7 +60,6 @@ import {
   worthKeeping,
 } from './session-timer/session';
 
-const STORAGE_KEY = 'mnm-assistant.state.v1';
 const TICK_MS = 250;
 /** Per-camp cap so localStorage can't grow without bound. */
 const MAX_HISTORY = 5000;
@@ -1067,18 +1067,18 @@ export class TrackerStore {
   private readonly buffWarned = new Set<string>();
   private readonly buffFaded = new Set<string>();
 
+  /** Where the board is kept in this browser, and what's wrong there if something is. */
+  readonly storage = inject(BoardStorage);
+
   constructor() {
     effect(() => applyTheme(themeById(this.theme())));
     if (OWN_TAB) {
       this.follow();
       return;
     }
+    this.storage.claim();
     this.load();
-    this.settleCamps();
-    this.placeUnplaced();
-    this.repairOverlaps();
-    this.primeAlerts();
-    effect(() => this.save());
+    effect(() => this.storage.save(() => this.snapshot()));
     setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -2694,6 +2694,7 @@ export class TrackerStore {
   }
 
   private tick(): void {
+    if (this.storage.paused()) return;
     const now = Date.now();
     this.now.set(now);
     this.tickTimers(now);
@@ -2803,14 +2804,31 @@ export class TrackerStore {
   firstVisit = false;
 
   private load(): void {
-    let state: AppState = defaultState();
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      this.firstVisit = !raw;
-      if (raw) state = normalizeState(JSON.parse(raw)) ?? state;
-    } catch {
-      // Corrupt or unavailable storage: fall back to defaults.
+    const raw = this.storage.read();
+    this.firstVisit = !raw;
+    if (raw) {
+      try {
+        const state = normalizeState(JSON.parse(raw));
+        if (state) return this.begin(state);
+      } catch {
+        // Not a board this version understands.
+      }
+      // A new board is about to be saved in its place, so it's kept elsewhere first.
+      this.storage.setAside(raw);
     }
+    this.begin(defaultState());
+  }
+
+  /** Starts with this board. */
+  private begin(state: AppState): void {
+    this.show(state);
+    this.settleCamps();
+    this.placeUnplaced();
+    this.repairOverlaps();
+    this.primeAlerts();
+  }
+
+  private show(state: AppState): void {
     this.timers.set(state.timers);
     this.counters.set(state.counters);
     this.campLogs.set(state.campLogs);
@@ -2845,29 +2863,20 @@ export class TrackerStore {
   private follow(): void {
     const look = () => {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = this.storage.read();
         const state = raw ? normalizeState(JSON.parse(raw)) : null;
         if (!state) return;
         this.players.set(state.players);
         this.customItems.set(state.customItems);
         this.theme.set(state.theme);
       } catch {
-        // Corrupt or unavailable storage: the panel works without.
+        // Not a board this version understands: the panel works without.
       }
     };
     look();
     window.addEventListener('storage', (e) => {
       if (e.key === STORAGE_KEY) look();
     });
-  }
-
-  private save(): void {
-    const state = this.snapshot();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota / privacy-mode errors.
-    }
   }
 }
 

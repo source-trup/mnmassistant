@@ -5,6 +5,8 @@ import { allGuilds, guildById, memberOf, need, type Member } from './members.ts'
 import { addSale, editSale, listSales, removeSale, restoreSale, saleById, saleHistory, undoSale } from './sales.ts';
 import { lookupItems, saveItemDetails } from './bank-items.ts';
 import { addLocation, archiveLocation, bankMoves, bankOp, getBank, renameLocation } from './bank.ts';
+import { activity, seeActivity } from './activity.ts';
+import { backUp } from './backup.ts';
 import { interactions } from './interactions.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
 import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
@@ -19,9 +21,16 @@ export default {
     return handle(req, env, undefined, undefined, (work) => run.waitUntil(work));
   },
   async scheduled(_event: unknown, env: Env): Promise<void> {
-    await cleanUp(context(env, false));
+    await daily(context(env, false));
   },
 };
+
+/** Forgets old sign-ins, and makes the day's copy. One going wrong doesn't stop the other, and shows as failed in Cloudflare. */
+export async function daily(ctx: Ctx): Promise<void> {
+  const [cleaned, copy] = await Promise.allSettled([cleanUp(ctx), backUp(ctx)]);
+  if (copy.status === 'fulfilled') console.log(`Backed up ${copy.value.rows} rows (${copy.value.bytes} bytes) to ${copy.value.key}`);
+  for (const d of [copy, cleaned]) if (d.status === 'rejected') throw d.reason;
+}
 
 function context(env: Env, dev: boolean, now = Date.now(), fetcher: typeof fetch = (...a) => fetch(...a), defer: Ctx['defer'] = () => {}): Ctx {
   return { env, db: env.DB, now, fetch: fetcher, dev, defer };
@@ -157,6 +166,14 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
   }
 
   if (what === 'pulse' && !a && m === 'GET') return json(await pulse(ctx, me));
+
+  if (what === 'activity') {
+    if (!a && m === 'GET') return json(await activity(ctx, me));
+    if (a === 'seen' && !b && m === 'POST') {
+      await seeActivity(ctx, me, await bodyJson(req));
+      return json({ ok: true });
+    }
+  }
 
   if (what === 'timers') {
     if (!a && m === 'POST') return json(await shareTimer(ctx, me, await bodyJson(req)), 201);

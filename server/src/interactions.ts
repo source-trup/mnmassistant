@@ -1,9 +1,12 @@
 import { exactCoin, parseCoin } from '../../src/app/guild/shared/money.ts';
-import type { BankAction, BankMove, Sale } from '../../src/app/guild/shared/types.ts';
+import type { BankAction, BankMove, Crafter, Sale } from '../../src/app/guild/shared/types.ts';
 import { addLocation, bankMoves, bankOp, getBank } from './bank.ts';
+import { knownRecipes, listCrafters } from './crafters.ts';
 import type { Ctx } from './env.ts';
 import { HttpError, badRequest, bodyText, errorJson, forbidden, json, keyOf, notFound } from './http.ts';
 import { guildByDiscordId, rememberMember, type DiscordMember, type Guild, type Member } from './members.ts';
+import { listPlayers } from './players.ts';
+import { addRequest, cancelRequest } from './requests.ts';
 import { addSale, editSale, listSales, removeSale, saleById, undoSale } from './sales.ts';
 import { verifyDiscord } from './crypto.ts';
 import { itemEmbed } from './bank-items.ts';
@@ -16,6 +19,8 @@ const PING = 1;
 const COMMAND = 2;
 const COMPONENT = 3;
 const AUTOCOMPLETE = 4;
+/** An option that's a part of a command ("sold" in /sale sold), rather than a box. */
+const PART = 1;
 
 interface Option {
   name: string;
@@ -40,7 +45,8 @@ interface Interaction {
 
 interface Reply {
   content: string;
-  undo?: string;
+  /** A button under it. */
+  button?: { label: string; id: string };
   /** The item it's about, whose card goes under the reply. */
   item?: string;
 }
@@ -62,10 +68,10 @@ export async function interactions(ctx: Ctx, req: Request): Promise<Response> {
     if (it.type === AUTOCOMPLETE) return json({ type: 8, data: { choices: await suggest(ctx, me, it) } });
     if (it.type === COMMAND) return message(await command(ctx, guild, me, it), ctx, guild.id);
     if (it.type === COMPONENT) {
-      const m = /^undo:([\w-]{1,64})$/.exec(it.data?.custom_id ?? '');
+      const m = /^(undo|cancel):([\w-]{1,64})$/.exec(it.data?.custom_id ?? '');
       if (!m) throw badRequest("That button doesn't work any more.");
-      const s = await undoSale(ctx, me, m[1], 'discord');
-      return json({ type: 7, data: { content: `↩️ Undone: ${saleLine(s)}`, embeds: [], components: [], allowed_mentions: { parse: [] } } });
+      const content = m[1] === 'undo' ? `↩️ Undone: ${saleLine(await undoSale(ctx, me, m[2], 'discord'))}` : await cancelled(ctx, me, m[2]);
+      return json({ type: 7, data: { content, embeds: [], components: [], allowed_mentions: { parse: [] } } });
     }
     throw badRequest('Unknown request.');
   } catch (e) {
@@ -88,7 +94,7 @@ async function who(ctx: Ctx, it: Interaction): Promise<{ guild: Guild; me: Membe
 /** A reply only the person who asked can see. */
 async function message(r: Reply, ctx?: Ctx, guildId = ''): Promise<Response> {
   const content = r.content.length > 1900 ? `${r.content.slice(0, 1900)}…` : r.content;
-  const components = r.undo ? [{ type: 1, components: [{ type: 2, style: 2, label: 'Undo', custom_id: `undo:${r.undo}` }] }] : [];
+  const components = r.button ? [{ type: 1, components: [{ type: 2, style: 2, label: r.button.label, custom_id: r.button.id }] }] : [];
   let embeds: object[] = [];
   try {
     const card = ctx && r.item ? await itemEmbed(ctx, guildId, r.item) : null;
@@ -100,9 +106,16 @@ async function message(r: Reply, ctx?: Ctx, guildId = ''): Promise<Response> {
   return json({ type: 4, data: { content, flags: 64, components, embeds, allowed_mentions: { parse: [] } } });
 }
 
+/** Which part of the command it is, if it has parts, and the boxes. */
+function parts(it: Interaction): { sub: Option | null; options: Option[] } {
+  const all = it.data?.options ?? [];
+  const sub = all[0]?.type === PART ? all[0] : null;
+  return { sub, options: (sub ? sub.options : all) ?? [] };
+}
+
 async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Promise<Reply> {
-  const sub = it.data?.options?.[0];
-  const opts = new Map((sub?.options ?? []).map((o) => [o.name, o.value]));
+  const { sub, options } = parts(it);
+  const opts = new Map(options.map((o) => [o.name, o.value]));
   const str = (name: string): string | undefined => (opts.has(name) ? String(opts.get(name)) : undefined);
   // Editing a picked suggestion sends back its whole text, stats and all: only the name counts.
   const item = (): string | undefined => {
@@ -118,7 +131,7 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
     return c;
   };
 
-  switch (`${it.data?.name} ${sub?.name}`) {
+  switch (sub ? `${it.data?.name} ${sub.name}` : it.data?.name) {
     case 'sale sold':
     case 'sale bought': {
       const s = await addSale(
@@ -137,7 +150,7 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
         },
         'discord',
       );
-      return { content: `✅ ${saleLine(s)}`, undo: s.id, item: s.item };
+      return { content: `✅ ${saleLine(s)}`, button: { label: 'Undo', id: `undo:${s.id}` }, item: s.item };
     }
     case 'sale list': {
       const memberId = str('member') ? await namedMember(ctx, guild, me, it, str('member')) : undefined;
@@ -195,23 +208,32 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
       const l = await addLocation(ctx, me, { name: str('name') }, 'discord');
       return { content: `🏦 Location ready: ${esc(l.name)}` };
     }
+
+    case 'request': {
+      const r = await addRequest(ctx, me, { requestId: it.id, item: item(), count: num('count') ?? 1, note: str('note') });
+      return { content: `🙋 Asked for **${r.count}× ${esc(r.item)}**. You'll find the answer in the app, under Bank Requests.`, button: { label: 'Cancel request', id: `cancel:${r.id}` }, item: r.item };
+    }
+    case 'crafter':
+      return crafterReply(ctx, me, nameFromChoice(str('what') ?? ''));
+    case 'check':
+      return { content: await checkReply(ctx, me, str('player') ?? '') };
   }
   throw badRequest('Unknown command.');
 }
 
 async function suggest(ctx: Ctx, me: Member, it: Interaction): Promise<{ name: string; value: string }[]> {
-  const sub = it.data?.options?.[0];
-  const focused = sub?.options?.find((o) => o.focused);
-  if (!sub || !focused) return [];
+  const { sub, options } = parts(it);
+  const focused = options.find((o) => o.focused);
+  if (!focused) return [];
   const q = keyOf(String(focused.value ?? ''));
   const typed = nameFromChoice(String(focused.value ?? ''));
   const items = (list: string[]) => itemChoices(ctx, pickNames(list, typed));
 
   if (focused.name === 'sale') {
     // Undo offers your own; edit and remove offer everyone's, to those allowed.
-    if (sub.name !== 'undo' && !me.permissions.has('sales.edit')) return [];
+    if (sub?.name !== 'undo' && !me.permissions.has('sales.edit')) return [];
     const page = await listSales(ctx, me, {});
-    const mine = sub.name === 'undo' ? page.sales.filter((s) => s.createdBy.id === me.id) : page.sales;
+    const mine = sub?.name === 'undo' ? page.sales.filter((s) => s.createdBy.id === me.id) : page.sales;
     return mine
       .map((s) => ({ name: `${day(s.happenedAt)} ${plainLine(s)}`.slice(0, 100), value: s.id }))
       .filter((c) => keyOf(c.name).includes(q))
@@ -219,15 +241,19 @@ async function suggest(ctx: Ctx, me: Member, it: Interaction): Promise<{ name: s
   }
   if (focused.name === 'item') {
     // Entering something: any item there is. Looking something up: what the guild has.
-    if (['sale sold', 'sale bought', 'sale edit', 'bank add'].includes(`${it.data?.name} ${sub.name}`)) {
+    if (['sale sold', 'sale bought', 'sale edit', 'bank add'].includes(`${it.data?.name} ${sub?.name}`)) {
       return itemChoices(ctx, await suggestItems(ctx, me.guildId, typed));
     }
-    if (it.data?.name === 'bank' && sub.name !== 'history') return items([...new Set((await getBank(ctx, me)).stock.map((s) => s.item))]);
+    if (it.data?.name === 'request' || (it.data?.name === 'bank' && sub?.name !== 'history')) return items([...new Set((await getBank(ctx, me)).stock.map((s) => s.item))]);
     const rows = await ctx.db.prepare('SELECT name FROM items WHERE guild_id = ?1').bind(me.guildId).all<{ name: string }>();
     return items(rows.results.map((r) => r.name));
   }
-  if (['location', 'from', 'to'].includes(focused.name)) {
-    return pickNames((await getBank(ctx, me)).locations.map((l) => l.name), typed).map((n) => ({ name: n, value: n }));
+  const plain = (names: string[]) => pickNames([...new Set(names)], typed).map((n) => ({ name: n, value: n }));
+  if (['location', 'from', 'to'].includes(focused.name)) return plain((await getBank(ctx, me)).locations.map((l) => l.name));
+  if (focused.name === 'player') return plain((await listPlayers(ctx, me)).map((p) => p.name));
+  if (focused.name === 'what') {
+    const all = await listCrafters(ctx, me);
+    return plain([...all.flatMap((c) => c.skills.map((s) => s.skill)), ...all.flatMap((c) => c.items.map((i) => i.item))]);
   }
   return [];
 }
@@ -252,6 +278,60 @@ async function namedMember(ctx: Ctx, guild: Guild, me: Member, it: Interaction, 
   const found = m ? await rememberMember(ctx, guild, discordId, { ...m, user: m.user ?? user }, user?.username ?? '') : null;
   if (!found) throw badRequest("That person isn't a guild member.");
   return found.id;
+}
+
+async function cancelled(ctx: Ctx, me: Member, id: string): Promise<string> {
+  const r = await cancelRequest(ctx, me, id);
+  return `↩️ Cancelled: ${r.count}× ${esc(r.item)}`;
+}
+
+const LINES = 15;
+
+/** Who lists an item, or has a skill; or, for an item nobody lists, who has the skill that makes it. */
+async function crafterReply(ctx: Ctx, me: Member, what: string): Promise<Reply> {
+  const key = keyOf(what);
+  if (!key) throw badRequest('Say what: an item, or a skill.');
+  const all = await listCrafters(ctx, me);
+  const name = (c: Crafter) => `**${esc(c.name)}**${c.member && keyOf(c.member.name) !== keyOf(c.name) ? ` (${esc(c.member.name)})` : ''}`;
+  const cut = (lines: string[]) => (lines.length > LINES ? [...lines.slice(0, LINES), `…and ${lines.length - LINES} more, in the app.`] : lines);
+  const skilled = (skill: string) =>
+    all
+      .flatMap((c) => c.skills.filter((s) => keyOf(s.skill) === keyOf(skill)).map((s) => ({ c, s })))
+      .sort((a, b) => b.s.level - a.s.level)
+      .map(({ c, s }) => `${name(c)} · ${esc(s.skill)} ${s.level}`);
+
+  const makes = all.flatMap((c) => c.items.map((i) => ({ c, i })));
+  const exact = makes.filter((m) => keyOf(m.i.item) === key);
+  const bySkill = skilled(what);
+  const known = exact.length || bySkill.length ? [] : await knownRecipes(ctx, me, what);
+  // Part of a name will do, unless it's the whole of something.
+  const found = exact.length || bySkill.length || known.length || key.length < 3 ? exact : makes.filter((m) => keyOf(m.i.item).includes(key));
+  if (found.length) {
+    const lines = found.map(({ c, i }) => {
+      const level = c.skills.find((s) => keyOf(s.skill) === keyOf(i.skill))?.level;
+      const recipe = i.recipe.map((r) => `${r.qty}× ${esc(r.text)}`).join(', ');
+      return [`${name(c)} makes ${esc(i.item)}`, i.skill && `${esc(i.skill)}${level ? ` ${level}` : ''}`, recipe, esc(i.note)].filter(Boolean).join(' · ');
+    });
+    return { item: onlyOne(what, found.map((m) => m.i.item)), content: cut(lines).join('\n') };
+  }
+  if (bySkill.length) return { content: cut(bySkill).join('\n') };
+  if (!known.length) return { content: `Nobody lists ${esc(what)}.` };
+  const lines = known.flatMap((r) => {
+    const who = skilled(r.skill);
+    return [`It's made with ${esc(r.skill)}${r.trivial ? ` (trivial ${r.trivial})` : ''}. ${who.length ? 'Who has the skill:' : 'Nobody in the guild lists that skill.'}`, ...who];
+  });
+  return { item: what, content: [`Nobody lists ${esc(what)} itself.`, ...cut([...new Set(lines)])].join('\n') };
+}
+
+async function checkReply(ctx: Ctx, me: Member, typed: string): Promise<string> {
+  const p = (await listPlayers(ctx, me)).find((x) => keyOf(x.name) === keyOf(typed));
+  if (!p) return `**${esc(typed.trim())}** isn't on either list.`;
+  const naughty = p.list === 'naughty';
+  return [
+    `${naughty ? '😈' : '😇'} **${esc(p.name)}** is on the **${naughty ? 'Naughty' : 'Nice'}** list${p.reviewed ? '' : ' (not reviewed)'}: ${esc(p.reason)}`,
+    `Added by ${esc(p.addedBy.name)}, ${day(p.addedAt)}`,
+    ...p.notes.slice(-5).map((n) => `> ${esc(n.by.name)}: ${esc(n.note)}`),
+  ].join('\n');
 }
 
 async function latestOwn(ctx: Ctx, me: Member): Promise<{ id: string } | null> {

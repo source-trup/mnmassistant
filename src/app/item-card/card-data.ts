@@ -115,7 +115,7 @@ export function cardFromGear(item: GearItem, npcs: ReadonlyMap<string, NpcLevel>
     zones: [],
     crafted: item.crafted,
     note: item.custom?.source ?? '',
-    source: item.custom ? 'your own item' : 'Worth the Camp',
+    source: item.custom ? (item.custom.guild ? "the guild's own entry" : 'your own item') : 'Worth the Camp',
   };
 }
 

@@ -193,8 +193,8 @@ export interface GearItem {
   drops: GearDrop[];
   /** Icon file name on Worth the Camp (game art), when it has a real one. */
   icon: string | null;
-  /** An item of your own (🛠 My items): its icon's full URL and where it comes from, in your words. */
-  custom?: { iconUrl: string | null; source: string };
+  /** An item of your own (🛠 My items) or the guild's: its icon's full URL and where it comes from, in your words. */
+  custom?: { iconUrl: string | null; source: string; guild?: boolean };
 }
 
 /** An NPC an item drops from. */

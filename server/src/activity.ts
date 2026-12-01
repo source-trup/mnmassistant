@@ -1,0 +1,125 @@
+import type { Activity, ActivityItem } from '../../src/app/guild/shared/types.ts';
+import type { Ctx } from './env.ts';
+import { whole } from './http.ts';
+import type { Member } from './members.ts';
+
+/**
+ * What others in the guild have done lately: bank changes, notes, and naughty and nice entries. Only what your rank may see,
+ * and not your own doings. What you've looked at is remembered here, so it's the same on every computer.
+ */
+
+const BACK_MS = 14 * 24 * 3_600_000;
+const SHOWN = 30;
+/** One person's bank changes with no longer than this between them are one line. */
+const TOGETHER_MS = 30 * 60_000;
+
+type MoveRow = { id: number; at: number; by: string; member: string; action: string; item: string; delta: number; after: number };
+
+export async function activity(ctx: Ctx, me: Member): Promise<Activity> {
+  const since = ctx.now - BACK_MS;
+  const none = ctx.db.prepare('SELECT 1 AS n WHERE 0');
+  const sees = (p: 'bank.view' | 'notes.edit' | 'players.add', stmt: D1PreparedStatement) => (me.permissions.has(p) ? stmt : none);
+  const [seen, moves, notes, players, said] = await ctx.db.batch([
+    ctx.db.prepare('SELECT seen_at AS at FROM activity_seen WHERE guild_id = ?1 AND member_id = ?2').bind(me.guildId, me.id),
+    sees(
+      'bank.view',
+      ctx.db
+        .prepare(
+          `SELECT v.id, v.at, m.name AS "by", v.member_id AS member, v.action, i.name AS item, v.delta, v.count_after AS "after"
+           FROM bank_moves v JOIN items i ON i.id = v.item_id JOIN members m ON m.id = v.member_id
+           WHERE v.guild_id = ?1 AND v.part = 0 AND v.at > ?2 AND v.member_id <> ?3 ORDER BY v.id DESC LIMIT 100`,
+        )
+        .bind(me.guildId, since, me.id),
+    ),
+    sees(
+      'notes.edit',
+      ctx.db
+        .prepare(
+          `SELECT n.id, n.title, n.version, n.updated_at AS at, m.name AS "by" FROM notes n JOIN members m ON m.id = n.updated_by
+           WHERE n.guild_id = ?1 AND n.removed_at IS NULL AND n.updated_at > ?2 AND n.updated_by <> ?3 AND (n.scope = 'all' OR ?4 = 1) ORDER BY n.updated_at DESC LIMIT ${SHOWN}`,
+        )
+        .bind(me.guildId, since, me.id, me.permissions.has('notes.leaders') ? 1 : 0),
+    ),
+    sees(
+      'players.add',
+      ctx.db
+        .prepare(
+          `SELECT p.id, p.name, p.list, p.created_at AS at, m.name AS "by" FROM players p JOIN members m ON m.id = p.created_by
+           WHERE p.guild_id = ?1 AND p.removed_at IS NULL AND p.created_at > ?2 AND p.created_by <> ?3 ORDER BY p.created_at DESC LIMIT ${SHOWN}`,
+        )
+        .bind(me.guildId, since, me.id),
+    ),
+    sees(
+      'players.add',
+      ctx.db
+        .prepare(
+          `SELECT n.id, p.name, n.at, m.name AS "by" FROM player_notes n JOIN players p ON p.id = n.player_id JOIN members m ON m.id = n.member_id
+           WHERE n.guild_id = ?1 AND n.removed_at IS NULL AND p.removed_at IS NULL AND n.at > ?2 AND n.member_id <> ?3 ORDER BY n.at DESC LIMIT ${SHOWN}`,
+        )
+        .bind(me.guildId, since, me.id),
+    ),
+  ]);
+
+  const rows = <T>(r: { results: unknown[] }) => r.results as T[];
+  const items: ActivityItem[] = [
+    ...bankLines(rows<MoveRow>(moves)),
+    ...rows<{ id: string; title: string; version: number; at: number; by: string }>(notes).map((n) => ({
+      id: `note-${n.id}-${n.version}`,
+      area: 'notes' as const,
+      at: n.at,
+      by: n.by,
+      text: `${n.version === 1 ? 'wrote' : 'changed'} the note “${n.title}”`,
+    })),
+    ...rows<{ id: string; name: string; list: string; at: number; by: string }>(players).map((p) => ({
+      id: `player-${p.id}`,
+      area: 'players' as const,
+      at: p.at,
+      by: p.by,
+      text: `put ${p.name} on the ${p.list === 'naughty' ? 'Naughty' : 'Nice'} list`,
+    })),
+    ...rows<{ id: string; name: string; at: number; by: string }>(said).map((n) => ({ id: `said-${n.id}`, area: 'players' as const, at: n.at, by: n.by, text: `added a note about ${n.name}` })),
+  ];
+  items.sort((a, b) => b.at - a.at);
+
+  let seenAt = rows<{ at: number }>(seen)[0]?.at;
+  if (seenAt === undefined) {
+    // The first time, nothing counts as new: it would be everything.
+    seenAt = ctx.now;
+    await markSeen(ctx, me, ctx.now);
+  }
+  return { items: items.slice(0, SHOWN), seenAt, now: ctx.now };
+}
+
+/** Everything up to then has been looked at. */
+export async function seeActivity(ctx: Ctx, me: Member, v: Record<string, unknown>): Promise<void> {
+  await markSeen(ctx, me, Math.min(ctx.now, whole(v['at'], 'at', 0, Number.MAX_SAFE_INTEGER)));
+}
+
+async function markSeen(ctx: Ctx, me: Member, at: number): Promise<void> {
+  await ctx.db
+    .prepare('INSERT INTO activity_seen (guild_id, member_id, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT (guild_id, member_id) DO UPDATE SET seen_at = MAX(seen_at, excluded.seen_at)')
+    .bind(me.guildId, me.id, at)
+    .run();
+}
+
+/** Newest first. A run of changes by one person is one line. */
+function bankLines(moves: readonly MoveRow[]): ActivityItem[] {
+  const runs: MoveRow[][] = [];
+  for (const m of moves) {
+    const run = runs.at(-1);
+    if (run && run[0].member === m.member && run.at(-1)!.at - m.at <= TOGETHER_MS) run.push(m);
+    else runs.push([m]);
+  }
+  return runs.map((run) => {
+    const more = run.length - 1;
+    return { id: `bank-${run[0].id}`, area: 'bank', at: run[0].at, by: run[0].by, text: `${moveText(run[0])}${more ? `, and ${more} more bank ${more === 1 ? 'change' : 'changes'}` : ''}` };
+  });
+}
+
+function moveText(m: MoveRow): string {
+  const n = `${Math.abs(m.delta)}× ${m.item}`;
+  if (m.action === 'add') return `added ${n} to the bank`;
+  if (m.action === 'remove') return `took ${n} out of the bank`;
+  if (m.action === 'move') return `moved ${n} within the bank`;
+  return `corrected the bank’s ${m.item} to ${m.after}`;
+}

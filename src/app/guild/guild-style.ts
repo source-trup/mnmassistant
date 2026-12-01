@@ -63,6 +63,7 @@ const DARKNESS: GuildStyle = {
     crafting: picture('darkness/craft'),
     requests: picture('darkness/request'),
     notes: picture('darkness/note'),
+    players: picture('darkness/request'),
   },
 };
 

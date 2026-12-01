@@ -15,14 +15,14 @@ import { ensureItem } from './sales.ts';
 
 const LOOKUP = 12;
 
-/** The details of everything the bank holds. */
+/** The details of everything the bank holds, and of every item the guild made or corrected (the Gear Planner uses those). */
 export function bankItemsQuery(ctx: Ctx, guildId: string): D1PreparedStatement {
   return ctx.db
     .prepare(
       `SELECT i.name AS item, COALESCE(k.facts, '') AS known, COALESCE(d.facts, '') AS own, COALESCE(d.version, 0) AS version, m.name AS editedBy, d.updated_at AS editedAt
        FROM items i LEFT JOIN known_items k ON k.key = i.key
        LEFT JOIN item_details d ON d.guild_id = i.guild_id AND d.item_id = i.id LEFT JOIN members m ON m.id = d.updated_by
-       WHERE i.guild_id = ?1 AND i.id IN (SELECT item_id FROM bank_stock WHERE guild_id = ?1 AND count > 0)`,
+       WHERE i.guild_id = ?1 AND (d.facts <> '' OR i.id IN (SELECT item_id FROM bank_stock WHERE guild_id = ?1 AND count > 0))`,
     )
     .bind(guildId);
 }
