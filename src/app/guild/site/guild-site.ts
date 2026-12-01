@@ -4,14 +4,15 @@ import { ConfirmDialog } from '../../confirm-dialog';
 import { ConfirmService } from '../../confirm.service';
 import { ItemEditor } from '../../item-card/item-editor';
 import { ItemTipLayer, ItemTipService } from '../../item-card/item-tip';
-import type { GuildPanelKind } from '../../models';
 import { TrackerStore } from '../../tracker.store';
 import { GuildMascot } from '../guild-mascot';
 import { GuildService, PRETEND_RANKS } from '../guild.service';
-import { OWN_TAB, leaving, panelOf, tabHref } from '../own-tab';
+import { GuildActivity } from '../guild-activity.service';
+import { OWN_TAB, leaving, panelOf, tabHref, type SiteKind } from '../own-tab';
 import { BankPage } from './bank-page';
 import { SalesPage } from './sales-page';
 import { CraftersPage } from './crafters-page';
+import { HomePage } from './home-page';
 import { NotesPage } from './notes-page';
 import { PlayersPage } from './players-page';
 import { SiteClock } from './site-clock';
@@ -27,7 +28,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -37,6 +38,7 @@ export class GuildSite {
   protected readonly store = inject(TrackerStore);
   private readonly confirm = inject(ConfirmService);
   private readonly tips = inject(ItemTipService);
+  private readonly news = inject(GuildActivity);
   protected readonly pretendRanks = PRETEND_RANKS;
   protected readonly board = tabHref(null, location.search);
   protected readonly win = inject(SiteWindow);
@@ -44,7 +46,7 @@ export class GuildSite {
   /** A phone's menu, opened up. */
   protected readonly menu = signal(false);
 
-  protected readonly kind = signal<GuildPanelKind>(OWN_TAB!);
+  protected readonly kind = signal<SiteKind>(OWN_TAB!);
   protected readonly page = computed(() => pageOf(this.kind()));
 
   protected readonly allowed = computed(() => this.mayOpen(this.page().kind));
@@ -52,13 +54,13 @@ export class GuildSite {
     SITE_PAGES.filter((p) => this.mayOpen(p.kind)).map((p) => ({
       ...p,
       href: tabHref(p.kind, location.search),
-      badge: p.kind === 'bank' ? this.guild.openRequests() : p.kind === 'players' ? this.guild.unreviewed() : 0,
-      badgeHint: p.kind === 'bank' ? 'waiting for an answer' : 'to review',
+      badge: p.kind === 'home' ? this.news.fresh() : p.kind === 'bank' ? this.guild.openRequests() : p.kind === 'players' ? this.guild.unreviewed() : 0,
+      badgeHint: p.kind === 'home' ? 'new' : p.kind === 'bank' ? 'waiting for an answer' : 'to review',
     })),
   );
 
   /** Everything waiting, for a phone's menu button. */
-  protected readonly waiting = computed(() => this.links().reduce((n, l) => n + l.badge, 0));
+  protected readonly waiting = computed(() => this.links().reduce((n, l) => n + (l.kind === 'home' ? 0 : l.badge), 0));
 
   constructor() {
     document.documentElement.classList.add('own-tab-page');
@@ -71,16 +73,17 @@ export class GuildSite {
     inject(DestroyRef).onDestroy(() => window.removeEventListener('popstate', back));
   }
 
-  private mayOpen(kind: GuildPanelKind): boolean {
-    return this.store.guildAccess()[kind];
+  private mayOpen(kind: SiteKind): boolean {
+    const access = this.store.guildAccess();
+    return kind === 'home' ? Object.values(access).some(Boolean) : access[kind];
   }
 
-  private href(kind: GuildPanelKind): string {
+  private href(kind: SiteKind): string {
     return location.pathname + tabHref(kind, location.search);
   }
 
   /** A link along the top: the page changes here, unless it's meant for another tab or something would be lost. */
-  protected follow(e: MouseEvent, kind: GuildPanelKind): void {
+  protected follow(e: MouseEvent, kind: SiteKind): void {
     if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     if (leaving.unsaved()) return; // a real link, so the browser asks first
     e.preventDefault();
@@ -88,13 +91,13 @@ export class GuildSite {
   }
 
   /** Shows a page, or another part of this one, with an address of its own. */
-  protected open(kind: GuildPanelKind): void {
+  protected open(kind: SiteKind): void {
     if (kind === this.kind()) return;
     history.pushState(null, '', this.href(kind));
     this.show(kind);
   }
 
-  private show(kind: GuildPanelKind): void {
+  private show(kind: SiteKind): void {
     this.tips.release();
     this.menu.set(false);
     if (pageOf(kind) !== this.page()) this.win.toTop();

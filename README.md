@@ -484,14 +484,21 @@ counts as seeing it, on all your computers. Only what your rank may see is liste
 wherever else it comes from. Items the guild made itself can be picked and worn in the Gear Planner like your own; signed out, their names stay
 but not their stats.
 
-**The guild's own site.** **↗** on a guild panel's title bar, or beside it in the guild menu, opens it as a page of the guild's own site, in
-a browser tab of its own: pages along the top, your time and the game's beside them, and a text size at the bottom (remembered in that browser).
-The address can be bookmarked (`?panel=bank`, `requests`, `sales`, `crafters`, `notes` or `players`); if you're signed out there, signing
-in brings you back to it. The bank's page has what's there, asking for it, requests, past changes and storage places; Sales has a button each for
-something sold or bought, with a box for each coin. Each says in words what it will do. On a phone the pages are behind **☰ Menu**. The other pages
-show their panel. It keeps itself up to date. Your board stays the board's: the site
-runs no timers or alerts and never saves it, so it can't overwrite anything. **Copy to mine** and **☑ List** are handed to the board, which
-has to be open in another tab.
+**The guild's own site.** For those who'd rather have one thing at a time, and bigger: **Open the guild's site ↗** in the guild menu (or **↗** on
+a guild panel's title bar, or beside it in the menu) opens it in a tab of its own. Along the top are its pages, your time and the game's; along
+the bottom, a text size (remembered in that browser). It works on a phone, where the pages are behind **☰ Menu**.
+
+| Page | Address | What it's for |
+| --- | --- | --- |
+| **Home** | `?panel=home` | What's waiting for you, what's new, and the way to each page. |
+| **Guild Bank** | `bank`, `requests` | What the guild has, asking for it, answering requests, every past change, and the storage places. |
+| **Sales** | `sales` | Entering what you sold or bought, with a box for each coin, and looking up what things go for. |
+| **Crafters** | `crafters` | Type what you want made: who makes it and what it needs, or who has the skill. |
+| **Notes** | `notes` | Reading and writing the guild's notes. |
+| **Naughty & Nice** | `players` | Checking a player's name, and the three lists. |
+
+The addresses can be bookmarked; if you're signed out there, signing in brings you back. Everything says in words what it will do before it does
+it, and what it did. It keeps itself up to date, runs no timers or alerts, and never saves your board, so it can't overwrite anything.
 
 **Shared timers.** Signed in, your Timers and Named / PH timers have a **👥** button: **Share with** your guild puts the timer in
 everyone's guild menu, and **Others can control it** (on to start with) lets them start, pause and adjust it and log kills. What
@@ -870,7 +877,7 @@ between setups such as one layout per camp:
   back **stopped**. Kill history and buff sets from the file are **added** to yours, not swapped out.
 
 - **Open in two tabs,** the one you opened last has the board, and the other stops and says so (two would overwrite each other). **Use it
-  here** takes the board back. [Guild panels in their own tab](#guild-panels) don't count.
+  here** takes the board back. [The guild's own site](#guild-panels) doesn't count.
 - **If it can't be saved** (the browser's storage is full or blocked), a message says so and offers to save to a file instead.
 - **If a saved board can't be read,** you get a new one, and the old one is kept: download it from the message at the bottom. Nothing is saved
   over it.

@@ -83,7 +83,8 @@ test.describe('guild: Discord sign-in', () => {
     await expect(sales(page)).toBeVisible();
     server.discord.set('1', null);
     server.skew += 10 * 60_000;
-    await sales(page).getByTitle('Refresh').click();
+    // Unless it has found out already, checking in.
+    await sales(page).getByTitle('Refresh').click({ timeout: 4000 }).catch(() => undefined);
     await expect(sales(page)).toHaveCount(0);
     await expect(page.locator('nav.tools')).not.toContainText('Guild');
   });

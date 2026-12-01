@@ -44,7 +44,7 @@ test.describe('a guild panel in its own tab', () => {
     await expect(link).toHaveAttribute('target', '_blank');
     await page.locator('.guild-btn').click();
     const links = page.locator('#guild-menu').getByRole('link');
-    await expect(links).toHaveCount(6);
+    await expect(links).toHaveCount(7); // its front page, and a page for each panel
     const hrefs = await links.evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).search));
     expect(hrefs.every((h) => h.startsWith('?guild=local&panel='))).toBe(true);
     const href = (await link.evaluate((e) => (e as HTMLAnchorElement).href)) as string;
@@ -67,7 +67,7 @@ test.describe('a guild panel in its own tab', () => {
     await tab.reload();
     await expect(inBank(tab, 'Silk')).toBeVisible();
     // The other pages (without loading the whole thing again), and back to the board.
-    await expect(tab.locator('.bar nav .nm')).toHaveText(['Guild Bank', 'Sales', 'Crafters', 'Notes', 'Naughty & Nice']);
+    await expect(tab.locator('.bar nav .nm')).toHaveText(['Home', 'Guild Bank', 'Sales', 'Crafters', 'Notes', 'Naughty & Nice']);
     await tab.evaluate(() => ((window as any).same = true));
     await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
     await expect(tab).toHaveTitle('Notes · Demo Guild');

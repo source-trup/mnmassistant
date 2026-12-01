@@ -1,0 +1,156 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 100rem;
+  margin: 0 auto;
+}
+.hello {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+
+  h1 {
+    font-size: 2rem;
+    overflow-wrap: anywhere;
+  }
+  .quiet {
+    font-size: 1.1rem;
+  }
+}
+.todo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 0.8rem;
+
+  .tell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    font-size: 1.08rem;
+    font-weight: 600;
+  }
+  p {
+    flex: 1 1 14rem;
+  }
+}
+.halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: 0.9rem;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    min-height: 7rem;
+    padding: 1rem 1.2rem;
+    border: 2px solid var(--line);
+    border-radius: 16px;
+    text-decoration: none;
+    color: var(--text);
+    background: var(--panel);
+
+    &:hover {
+      border-color: var(--spirit);
+      background: var(--spirit-soft);
+    }
+  }
+  .icon {
+    font-size: 2.6rem;
+  }
+  .txt {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .nm {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--bone);
+  }
+}
+.news {
+  display: flex;
+  flex-direction: column;
+
+  h2 {
+    margin-bottom: 0.5rem;
+  }
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  width: 100%;
+  padding: 0.6rem 0.6rem;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: var(--button-bg);
+  }
+  &.new {
+    box-shadow: inset 4px 0 0 var(--named);
+  }
+  > :first-child {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  b {
+    color: var(--bone);
+  }
+  .when {
+    font-size: 0.92rem;
+    color: var(--muted);
+  }
+  .count {
+    margin: 0 0.4rem 0 0;
+  }
+}
+@container site (min-width: 70rem) {
+  .halves {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+@container site (max-width: 46rem) {
+  .hello {
+    gap: 0.8rem;
+
+    app-guild-mascot {
+      zoom: 0.7;
+    }
+    h1 {
+      font-size: 1.4rem;
+    }
+    .quiet {
+      font-size: 1rem;
+    }
+  }
+  .tiles {
+    gap: 0.6rem;
+
+    a {
+      min-height: 5rem;
+      padding: 0.6rem 0.9rem;
+    }
+    app-guild-mascot {
+      zoom: 0.75;
+    }
+  }
+}

@@ -377,6 +377,31 @@ html.own-tab-page,
 .own-tab-page body {
   font-size: var(--site-text, 17px);
 }
+/* The board's item editor, as big as the rest of the site. */
+.own-tab-page app-item-editor dialog.item-editor {
+  --grow: 1.25;
+  zoom: var(--grow);
+  width: min(760px, calc((100vw - 24px) / var(--grow)));
+  max-width: none;
+  max-height: calc((100dvh - 24px) / var(--grow));
+
+  :is(button, input:not([type='checkbox']), select) {
+    min-height: 2.1rem;
+  }
+  .dialog-actions button {
+    min-height: 2.5rem;
+    padding-inline: 1.2rem;
+  }
+  app-item-card {
+    width: 270px;
+    max-width: 100%;
+  }
+  @media (max-width: 1000px) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
 .own-tab-page app-confirm-dialog {
   dialog {
     width: min(30rem, calc(100vw - 32px));

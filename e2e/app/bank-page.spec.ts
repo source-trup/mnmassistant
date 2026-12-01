@@ -240,7 +240,7 @@ test.describe('the bank page', () => {
       // Nothing else of the site is lost: the pages, the text size and signing out are behind one button.
       await expect(page.locator('.foot-bar')).toBeHidden();
       await page.getByRole('button', { name: 'Menu' }).tap();
-      await expect(dialog(page).getByRole('navigation').getByRole('link')).toHaveCount(5);
+      await expect(dialog(page).getByRole('navigation').getByRole('link')).toHaveCount(6);
       await expect(dialog(page)).toContainText(/Game time/);
       await expect(dialog(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
       await dialog(page).getByRole('button', { name: 'Large text' }).tap();

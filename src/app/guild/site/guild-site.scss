@@ -244,9 +244,19 @@ main {
   }
 }
 
-@container win (max-width: 86rem) {
+/* Less room: without the guild's name, then without the pages' pictures, then the pages in a row of their own. */
+@container win (max-width: 102rem) {
   .who b {
     display: none;
+  }
+}
+@container win (max-width: 89rem) {
+  .bar nav a {
+    padding: 0 0.8rem;
+
+    app-guild-mascot {
+      display: none;
+    }
   }
 }
 @container win (max-width: 73rem) {
@@ -256,6 +266,9 @@ main {
     b {
       display: inline;
     }
+  }
+  .bar nav a app-guild-mascot {
+    display: inline-block;
   }
   nav {
     order: 3;

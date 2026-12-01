@@ -63,6 +63,7 @@
     <div class="guild-head">
       <app-guild-mascot [size]="44" />
       <span class="menu-title">{{ guild.current()?.name }}</span>
+      <a class="site-link" [href]="guildSite" target="_blank" rel="noopener" (click)="guildMenu.hidePopover()" title="Everything here as full pages, easier to read">Open the guild's site ↗</a>
     </div>
     @for (t of guildTools(); track t.kind) {
       <span class="tool-row">

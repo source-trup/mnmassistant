@@ -400,6 +400,11 @@ h1 {
     cursor: default;
   }
   .guild-head {
+  .site-link {
+    margin-left: auto;
+    font-size: 0.82rem;
+    color: var(--spirit);
+  }
     display: flex;
     align-items: center;
     gap: 8px;

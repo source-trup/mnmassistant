@@ -1,11 +1,14 @@
 import type { GuildPanelKind } from '../../models';
 import type { GuildArt } from '../guild-style';
+import type { SiteKind } from '../own-tab';
 
 /** A page of the guild's site. */
 export interface SitePage {
   /** Its address (?panel=…), and what it's about. */
-  kind: GuildPanelKind;
+  kind: SiteKind;
   title: string;
+  /** What it's for, in a few words. */
+  what: string;
   /** What else it covers: those addresses lead here too. */
   also?: readonly GuildPanelKind[];
   icon: string;
@@ -14,11 +17,12 @@ export interface SitePage {
 
 /** In the order they're listed along the top. */
 export const SITE_PAGES: readonly SitePage[] = [
-  { kind: 'bank', title: 'Guild Bank', also: ['requests'], icon: '🏦', art: 'bank' },
-  { kind: 'sales', title: 'Sales', icon: '💰', art: 'sales' },
-  { kind: 'crafters', title: 'Crafters', icon: '🔨', art: 'crafting' },
-  { kind: 'notes', title: 'Notes', icon: '📜', art: 'notes' },
-  { kind: 'players', title: 'Naughty & Nice', icon: '⚖️', art: 'players' },
+  { kind: 'home', title: 'Home', what: '', icon: '🏠', art: 'crest' },
+  { kind: 'bank', title: 'Guild Bank', what: 'See what the guild has, and ask for it', also: ['requests'], icon: '🏦', art: 'bank' },
+  { kind: 'sales', title: 'Sales', what: 'What members sold and bought, and for how much', icon: '💰', art: 'sales' },
+  { kind: 'crafters', title: 'Crafters', what: 'Find someone to make things for you', icon: '🔨', art: 'crafting' },
+  { kind: 'notes', title: 'Notes', what: 'Rules, raid nights, and anything else worth knowing', icon: '📜', art: 'notes' },
+  { kind: 'players', title: 'Naughty & Nice', what: 'Check a player before you group with them', icon: '⚖️', art: 'players' },
 ];
 
-export const pageOf = (kind: GuildPanelKind): SitePage => SITE_PAGES.find((p) => p.kind === kind || p.also?.includes(kind))!;
+export const pageOf = (kind: SiteKind): SitePage => SITE_PAGES.find((p) => p.kind === kind || (p.also as readonly SiteKind[] | undefined)?.includes(kind))!;

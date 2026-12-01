@@ -26,6 +26,7 @@ let dialogs = 0;
       width: min(46rem, calc(100vw - 24px));
       max-height: calc(100dvh - 24px);
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 0 1.4rem 1.4rem;
       border: 2px solid var(--line);
       border-radius: 14px;

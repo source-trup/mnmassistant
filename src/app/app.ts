@@ -129,6 +129,8 @@ export class App {
   protected readonly popout = inject(PopoutService);
   protected readonly analytics = inject(Analytics);
   protected readonly guild = inject(GuildService);
+  /** The guild's own site. */
+  protected readonly guildSite = tabHref('home', location.search);
   protected readonly guildTimers = inject(GuildTimers);
   protected readonly news = inject(GuildActivity);
   protected readonly pretendRanks = PRETEND_RANKS;

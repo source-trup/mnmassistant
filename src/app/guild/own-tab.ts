@@ -5,7 +5,11 @@ import type { GuildPanelKind } from '../models';
  * page loads: the app starts as a board or as the guild's site, and never changes over.
  */
 
-export const OWN_TAB_TITLE: Record<GuildPanelKind, string> = {
+/** What the site can be opened on: a page for each panel, and its own front page. */
+export type SiteKind = GuildPanelKind | 'home';
+
+export const OWN_TAB_TITLE: Record<SiteKind, string> = {
+  home: 'Home',
   sales: 'Guild Sales',
   bank: 'Guild Bank',
   requests: 'Bank Requests',
@@ -17,13 +21,13 @@ export const OWN_TAB_TITLE: Record<GuildPanelKind, string> = {
 /** Where to come back to after signing in with Discord, which always returns to the app's plain address. */
 const RETURN_KEY = 'mnm-assistant.guild-return';
 
-export function panelOf(search: string): GuildPanelKind | null {
+export function panelOf(search: string): SiteKind | null {
   const kind = new URLSearchParams(search).get('panel') ?? '';
-  return Object.hasOwn(OWN_TAB_TITLE, kind) ? (kind as GuildPanelKind) : null;
+  return Object.hasOwn(OWN_TAB_TITLE, kind) ? (kind as SiteKind) : null;
 }
 
 /** The address of a panel's own tab, or of the board (null). Keeps ?guild=, which says which server to use locally. */
-export function tabHref(kind: GuildPanelKind | null, search: string): string {
+export function tabHref(kind: SiteKind | null, search: string): string {
   const q = new URLSearchParams();
   const guild = new URLSearchParams(search).get('guild');
   if (guild) q.set('guild', guild);
@@ -33,9 +37,9 @@ export function tabHref(kind: GuildPanelKind | null, search: string): string {
 }
 
 /** The page this tab opened on; null for the board. */
-export const OWN_TAB: GuildPanelKind | null = start();
+export const OWN_TAB: SiteKind | null = start();
 
-function start(): GuildPanelKind | null {
+function start(): SiteKind | null {
   if (typeof location === 'undefined' || typeof sessionStorage === 'undefined') return null;
   try {
     const back = sessionStorage.getItem(RETURN_KEY);

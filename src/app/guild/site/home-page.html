@@ -1,0 +1,53 @@
+<header class="hello">
+  <app-guild-mascot [size]="88" />
+  <div>
+    <h1>Welcome, {{ guild.myName() }}</h1>
+    <p class="quiet">This is {{ guild.current()?.name }}'s own site. Choose where to go.</p>
+  </div>
+</header>
+
+@if (todo().length) {
+  <section class="todo" aria-label="Waiting">
+    @for (t of todo(); track t.kind + t.yours) {
+      <div class="tell" [class.wait]="t.yours">
+        <p>{{ t.text }}</p>
+        <button [class.main]="t.yours" (click)="go.emit(t.kind)">{{ t.button }}</button>
+      </div>
+    }
+  </section>
+}
+
+<div class="halves">
+  <nav class="tiles" aria-label="Where to go">
+    @for (l of pages(); track l.kind) {
+      <a [href]="l.href" (click)="follow($event, l.kind)">
+        @if (guild.style()) {
+          <app-guild-mascot [art]="l.art" [size]="72" />
+        } @else {
+          <span class="icon" aria-hidden="true">{{ l.icon }}</span>
+        }
+        <span class="txt">
+          <span class="nm">{{ l.title }}</span>
+          <span class="quiet">{{ l.what }}</span>
+        </span>
+      </a>
+    }
+  </nav>
+
+  <section class="news box" aria-labelledby="news-title">
+    <h2 id="news-title">What's new</h2>
+    @for (i of items(); track i.id) {
+      <button class="line" [class.new]="i.isNew" (click)="go.emit(i.area)">
+        <span><b>{{ i.by }}</b> {{ i.text }}</span>
+        <span class="when">
+          @if (i.isNew) {
+            <span class="count">New</span>
+          }
+          {{ when(i.at) }}
+        </span>
+      </button>
+    } @empty {
+      <p class="nothing">Nothing in the last two weeks.</p>
+    }
+  </section>
+</div>
