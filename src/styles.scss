@@ -372,6 +372,30 @@ dialog {
   }
 }
 
+/* The guild's site: everything on it is sized by its text size (guild/site/site-pages.ts). */
+html.own-tab-page,
+.own-tab-page body {
+  font-size: var(--site-text, 17px);
+}
+.own-tab-page app-confirm-dialog {
+  dialog {
+    width: min(30rem, calc(100vw - 32px));
+    padding: 1.3rem 1.5rem;
+  }
+  h3 {
+    font-size: 1.3rem;
+  }
+  p {
+    line-height: 1.45;
+  }
+  button {
+    min-height: 3rem;
+    padding: 0.3rem 1.3rem;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+}
+
 /* The theme picker dialog (in the app shell). */
 .themes-dlg {
   width: min(720px, calc(100vw - 32px));

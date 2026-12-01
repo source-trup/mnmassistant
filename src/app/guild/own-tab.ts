@@ -1,8 +1,8 @@
 import type { GuildPanelKind } from '../models';
 
 /**
- * A guild panel in a browser tab of its own: the app opened with ?panel=bank (and so on). Decided once, when the page
- * loads: the app starts as a whole board or as one panel, and never changes over.
+ * The guild's own site: the app opened with ?panel=bank (and so on), each a page filling the tab. Decided once, when the
+ * page loads: the app starts as a board or as the guild's site, and never changes over.
  */
 
 export const OWN_TAB_TITLE: Record<GuildPanelKind, string> = {
@@ -23,17 +23,16 @@ export function panelOf(search: string): GuildPanelKind | null {
 }
 
 /** The address of a panel's own tab, or of the board (null). Keeps ?guild=, which says which server to use locally. */
-export function tabHref(kind: GuildPanelKind | null, search: string, more: Record<string, string> = {}): string {
+export function tabHref(kind: GuildPanelKind | null, search: string): string {
   const q = new URLSearchParams();
   const guild = new URLSearchParams(search).get('guild');
   if (guild) q.set('guild', guild);
   if (kind) q.set('panel', kind);
-  for (const [k, v] of Object.entries(more)) q.set(k, v);
   const text = q.toString();
   return text ? `?${text}` : './';
 }
 
-/** The panel this tab is for; null for the board. */
+/** The page this tab opened on; null for the board. */
 export const OWN_TAB: GuildPanelKind | null = start();
 
 function start(): GuildPanelKind | null {
@@ -51,10 +50,14 @@ function start(): GuildPanelKind | null {
   return panelOf(location.search);
 }
 
+/** Whether the page being shown has something unsaved on it. The page says, the site asks before leaving it. */
+export const leaving = { unsaved: (): boolean => false };
+
 /** Called as signing in starts: what to come back to. */
 export function rememberReturn(): void {
   try {
-    if (OWN_TAB) sessionStorage.setItem(RETURN_KEY, tabHref(OWN_TAB, location.search));
+    const kind = OWN_TAB && panelOf(location.search);
+    if (kind) sessionStorage.setItem(RETURN_KEY, tabHref(kind, location.search));
     else sessionStorage.removeItem(RETURN_KEY);
   } catch {
     // Private mode.

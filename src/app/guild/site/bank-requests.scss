@@ -1,0 +1,71 @@
+:host {
+  display: contents;
+}
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1.5rem;
+}
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+@container site (min-width: 62rem) {
+  .two {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  }
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: 0.8rem;
+
+  .nothing {
+    grid-column: 1 / -1;
+  }
+  .actions {
+    margin-top: auto;
+  }
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+article.box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.said {
+  padding-left: 0.8rem;
+  border-left: 4px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.done {
+  display: flex;
+  flex-direction: column;
+  padding: 0.2rem 1rem;
+}
+.line {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.2rem 1rem;
+  align-items: start;
+  padding: 0.8rem 0;
+
+  & + & {
+    border-top: 1px solid var(--line);
+  }
+  .state {
+    justify-self: start;
+  }
+  b {
+    color: var(--bone);
+    overflow-wrap: anywhere;
+  }
+}

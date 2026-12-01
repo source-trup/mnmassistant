@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { TrackerStore } from '../tracker.store';
 import { guildApiUrl } from './guild-config';
-import { OWN_TAB, rememberReturn, tabHref } from './own-tab';
+import { OWN_TAB, rememberReturn } from './own-tab';
 import { guildStyleOf, guildVars } from './guild-style';
 import type { ApiError, GuildArea, Me, Permission, Pulse, SharedTimer } from './shared/types';
 
@@ -107,10 +107,6 @@ export class GuildService {
 
   /** "Request" was pressed on something in the bank: opens Bank Requests with it filled in. */
   requestItem(item: string): void {
-    if (this.ownTab) {
-      location.href = new URL(tabHref('requests', location.search, { item }), document.baseURI).href;
-      return;
-    }
     this.requestDraft.set({ item });
     this.store.openGuildPanel('requests');
   }

@@ -484,11 +484,13 @@ counts as seeing it, on all your computers. Only what your rank may see is liste
 wherever else it comes from. Items the guild made itself can be picked and worn in the Gear Planner like your own; signed out, their names stay
 but not their stats.
 
-**In its own tab.** **↗** on a guild panel's title bar, or beside it in the guild menu, opens the panel in a browser tab of its own,
-filling the window. The address can be bookmarked (`?panel=bank`, `sales`, `requests`, `crafters`, `notes` or `players`); if you're
-signed out there, signing in brings you back to it. It keeps itself up to date like the panel does. Your board stays the board's: the
-tab runs no timers or alerts and never saves it, so it can't overwrite anything. **Copy to mine** and **☑ List** are handed to the board,
-which has to be open in another tab.
+**The guild's own site.** **↗** on a guild panel's title bar, or beside it in the guild menu, opens it as a page of the guild's own site, in
+a browser tab of its own: pages along the top, your time and the game's beside them, and a text size at the bottom (remembered in that browser).
+The address can be bookmarked (`?panel=bank`, `requests`, `sales`, `crafters`, `notes` or `players`); if you're signed out there, signing
+in brings you back to it. The bank's page is made for it: what's there, asking for it, requests, past changes and storage places, each
+saying in words what it will do. The other pages show their panel. It keeps itself up to date. Your board stays the board's: the site
+runs no timers or alerts and never saves it, so it can't overwrite anything. **Copy to mine** and **☑ List** are handed to the board, which
+has to be open in another tab.
 
 **Shared timers.** Signed in, your Timers and Named / PH timers have a **👥** button: **Share with** your guild puts the timer in
 everyone's guild menu, and **Others can control it** (on to start with) lets them start, pause and adjust it and log kills. What

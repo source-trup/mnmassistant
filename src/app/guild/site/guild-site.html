@@ -1,0 +1,101 @@
+<a class="skip" href="#site-main" (click)="$event.preventDefault(); main.focus()">Skip to the page</a>
+
+<div class="frame">
+  <header class="bar">
+    <span class="who">
+      <app-guild-mascot [size]="44" />
+      <b>{{ guild.current()?.name ?? 'MnM Assistant' }}</b>
+    </span>
+    <nav aria-label="Pages">
+      @for (l of links(); track l.kind) {
+        <a [href]="l.href" [class.on]="l.kind === page().kind" [attr.aria-current]="l.kind === page().kind ? 'page' : null" (click)="follow($event, l.kind)">
+          @if (guild.style()) {
+            <app-guild-mascot [art]="l.art" [size]="30" />
+          } @else {
+            <span aria-hidden="true">{{ l.icon }}</span>
+          }
+          <span class="nm">{{ l.title }}</span>
+          @if (l.badge) {
+            <span class="badge" [title]="l.badge + ' ' + l.badgeHint">{{ l.badge }}</span>
+          }
+        </a>
+      }
+    </nav>
+    <app-site-clock />
+  </header>
+
+  <main #main id="site-main" tabindex="-1">
+    <div class="scroller">
+      @if (allowed()) {
+        @switch (page().kind) {
+          @case ('bank') {
+            <app-bank-page [part]="kind() === 'requests' ? 'requests' : 'bank'" (partChange)="open($event)" />
+          }
+          @case ('sales') {
+            <div class="panel sheet"><app-guild-sales-card /></div>
+          }
+          @case ('crafters') {
+            <div class="panel sheet"><app-guild-crafters-card /></div>
+          }
+          @case ('notes') {
+            <div class="panel sheet"><app-guild-notes-card /></div>
+          }
+          @case ('players') {
+            <div class="panel sheet"><app-guild-players-card /></div>
+          }
+        }
+      } @else {
+        <section class="gate" aria-live="polite">
+          <h1>{{ page().title }}</h1>
+          @if (!guild.enabled) {
+            <p>The guild features aren't set up in this copy of the app.</p>
+          } @else if (guild.me()) {
+            <p>Your Discord rank doesn't have access to this page. If you think it should, ask one of the guild's leaders.</p>
+          } @else if (guild.signedIn()) {
+            <p>{{ guild.problem() || 'Checking your guild sign-in…' }}</p>
+            @if (guild.problem()) {
+              <button class="big" (click)="guild.refreshMe()">Try again</button>
+            }
+          } @else {
+            <p>This is for guild members. Sign in with Discord, and you'll come straight back here.</p>
+            <button class="big" (click)="guild.signIn()">🤝 Guild sign-in with Discord</button>
+            @if (guild.pretend) {
+              @for (r of pretendRanks; track r.role) {
+                <button (click)="guild.pretendSignIn(r)">🧪 Pretend to be {{ r.name }}</button>
+              }
+            }
+            @if (guild.problem()) {
+              <p class="problem" role="alert">{{ guild.problem() }}</p>
+            }
+          }
+        </section>
+      }
+    </div>
+  </main>
+
+  <footer class="foot-bar">
+    @if (guild.me()) {
+      <span>Signed in as <b>{{ guild.myName() }}</b></span>
+      <button (click)="signOut()">Sign out</button>
+    }
+    <span class="gap"></span>
+    <span class="sizes" role="group" aria-label="Text size">
+      <span>Text size</span>
+      @for (s of SIZES; track s.id; let i = $index) {
+        <button [class.on]="size() === s.id" [attr.aria-pressed]="size() === s.id" [attr.aria-label]="s.label + ' text'" [title]="s.label" [style.font-size.rem]="0.85 + i * 0.22" (click)="setSize(s.id)">A</button>
+      }
+    </span>
+    <a [href]="board" title="The whole app: timers, maps and everything else">Open the board</a>
+  </footer>
+</div>
+
+@if (allowed() && guild.problem(); as why) {
+  <div class="note" role="status">
+    <span>🤝 {{ why }}</span>
+    <button (click)="guild.problem.set('')">✕ Close</button>
+  </div>
+}
+
+<app-confirm-dialog />
+<app-item-tip-layer />
+<app-item-editor />

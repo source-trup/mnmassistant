@@ -20,6 +20,9 @@ async function newTab(context: BrowserContext, server: TestServer, url: string):
   return page;
 }
 
+/** An item in the bank page's list. */
+const inBank = (page: Page, item: string) => page.locator('app-bank-page tbody').getByRole('button', { name: item, exact: true });
+
 const saves = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('test.saves') ?? 0));
 const raw = (page: Page) => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY);
 
@@ -49,26 +52,38 @@ test.describe('a guild panel in its own tab', () => {
     expect(new URL(href).search).toBe('?guild=local&panel=bank');
 
     const tab = await newTab(context, server, href);
-    await expect(tab.locator('app-guild-bank-card').getByRole('article', { name: 'Silk' })).toBeVisible();
+    await expect(inBank(tab, 'Silk')).toBeVisible();
     await expect(tab).toHaveTitle('Guild Bank · Demo Guild');
     // Just the panel: no board, and nothing on it that only means something there.
     await expect(tab.locator('nav.tools')).toHaveCount(0);
-    await expect(tab.locator('app-guild-head-buttons').locator('a, button')).toHaveCount(0);
-    await expect(tab.locator('.grip')).toBeHidden();
+    // The times, as on the board.
+    await expect(tab.locator('app-site-clock')).toContainText(/Your time.*\d+:\d\d.*Game time.*\d+:\d\d [AP]M/s);
+    await expect(tab.locator('app-site-clock .next')).toContainText(/(6 PM in .*6 AM in|6 AM in .*6 PM in)/s);
     // It fills the window, and survives a reload.
-    const box = (await tab.locator('app-guild-bank-card').boundingBox())!;
+    const box = (await tab.locator('app-bank-page').boundingBox())!;
     const size = tab.viewportSize()!;
-    expect(box.height).toBeGreaterThan(size.height - 100);
+    expect(box.height).toBeGreaterThan(size.height - 190);
+    expect(box.width).toBeGreaterThan(size.width - 60);
     expect(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
     await tab.reload();
-    await expect(tab.locator('app-guild-bank-card').getByRole('article', { name: 'Silk' })).toBeVisible();
-    // The other panels, and back to the board.
-    await expect(tab.locator('.strip nav a')).toHaveText(['Guild Sales', 'Guild Bank', 'Bank Requests', 'Guild Crafters', 'Guild Notes', 'Naughty & Nice']);
-    await tab.locator('.strip nav a', { hasText: 'Guild Notes' }).click();
+    await expect(inBank(tab, 'Silk')).toBeVisible();
+    // The other pages (without loading the whole thing again), and back to the board.
+    await expect(tab.locator('.bar nav .nm')).toHaveText(['Guild Bank', 'Sales', 'Crafters', 'Notes', 'Naughty & Nice']);
+    await tab.evaluate(() => ((window as any).same = true));
+    await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
+    await expect(tab).toHaveTitle('Notes · Demo Guild');
+    await expect(tab.locator('app-guild-head-buttons').locator('a, button')).toHaveCount(0);
+    await expect(tab.locator('.grip')).toBeHidden();
     await expect(tab.locator('app-guild-notes-card')).toContainText('No notes yet');
     await expect(tab).toHaveURL(/\?guild=local&panel=notes$/);
     await tab.goBack();
-    await expect(tab.locator('app-guild-bank-card')).toBeVisible();
+    await expect(inBank(tab, 'Silk')).toBeVisible();
+    expect(await tab.evaluate(() => (window as any).same)).toBe(true);
+    // In a tab of its own, if that's what you ask for.
+    const [other] = await Promise.all([context.waitForEvent('page'), tab.locator('.bar nav a', { hasText: 'Sales' }).click({ modifiers: ['ControlOrMeta'] })]);
+    await expect(inBank(tab, 'Silk')).toBeVisible();
+    expect(new URL(other.url()).search).toMatch(/^\?guild=local&panel=sales$|^$/);
+    await other.close();
     await tab.getByRole('link', { name: 'Open the board' }).click();
     await expect(tab.locator('nav.tools')).toBeVisible();
   });
@@ -79,14 +94,15 @@ test.describe('a guild panel in its own tab', () => {
     await page.locator('app-timer-card .clock').click();
     await openGuildTool(page, 'Guild Bank');
     const tab = await newTab(context, server, '/?guild=local&panel=bank');
-    const card = tab.locator('app-guild-bank-card');
-    await expect(card.getByRole('article', { name: 'Silk' })).toBeVisible();
-    // Used for a while: an entry, a search, another panel.
-    await card.getByRole('button', { name: '＋ Entry' }).click();
-    const form = card.getByRole('form', { name: 'Bank entry' });
+    await expect(inBank(tab, 'Silk')).toBeVisible();
+    // Used for a while: an entry, a bigger text, another page.
+    await tab.getByRole('button', { name: '＋ Put items in' }).click();
+    const form = tab.getByRole('form', { name: 'Bank entry' });
     await form.getByLabel('Item', { exact: true }).fill('Wool');
-    await form.getByRole('button', { name: 'Save' }).click();
-    await expect(card.getByRole('article', { name: 'Wool' })).toBeVisible();
+    await form.getByRole('button', { name: 'Use “Wool”' }).click();
+    await form.getByRole('button', { name: 'Put in 1 × Wool' }).click();
+    await expect(inBank(tab, 'Wool')).toBeVisible();
+    await tab.getByRole('button', { name: 'Large text' }).click();
     await tab.goto('/?guild=local&panel=sales');
     await expect(tab.locator('app-guild-sales-card')).toBeVisible();
     await tab.waitForTimeout(600);
@@ -134,31 +150,18 @@ test.describe('a guild panel in its own tab', () => {
     expect(await saves(tab)).toBe(0);
   });
 
-  test('Request in the bank goes to the requests with the item', async ({ page, context }) => {
-    const { server } = await withBank('Member', page);
-    const tab = await newTab(context, server, '/?guild=local&panel=bank');
-    await tab.getByLabel('Request Silk').click();
-    const form = tab.locator('app-guild-requests-card').getByRole('form', { name: 'Request' });
-    await expect(form.locator('.picked')).toContainText('Silk');
-    await expect(tab).toHaveURL(/\?guild=local&panel=requests$/); // not left in the address
-    await form.getByRole('button', { name: 'Request' }).click();
-    await expect(tab.locator('app-guild-requests-card .row')).toContainText('1× Silk');
-    await tab.reload();
-    await expect(tab.locator('app-guild-requests-card').getByRole('form')).toHaveCount(0);
-  });
-
   test('others’ changes show by themselves; signing out elsewhere empties it; no access is said', async ({ page, context }) => {
     const { server, put } = await withBank('Council', page);
     const tab = await newTab(context, server, '/?guild=local&panel=bank');
-    await expect(tab.getByRole('article', { name: 'Silk' })).toBeVisible();
+    await expect(inBank(tab, 'Silk')).toBeVisible();
     await put('Wool', 4);
     await tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(tab.getByRole('article', { name: 'Wool' })).toBeVisible();
+    await expect(inBank(tab, 'Wool')).toBeVisible();
     await page.bringToFront();
     await page.getByTitle('Menu', { exact: true }).click();
     await page.getByRole('button', { name: 'Sign out of the guild' }).click();
     await expect(tab.locator('.gate')).toContainText('Sign in with Discord');
-    await expect(tab.locator('app-guild-bank-card')).toHaveCount(0);
+    await expect(tab.locator('app-bank-page')).toHaveCount(0);
     await expect(tab.locator('body')).not.toContainText('Silk');
     // Signed in here by someone with no rank: told so, and shown nothing.
     server.d1.db.exec("DELETE FROM guild_permissions WHERE role_id = 'role-member' AND permission LIKE 'bank%'");
@@ -176,24 +179,57 @@ test.describe('a guild panel in its own tab', () => {
       asked = d.type();
       void d.dismiss();
     });
-    await tab.locator('.strip nav a', { hasText: 'Guild Sales' }).click();
+    await tab.locator('.bar nav a', { hasText: 'Sales' }).click();
     await expect.poll(() => asked).toBe('beforeunload');
     await expect(tab.getByLabel('Title')).toHaveValue('Half done');
+    await tab.getByRole('button', { name: 'Cancel' }).click();
+    await tab.locator('app-confirm-dialog').getByRole('button', { name: 'Discard' }).click();
+
+    // Back, within the site, asks too.
+    await tab.locator('.bar nav a', { hasText: 'Sales' }).click();
+    await expect(tab.locator('app-guild-sales-card')).toBeVisible();
+    await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
+    await tab.getByRole('button', { name: '＋ Note' }).click();
+    await tab.getByLabel('Title').fill('Half done again');
+    await tab.evaluate(() => history.back());
+    const ask = tab.locator('app-confirm-dialog');
+    await expect(ask).toContainText("hasn't been saved");
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(tab.getByLabel('Title')).toHaveValue('Half done again');
+    await expect(tab).toHaveURL(/panel=notes$/);
+    await expect(tab.locator('dialog[open]')).toHaveCount(0);
+    await tab.waitForTimeout(200); // nobody goes back again the instant it has closed
+    await tab.evaluate(() => history.back());
+    await ask.getByRole('button', { name: 'Leave' }).click();
+    await expect(tab.locator('app-guild-sales-card')).toBeVisible();
+    await expect(tab).toHaveURL(/panel=sales$/);
   });
 
   test('an unknown panel is just the board; narrow windows fit', async ({ page, context }) => {
-    const { server } = await withBank('Council', page);
+    const { server, put } = await withBank('Council', page);
     await page.goto('/?guild=local&panel=__proto__');
     await expect(page.locator('nav.tools')).toBeVisible();
     const tab = await newTab(context, server, '/?guild=local&panel=bank');
-    for (const [width, height] of [[400, 700], [900, 600], [1900, 1000]]) {
-      await tab.setViewportSize({ width, height });
-      await expect(tab.getByRole('article', { name: 'Silk' })).toBeVisible();
-      expect(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(true);
+    for (const size of ['Normal', 'Largest']) {
+      for (const [width, height] of [[400, 700], [900, 600], [1280, 720], [1900, 1000]]) {
+        await tab.setViewportSize({ width, height });
+        await tab.getByRole('button', { name: `${size} text` }).click();
+        await expect(inBank(tab, 'Silk')).toBeVisible();
+        const wide = await tab.evaluate(() => [document.documentElement, ...document.querySelectorAll('app-root, main, .scroller')].every((e) => e.scrollWidth <= e.clientWidth + 1));
+        expect(wide, `${size} ${width}`).toBe(true);
+      }
     }
-    // A row as wide as the window: its card is beside or under it, never over it.
+    // The size is remembered.
+    await tab.reload();
+    await expect(tab.getByRole('button', { name: 'Largest text' })).toHaveAttribute('aria-pressed', 'true');
+    // An item's card is beside or under what it's for, never over it.
     await tab.setViewportSize({ width: 1000, height: 800 });
-    const row = tab.getByRole('article', { name: 'Silk' }).locator('.who');
+    await tab.getByRole('button', { name: 'Normal text' }).click();
+    await put('Wool', 3);
+    const vet = await someoneElse(server, 'Vet', 'role-veteran');
+    await vet('POST', 'requests', { requestId: server.rid(), item: 'Wool', count: 1, note: '' });
+    await tab.goto('/?guild=local&panel=requests');
+    const row = tab.locator('app-bank-requests article .item');
     await row.hover();
     const tip = tab.locator('app-item-tip-layer app-item-card');
     await expect(tip).toBeVisible();
@@ -214,7 +250,7 @@ test.describe('a guild panel in its own tab', () => {
       return route.fulfill(goTo(`${q.get('redirect_uri')}?code=good-1&state=${encodeURIComponent(q.get('state')!)}`));
     });
     await page.getByRole('button', { name: 'Guild sign-in with Discord' }).click();
-    await expect(page.locator('app-guild-bank-card')).toBeVisible();
+    await expect(page.locator('app-bank-page')).toBeVisible();
     await expect(page).toHaveURL(/\?guild=local&panel=bank$/);
     // Only for that sign-in: the board's own sign-in stays on the board.
     expect(await page.evaluate(() => sessionStorage.getItem('mnm-assistant.guild-return'))).toBeNull();

@@ -1,0 +1,214 @@
+@if (listed()) {
+  @if (error()) {
+    <p class="problem" role="alert">{{ error() }}</p>
+  }
+  <div class="intro">
+    <p class="quiet">
+      @if (canDecide()) {
+        Members ask here for things in the bank. Approve a request to take the items out, or decline it.
+      } @else {
+        {{ answerers() }} answers requests. You'll see the answer here.
+      }
+    </p>
+    <button class="main large" (click)="ask()">🙋 Ask for an item</button>
+  </div>
+
+  <div class="two">
+    <section aria-labelledby="req-waiting">
+      <h2 id="req-waiting">Waiting for an answer @if (waiting().length) {<span class="count">{{ waiting().length }}</span>}</h2>
+      <div class="cards">
+      @for (r of waiting(); track r.id) {
+        <article class="box" [attr.aria-label]="r.count + ' ' + r.item + ' for ' + r.member.name">
+          <div class="item" [appItemTip]="card(r.item)">
+            <app-item-icon [src]="facts(r.item)?.icon" [name]="r.item" />
+            <span class="txt">
+              <span class="nm">{{ r.count }} × {{ r.item }}</span>
+              @if (does(r.item)) {
+                <span class="does">{{ does(r.item) }}</span>
+              }
+            </span>
+          </div>
+          <p>
+            @if (r.member.id === myId()) {
+              <b>You</b> asked
+            } @else {
+              <b>{{ r.member.name }}</b> asked
+            }
+            for this on {{ when(r.createdAt) }}
+          </p>
+          @if (r.note) {
+            <p class="said">“{{ r.note }}”</p>
+          }
+          @if (bank()) {
+            <p class="quiet">
+              @if (inBank(r.item)) {
+                The bank has {{ inBank(r.item) }}:
+                @for (p of places(r.item); track p.id; let last = $last) {{{ p.name }} ({{ p.count }}){{ last ? '.' : ', ' }}}
+              } @else {
+                The bank has none left.
+              }
+            </p>
+          }
+          <div class="actions">
+            @if (r.member.id === myId()) {
+              <button (click)="takeBack(r)" [disabled]="busy()">Cancel this request</button>
+            }
+            @if (canDecide()) {
+              <button class="bad" (click)="openAnswer(r, 'declined')" [disabled]="busy()">✕ Decline</button>
+              <button class="good" (click)="openAnswer(r, 'approved')" [disabled]="busy()">✓ Approve</button>
+            }
+          </div>
+        </article>
+      } @empty {
+        <div class="box nothing">
+          @if (!requests()) {
+            {{ error() ? '' : 'Loading…' }}
+          } @else {
+            <app-guild-mascot art="requests" [size]="96" />
+            {{ canDecide() ? 'Nobody is waiting for an answer.' : "You aren't waiting for anything." }}
+          }
+        </div>
+      }
+      </div>
+    </section>
+
+    <section aria-labelledby="req-done">
+      <h2 id="req-done">Already answered</h2>
+      <div class="box done">
+        @for (r of answered(); track r.id) {
+          <article class="line">
+            <span class="state" [attr.data-kind]="r.status">{{ STATUS[r.status] }}</span>
+            <div>
+              <b>{{ r.count }} × {{ r.item }}</b>
+              <p class="quiet">
+                For {{ r.member.id === myId() ? 'you' : r.member.name }}@if (r.status !== 'cancelled') {. {{ STATUS[r.status] }} by {{ r.decidedBy }}}@if (r.decidedAt) { on {{ when(r.decidedAt) }}}
+              </p>
+              @if (r.reply) {
+                <p class="said">“{{ r.reply }}”</p>
+              }
+            </div>
+          </article>
+        } @empty {
+          <p class="nothing">{{ requests() ? 'Nothing yet.' : '' }}</p>
+        }
+      </div>
+    </section>
+  </div>
+}
+
+@if (form(); as f) {
+  <app-site-dialog [heading]="f.item ? 'Ask for ' + f.item : 'What would you like to ask for?'" (closed)="form.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); save()" aria-label="Request">
+      @if (f.item) {
+        <div class="item box">
+          <app-item-icon [src]="facts(f.item)?.icon" [name]="f.item" />
+          <span class="txt">
+            <span class="nm">{{ f.item }}</span>
+            @if (does(f.item)) {
+              <span class="does">{{ does(f.item) }}</span>
+            }
+            <span>The bank has <b>{{ inBank(f.item) }}</b>.</span>
+          </span>
+          <button type="button" (click)="pick('')">Choose another</button>
+        </div>
+        <div class="field">
+          <span class="title">How many would you like?</span>
+          <app-stepper label="How many" [value]="f.count" [max]="inBank(f.item) || 1" (valueChange)="set('count', $event)" />
+        </div>
+        <label class="field">
+          <span class="title">What is it for? <span class="quiet">(you can leave this empty)</span></span>
+          <input aria-label="What is it for" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
+        </label>
+      } @else {
+        <label class="field">
+          <span class="title">Type part of its name, then click it</span>
+          <input type="search" aria-label="Find something in the bank" [value]="f.find" (input)="set('find', $any($event.target).value)" (keydown.enter)="$event.preventDefault(); pickTyped()" autocomplete="off" spellcheck="false" autofocus />
+        </label>
+        <ul class="pick-list" aria-label="In the bank">
+          @for (c of choices(); track c.item) {
+            <li>
+              <button type="button" class="item" (click)="pick(c.item)">
+                <app-item-icon [src]="facts(c.item)?.icon" [name]="c.item" />
+                <span class="txt">
+                  <span class="nm">{{ c.item }}</span>
+                  @if (does(c.item)) {
+                    <span class="does">{{ does(c.item) }}</span>
+                  }
+                </span>
+                <span class="have">{{ c.count }} in the bank</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="nothing">{{ !bank() ? 'Loading…' : stock().length ? "The bank doesn't have that." : 'The bank is empty.' }}</li>
+          }
+        </ul>
+      }
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      @if (f.item) {
+        <div class="actions">
+          <button type="button" class="large" (click)="form.set(null)">Never mind</button>
+          <button type="submit" class="main large" [disabled]="busy()">Send the request</button>
+        </div>
+      }
+    </form>
+  </app-site-dialog>
+}
+
+@if (answering(); as r) {
+  @let a = answer()!;
+  <app-site-dialog [heading]="a.decision === 'approved' ? 'Approve this request' : 'Decline this request'" (closed)="answer.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); sendAnswer()" [attr.aria-label]="a.decision === 'approved' ? 'Approve' : 'Decline'">
+      <div class="item box">
+        <app-item-icon [src]="facts(r.item)?.icon" [name]="r.item" />
+        <span class="txt">
+          <span class="nm">{{ r.count }} × {{ r.item }}</span>
+          <span>for <b>{{ r.member.name }}</b>@if (r.note) {: “{{ r.note }}”}</span>
+        </span>
+      </div>
+      @if (a.decision === 'approved') {
+        <fieldset class="field">
+          <legend>Where are you taking it from?</legend>
+          <div class="options">
+            @for (p of places(r.item); track p.id) {
+              <label>
+                <input type="radio" name="from" [checked]="a.locationId === p.id" (change)="setAnswer('locationId', p.id)" />
+                <span class="grow">{{ p.name }}</span>
+                <small>{{ p.count }} there</small>
+              </label>
+            }
+            <label>
+              <input type="radio" name="from" [checked]="!a.locationId" (change)="setAnswer('locationId', '')" />
+              <span class="grow">Don't change the bank's counts</span>
+            </label>
+          </div>
+        </fieldset>
+        @if (a.locationId) {
+          <div class="field">
+            <span class="title">How many are you giving?</span>
+            <app-stepper label="How many" [value]="a.count" (valueChange)="setAnswer('count', $event)" />
+          </div>
+        }
+      }
+      <label class="field">
+        <span class="title">A message for {{ r.member.name }} <span class="quiet">(you can leave this empty)</span></span>
+        <input aria-label="Message" [placeholder]="a.decision === 'approved' ? 'For example: it’s in your mailbox' : 'For example: saved for someone else'" [attr.maxlength]="LIMITS.note" [value]="a.reply" (input)="setAnswer('reply', $any($event.target).value)" autocomplete="off" />
+      </label>
+      <p class="tell">{{ outcome(r) }}</p>
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="large" (click)="answer.set(null)">Never mind</button>
+        <button type="submit" class="large" [class.good]="a.decision === 'approved'" [class.bad]="a.decision !== 'approved'" [disabled]="busy()">{{ a.decision === 'approved' ? '✓ Approve' : '✕ Decline' }}</button>
+      </div>
+    </form>
+  </app-site-dialog>
+}
+
+<div class="live" aria-live="polite">
+  @if (flash()) {
+    <div class="toast">{{ flash() }}</div>
+  }
+</div>

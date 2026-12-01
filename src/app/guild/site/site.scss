@@ -1,0 +1,405 @@
+/*
+ * What the guild site's pages have in common: text that's easy to read, and things to press that are hard to miss. Sizes are
+ * in rem, so they all follow the text size (styles.scss).
+ */
+:host {
+  display: block;
+  line-height: 1.4;
+  /* Nothing that's meant to be read is faint. */
+  --muted: color-mix(in srgb, var(--text) 80%, var(--bg));
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--bone);
+}
+h1 {
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+h2 {
+  font-size: 1.25rem;
+}
+h3 {
+  font-size: 1.05rem;
+}
+p {
+  margin: 0;
+}
+.quiet {
+  color: var(--muted);
+}
+
+/* ---------- things to press ---------- */
+button {
+  min-height: 2.8rem;
+  padding: 0.35rem 1.1rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+    filter: none;
+  }
+  /* The one thing this part of the page is for. */
+  &.main {
+    border-color: var(--spirit);
+    color: #041512;
+    background: var(--spirit);
+  }
+  &.good {
+    border-color: #7fe0a0;
+    color: #06150b;
+    background: #7fe0a0;
+  }
+  &.bad {
+    border-color: color-mix(in srgb, var(--done) 70%, transparent);
+    background: color-mix(in srgb, var(--done) 16%, transparent);
+  }
+  &.large {
+    min-height: 3.3rem;
+    padding-inline: 1.5rem;
+    font-size: 1.1rem;
+  }
+  /* Looks like a link: for what's seldom needed. */
+  &.plain {
+    min-height: 2.2rem;
+    padding: 0.1rem 0.3rem;
+    border-color: transparent;
+    background: none;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: var(--spirit);
+  }
+}
+:is(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid var(--named);
+  outline-offset: 2px;
+}
+
+/* ---------- things to fill in ---------- */
+input,
+select,
+textarea {
+  min-height: 2.8rem;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--input-bg);
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+
+  > .title {
+    font-weight: 700;
+    color: var(--bone);
+  }
+  > .help {
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+}
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: none;
+
+  > legend {
+    margin-bottom: 0.3rem;
+    padding: 0;
+    font-weight: 700;
+    color: var(--bone);
+  }
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+/* Pick one of these. */
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.5rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 3rem;
+    padding: 0.3rem 0.9rem;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--button-bg);
+    }
+    &:has(:checked) {
+      border-color: var(--spirit);
+      background: var(--spirit-soft);
+    }
+    &:has(:focus-visible) {
+      outline: 3px solid var(--named);
+      outline-offset: 2px;
+    }
+  }
+  input {
+    flex: none;
+    width: 1.3rem;
+    min-height: 1.3rem;
+    height: 1.3rem;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--spirit);
+    outline: none;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  small {
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.7rem;
+}
+
+/* ---------- saying things ---------- */
+.problem {
+  padding: 0.7rem 1rem;
+  border: 2px solid var(--done);
+  border-radius: 10px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--done) 16%, transparent);
+}
+.tell {
+  padding: 0.7rem 1rem;
+  border-left: 4px solid var(--spirit);
+  border-radius: 0 10px 10px 0;
+  background: var(--spirit-soft);
+
+  &.wait {
+    border-left-color: var(--named);
+    background: color-mix(in srgb, var(--named) 14%, transparent);
+  }
+}
+/* Where what's been done is said: over the bottom of the page, whatever it's scrolled to. */
+.live {
+  position: fixed;
+  left: 50%;
+  bottom: 4rem;
+  z-index: 20;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+.toast {
+  padding: 0.9rem 1.5rem;
+  border: 2px solid #7fe0a0;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--bone);
+  background: color-mix(in srgb, #7fe0a0 18%, var(--bg));
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.6);
+}
+.state {
+  flex: none;
+  padding: 0.1rem 0.8rem;
+  border-radius: 2rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+
+  &[data-kind='open'] {
+    color: #14100a;
+    background: var(--named);
+  }
+  &[data-kind='approved'],
+  &[data-kind='in'] {
+    color: #06150b;
+    background: #7fe0a0;
+  }
+  &[data-kind='declined'] {
+    color: #1c0606;
+    background: var(--done);
+  }
+  &[data-kind='out'] {
+    color: #1a1204;
+    background: var(--paused);
+  }
+}
+.nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+
+/* ---------- a page ---------- */
+/* Its name, its parts, and what it's for, on one row when there's room. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1.6rem;
+  border-bottom: 2px solid var(--line);
+
+  .name {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding-bottom: 0.5rem;
+  }
+  .do-it {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    padding-bottom: 0.5rem;
+  }
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+@container site (min-width: 92rem) {
+  .page-head {
+    .name {
+      flex: none;
+    }
+    .tabs {
+      order: 0;
+      flex: 1;
+    }
+  }
+}
+.gap {
+  flex: 1;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  button {
+    margin-bottom: -2px;
+    border-color: transparent;
+    border-radius: 10px 10px 0 0;
+    font-size: 1.08rem;
+    background: none;
+
+    &.on {
+      border-color: var(--line);
+      border-bottom-color: var(--surface);
+      color: var(--spirit);
+      background: var(--surface);
+    }
+  }
+}
+.count {
+  display: inline-block;
+  min-width: 1.5rem;
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.5rem;
+  color: #14100a;
+  background: var(--named);
+}
+.box {
+  padding: 1rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+/* An item: its picture, name and what it does. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+
+  .txt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .nm {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--bone);
+    overflow-wrap: anywhere;
+  }
+  .does {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+}
+
+/* A list to pick an item from. */
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 46vh;
+  margin: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+
+  button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.4rem 0.8rem;
+    text-align: left;
+    font-weight: 400;
+  }
+  .have {
+    flex: none;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--named);
+  }
+}

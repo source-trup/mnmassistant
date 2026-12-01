@@ -1,0 +1,473 @@
+<header class="page-head">
+<div class="name">
+  <app-guild-mascot art="bank" [size]="52" />
+  <div>
+    <h1>Guild Bank</h1>
+    <p class="quiet">
+      @if (bank()) {
+        {{ num(totals().all) }} different {{ totals().all === 1 ? 'item' : 'items' }}, {{ num(allCount()) }} in all
+      } @else {
+        {{ error() ? '' : 'Loading…' }}
+      }
+    </p>
+  </div>
+</div>
+
+<div class="tabs" role="group" aria-label="Parts of the bank">
+  <button [class.on]="section() === 'items'" [attr.aria-pressed]="section() === 'items'" (click)="goTo('items')">What's in the bank</button>
+  @if (canRequest()) {
+    <button [class.on]="section() === 'requests'" [attr.aria-pressed]="section() === 'requests'" (click)="goTo('requests')">Requests @if (openRequests()) {<span class="count">{{ openRequests() }}</span>}</button>
+  }
+  <button [class.on]="section() === 'history'" [attr.aria-pressed]="section() === 'history'" (click)="goTo('history')">Past changes</button>
+  @if (canEdit()) {
+    <button [class.on]="section() === 'places'" [attr.aria-pressed]="section() === 'places'" (click)="goTo('places')">Storage places</button>
+  }
+</div>
+
+@if (canEdit()) {
+  <div class="do-it">
+    <button class="main large" (click)="begin('add')">＋ Put items in</button>
+    <button class="large" (click)="begin('remove')">− Take items out</button>
+  </div>
+}
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+@switch (section()) {
+  @case ('items') {
+    <div class="shelf" (keydown.escape)="escaped($event)">
+      <aside class="finder" [class.out]="finder()" aria-label="Find items">
+        <button class="show-finder" (click)="finder.set(!finder())" [attr.aria-expanded]="finder()">🔎 {{ finder() ? 'Hide the search' : 'Search and narrow down' }}</button>
+        <div class="fields stack">
+          <label class="field">
+            <span class="title">Search</span>
+            <input type="search" aria-label="Search the bank" placeholder="Type a name…" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+            <span class="help">Or what it does, like “chest wisdom” or “int 5”.</span>
+          </label>
+          <label class="field">
+            <span class="title">Kind of item</span>
+            <select aria-label="Kind of item" (change)="slot.set($any($event.target).value)">
+              <option value="" [selected]="!slot()">Anything</option>
+              @for (s of slots(); track s.id) {
+                <option [value]="s.id" [selected]="slot() === s.id">{{ s.label }} ({{ s.n }})</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="title">Who can use it</span>
+            <select aria-label="Who can use it" (change)="cls.set($any($event.target).value)">
+              <option value="" [selected]="!cls()">Anyone</option>
+              @for (c of CLASSES; track c) {
+                <option [value]="c" [selected]="cls() === c">{{ c }}</option>
+              }
+            </select>
+          </label>
+          <div class="field">
+            <label class="field">
+              <span class="title">What it's good for</span>
+              <select #st aria-label="What it's good for" (change)="addStat(st)">
+                <option value="">Choose a stat…</option>
+                @for (k of statChoices(); track k) {
+                  <option [value]="k">{{ KEY_LABEL[k] }}</option>
+                }
+              </select>
+            </label>
+            @for (s of stats(); track s.key) {
+              <span class="stat">
+                <b>{{ KEY_LABEL[s.key] }}</b>
+                <label>at least <input inputmode="numeric" placeholder="any" [attr.aria-label]="'Least ' + KEY_LABEL[s.key]" [value]="s.min ?? ''" (input)="setMin(s.key, $any($event.target).value)" /></label>
+                <button (click)="dropStat(s.key)" [attr.aria-label]="'Stop asking for ' + KEY_LABEL[s.key]">✕</button>
+              </span>
+            }
+          </div>
+          @if (shelves().length > 1) {
+            <div class="field">
+              <span class="title">Where it's kept</span>
+              <div class="wheres" role="group" aria-label="Where it's kept">
+                <button [class.on]="!place()" [attr.aria-pressed]="!place()" (click)="place.set('')"><span>Everywhere</span></button>
+                @for (l of shelves(); track l.id) {
+                  <button [class.on]="place() === l.id" [attr.aria-pressed]="place() === l.id" (click)="place.set(l.id)"><span>{{ l.name }}</span><b>{{ l.items }}</b></button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </aside>
+
+      <section class="list" aria-label="Items">
+        <div class="list-head">
+          <span aria-live="polite">
+            @if (filtered()) {
+              Showing <b>{{ totals().items }}</b> of {{ totals().all }}
+              @if (meaning()) {
+                <span class="quiet">({{ meaning() }})</span>
+              }
+            } @else if (bank()) {
+              All <b>{{ totals().all }}</b> items
+            }
+          </span>
+          @if (filtered()) {
+            <button (click)="clear()">✕ Show everything</button>
+          }
+          <span class="gap"></span>
+          <label class="sort">
+            <span>Sort by</span>
+            <select aria-label="Sort by" (change)="sortAs($any($event.target).value)">
+              @for (s of sortChoices(); track s.id) {
+                <option [value]="s.id" [selected]="sortId() === s.id">{{ s.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        @if (flat().length) {
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Item</th>
+                  @for (k of columns(); track k) {
+                    <th scope="col" class="num">{{ COLUMN_LABEL[k] }}</th>
+                  }
+                  <th scope="col" class="num">How many</th>
+                  <th scope="col" class="at">Where</th>
+                  @if (canRequest() && !canEdit()) {
+                    <th scope="col"><span class="sr">Ask for it</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of flat(); track l.row.item) {
+                  @let r = l.row;
+                  <tr [class.on]="chosen() === r.item" (click)="choose(r.item)">
+                    <td>
+                      <button class="item" [attr.aria-label]="r.item" [attr.aria-pressed]="chosen() === r.item" (click)="$event.stopPropagation(); choose(r.item)">
+                        <app-item-icon [src]="r.facts?.icon" [name]="r.item" />
+                        <span class="txt">
+                          <span class="nm">{{ r.item }}</span>
+                          @if (l.summary) {
+                            <span class="does">{{ l.summary }}</span>
+                          }
+                        </span>
+                      </button>
+                    </td>
+                    @for (k of columns(); track k) {
+                      <td class="num">{{ valueText(r.facts, k) || '–' }}</td>
+                    }
+                    <td class="num many">{{ num(l.count) }}</td>
+                    <td class="at">
+                      @for (p of r.places; track p.id) {
+                        <span>{{ p.name }}@if (r.places.length > 1) { ({{ p.count }})}</span>
+                      }
+                    </td>
+                    @if (canRequest() && !canEdit()) {
+                      <td class="do"><button (click)="$event.stopPropagation(); request(r.item)" [attr.aria-label]="'Ask for ' + r.item">Ask for it</button></td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (more()) {
+              <p class="nothing"><button (click)="limit.set(limit() + 150)">Show {{ more() }} more</button></p>
+            }
+          </div>
+        } @else {
+          <div class="nothing">
+            @if (!bank()) {
+              {{ error() ? '' : 'Loading…' }}
+            } @else if (filtered()) {
+              <p>Nothing in the bank matches that.</p>
+              <button class="main" (click)="clear()">Show everything</button>
+            } @else {
+              <app-guild-mascot art="bank" [size]="110" />
+              <p>The bank is empty.</p>
+            }
+          </div>
+        }
+      </section>
+
+      <aside class="about" [class.open]="detail()" aria-label="About the item">
+        @if (detail(); as d) {
+          @let r = d.row;
+          <button class="put-away" (click)="chosen.set('')">✕ Close</button>
+          @if (r.facts) {
+            <app-item-card [card]="d.card" />
+          } @else {
+            <div class="item box">
+              <app-item-icon [name]="r.item" />
+              <span class="txt">
+                <span class="nm">{{ r.item }}</span>
+                <span class="does">No stats are known for it.</span>
+              </span>
+            </div>
+          }
+          <p class="have"><b>{{ num(r.total) }}</b> in the bank</p>
+          <ul class="kept">
+            @for (p of r.places; track p.id) {
+              <li>
+                <span>{{ p.name }}</span><b>{{ p.count }}</b>
+              </li>
+            }
+          </ul>
+          @if (canRequest()) {
+            @for (m of asks.mineFor(r.item); track m.id) {
+              <p class="tell wait">You asked for {{ m.count }} on {{ day(m.createdAt) }}. It's waiting for an answer.</p>
+            }
+            <button class="main large" (click)="request(r.item)">🙋 Ask for this item</button>
+          }
+          @if (canEdit()) {
+            <h3>Change what's in the bank</h3>
+            <div class="change">
+              <button (click)="begin('add', r.item)">＋ Put more in</button>
+              <button (click)="begin('remove', r.item)">− Take out</button>
+              <button (click)="begin('move', r.item)">⇄ Move</button>
+              <button (click)="begin('set', r.item)">✎ Fix the count</button>
+            </div>
+          }
+          <div class="rest">
+            <button class="plain" (click)="seeHistory(r.item)">See its past changes</button>
+            @if (canEdit()) {
+              <button class="plain" (click)="editItem(r.item)">{{ r.facts ? 'Correct its stats' : 'Enter its stats' }}</button>
+            }
+          </div>
+          @if (r.own) {
+            <p class="quiet">Stats entered by {{ r.editedBy }}{{ r.editedAt ? ', ' + day(r.editedAt) : '' }}</p>
+          }
+        } @else {
+          <div class="guide">
+            <app-guild-mascot art="bank" [size]="110" />
+            <h2>How to use the bank</h2>
+            <ol>
+              <li>Find what you want. Search on the left, or look down the list.</li>
+              <li>Click it to see everything about it here.</li>
+              @if (canRequest()) {
+                <li>Press <b>Ask for this item</b>. {{ canEdit() ? 'It goes under Requests, above.' : 'You’ll be told the answer under Requests, above.' }}</li>
+              }
+              @if (canEdit()) {
+                <li>To add or remove things, use <b>Put items in</b> and <b>Take items out</b> at the top.</li>
+              }
+            </ol>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+
+  @case ('history') {
+    <div class="past">
+      <p class="quiet">Every change to the bank, newest first. Nothing here can be altered.</p>
+      <div class="past-find">
+        <label class="field">
+          <span class="title">Item</span>
+          <input type="search" aria-label="Find an item" placeholder="All items" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span class="title">Where</span>
+          <select aria-label="Where" (change)="place.set($any($event.target).value)">
+            <option value="" [selected]="!place()">Everywhere</option>
+            @for (l of bank()?.locations ?? []; track l.id) {
+              <option [value]="l.id" [selected]="place() === l.id">{{ l.name }}</option>
+            }
+          </select>
+        </label>
+        @if (search() || place()) {
+          <button (click)="search.set(''); place.set('')">✕ Show everything</button>
+        }
+      </div>
+      @if (days().length) {
+        <div class="scroll box">
+          <table class="log">
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">What happened</th>
+                <th scope="col">Item</th>
+                <th scope="col" class="num">How many</th>
+                <th scope="col">Where</th>
+                <th scope="col" class="num">Count there</th>
+                <th scope="col">By</th>
+                <th scope="col">Why</th>
+              </tr>
+            </thead>
+            @for (d of days(); track d.day) {
+              <tbody>
+                <tr class="day">
+                  <th colspan="8" scope="rowgroup">{{ d.day }}</th>
+                </tr>
+                @for (m of d.moves; track m.id) {
+                  <tr>
+                    <td>{{ time(m.at) }}</td>
+                    <td><span class="state" [attr.data-kind]="m.delta < 0 ? 'out' : 'in'">{{ happened(m) }}</span></td>
+                    <td>
+                      <b>{{ m.item }}</b>
+                    </td>
+                    <td class="num">{{ m.delta > 0 ? '+' : '−' }}{{ m.delta < 0 ? -m.delta : m.delta }}</td>
+                    <td>{{ m.location }}</td>
+                    <td class="num">{{ m.before }} → {{ m.after }}</td>
+                    <td>{{ m.by }}@if (m.source === 'discord') { (Discord)}</td>
+                    <td class="quiet">{{ m.reason }}</td>
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
+        </div>
+        @if (moves()?.next) {
+          <p class="nothing"><button (click)="loadMoves(true)">Show more</button></p>
+        }
+      } @else {
+        <p class="nothing">{{ moves() ? 'No changes match.' : error() ? '' : 'Loading…' }}</p>
+      }
+    </div>
+  }
+
+  @case ('places') {
+    <p class="quiet">Where the guild keeps things: bank characters, chests, anywhere. A place can only be removed while it's empty.</p>
+    <div class="places">
+      @for (l of holdings(); track l.id) {
+        <article class="box" [attr.aria-label]="l.name">
+          @if (renaming() === l.id) {
+            <label class="field">
+              <span class="title">New name</span>
+              <input #nm [value]="l.name" [attr.maxlength]="LIMITS.person" [attr.aria-label]="'New name for ' + l.name" (keydown.enter)="renamePlace(l, nm.value)" (keydown.escape)="renaming.set(null)" />
+            </label>
+            <div class="actions">
+              <button (click)="renaming.set(null)">Never mind</button>
+              <button class="main" (click)="renamePlace(l, nm.value)">Save the name</button>
+            </div>
+          } @else {
+            <h2>{{ l.name }}</h2>
+            <p>{{ l.items }} different {{ l.items === 1 ? 'item' : 'items' }}, {{ num(l.count) }} in all</p>
+            <div class="actions">
+              <button (click)="seePlace(l.id)" [attr.aria-label]="'See what’s in ' + l.name">See what's there</button>
+              <button (click)="renaming.set(l.id)" [attr.aria-label]="'Rename ' + l.name">Rename</button>
+              @if (!l.items) {
+                <button class="bad" (click)="removePlace(l)" [attr.aria-label]="'Remove ' + l.name">Remove</button>
+              }
+            </div>
+          }
+        </article>
+      }
+      <form class="box" (submit)="$event.preventDefault(); addPlace(np)" aria-label="New place">
+        <label class="field">
+          <span class="title">Add a place</span>
+          <input #np aria-label="New place's name" placeholder="Its name" [attr.maxlength]="LIMITS.person" autocomplete="off" />
+        </label>
+        <div class="actions"><button class="main" [disabled]="busy()">＋ Add it</button></div>
+      </form>
+    </div>
+  }
+}
+
+<app-bank-requests #asks [listed]="section() === 'requests'" />
+
+@if (form(); as f) {
+  <app-site-dialog [heading]="heading(f)" (closed)="form.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); enter()" aria-label="Bank entry">
+      @if (!bank()?.locations?.length) {
+        <p class="problem">The bank has no storage places yet. Add one first.</p>
+        <div class="actions"><button type="button" class="main large" (click)="form.set(null); goTo('places')">Add a place</button></div>
+      } @else if (!f.picked) {
+        <label class="field">
+          <span class="title">{{ fromStock() ? 'Which item? Type part of its name, then click it' : 'Which item? Type its name, then click it' }}</span>
+          <input aria-label="Item" [attr.maxlength]="LIMITS.item" [value]="f.item" (input)="typeItem($any($event.target).value)" (keydown.enter)="enterItem($event)" autocomplete="off" spellcheck="false" autofocus />
+        </label>
+        <ul class="pick-list" aria-label="Matching items">
+          @for (c of choices(); track c.item) {
+            <li>
+              <button type="button" class="item" (click)="pick(c.item)">
+                <app-item-icon [src]="c.facts?.icon" [name]="c.item" />
+                <span class="txt">
+                  <span class="nm">{{ c.item }}</span>
+                  @if (c.summary) {
+                    <span class="does">{{ c.summary }}</span>
+                  }
+                </span>
+                @if (c.count) {
+                  <span class="have">{{ c.count }} in the bank</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        @if (fromStock()) {
+          @if (!choices().length) {
+            <p class="nothing">The bank doesn't have that.</p>
+          }
+        } @else if (f.item.trim().length > 1 && known() === null) {
+          <div class="tell stack">
+            <p>{{ choices().length ? 'Not one of these?' : 'No known item is called that.' }} Check the spelling. If it's right, you can still put it in:</p>
+            <div class="actions">
+              <button type="button" (click)="createItem(f.item)">Enter its stats too</button>
+              <button type="button" class="main" (click)="pick(f.item.trim())">Use “{{ f.item.trim() }}”</button>
+            </div>
+          </div>
+        }
+      } @else {
+        <div class="item box">
+          <app-item-icon [src]="known()?.facts?.icon" [name]="f.item" />
+          <span class="txt">
+            <span class="nm">{{ f.item }}</span>
+            @if (known()?.summary) {
+              <span class="does">{{ known()!.summary }}</span>
+            }
+          </span>
+          <button type="button" (click)="unpick()">Choose another</button>
+        </div>
+        <fieldset class="field">
+          <legend>{{ f.action === 'add' ? 'Where are you putting it?' : f.action === 'set' ? 'Which place has the wrong count?' : 'Where are you taking it from?' }}</legend>
+          <div class="options">
+            @for (l of wheres(); track l.id) {
+              <label>
+                <input type="radio" name="where" [checked]="f.locationId === l.id" (change)="setWhere(l.id)" />
+                <span class="grow">{{ l.name }}</span>
+                <small>{{ l.count }} there</small>
+              </label>
+            }
+          </div>
+        </fieldset>
+        @if (f.action === 'move') {
+          <fieldset class="field">
+            <legend>Where is it going?</legend>
+            <div class="options">
+              @for (l of tos(); track l.id) {
+                <label>
+                  <input type="radio" name="to" [checked]="f.toLocationId === l.id" (change)="set('toLocationId', l.id)" />
+                  <span class="grow">{{ l.name }}</span>
+                  <small>{{ l.count }} there</small>
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+        <div class="field">
+          <span class="title">{{ f.action === 'set' ? 'How many are really there?' : 'How many?' }}</span>
+          <app-stepper label="How many" [value]="f.count" [min]="f.action === 'set' ? 0 : 1" [max]="fromStock() ? there() : 1000000" (valueChange)="set('count', $event)" />
+        </div>
+        <label class="field">
+          <span class="title">Why, or who for? <span class="quiet">(you can leave this empty)</span></span>
+          <input aria-label="Why" [attr.maxlength]="LIMITS.note" [value]="f.reason" (input)="set('reason', $any($event.target).value)" autocomplete="off" />
+        </label>
+        @if (outcome(); as o) {
+          <p class="tell" [class.wait]="o.bad" aria-live="polite">{{ o.text }}</p>
+        }
+        @if (formError()) {
+          <p class="problem" role="alert">{{ formError() }}</p>
+        }
+        <div class="actions">
+          <button type="button" class="large" (click)="form.set(null)">Never mind</button>
+          <button type="submit" class="main large" [disabled]="busy()">{{ submitLabel(f) }}</button>
+        </div>
+      }
+    </form>
+  </app-site-dialog>
+}
+
+<div class="live" aria-live="polite">
+  @if (flash()) {
+    <div class="toast">{{ flash() }}</div>
+  }
+</div>

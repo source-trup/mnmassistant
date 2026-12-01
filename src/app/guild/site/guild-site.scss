@@ -1,0 +1,268 @@
+/*
+ * The window is a container (win), and so is the page's part of it (site), so what fits is worked out in the text's own size:
+ * bigger text rearranges the page just as a smaller window does.
+ */
+:host {
+  --line: color-mix(in srgb, var(--bone) 26%, transparent);
+  position: relative;
+  display: block;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  container: win / size;
+}
+:host(.guild-styled) {
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, var(--surface), var(--bg));
+}
+.frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.skip {
+  position: absolute;
+  top: -100px;
+  left: 8px;
+  z-index: 9;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  color: var(--bg);
+  background: var(--spirit);
+
+  &:focus {
+    top: 8px;
+  }
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1.4rem;
+  padding: 0.45rem 1.2rem;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent-2) 65%, transparent);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--bone);
+}
+nav {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 0.95rem;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    font-size: 1.02rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    color: var(--text);
+
+    &:hover {
+      background: var(--button-bg);
+      border-color: var(--line);
+    }
+    &.on {
+      color: var(--bone);
+      border-color: var(--spirit);
+      background: var(--spirit-soft);
+    }
+  }
+}
+.badge {
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.5rem;
+  color: #14100a;
+  background: var(--named);
+}
+
+main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container: site / size;
+
+  &:focus {
+    outline: none;
+  }
+}
+.scroller {
+  height: 100%;
+  padding: 0.8rem 1.2rem;
+  overflow-y: auto;
+}
+/* A page that hasn't been made for the site yet: its panel. */
+.sheet {
+  height: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.foot-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+  padding: 0.35rem 1.2rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+
+  button {
+    min-height: 2.2rem;
+    min-width: 2.4rem;
+    padding: 0 0.7rem;
+    font-size: 0.9rem;
+  }
+  a {
+    color: var(--spirit);
+  }
+}
+.gap {
+  flex: 1;
+}
+.sizes {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  span {
+    margin-right: 0.3rem;
+  }
+  button {
+    font-weight: 700;
+
+    &.on {
+      border-color: var(--spirit);
+      background: var(--spirit-soft);
+    }
+  }
+}
+
+.gate {
+  max-width: 34rem;
+  margin: 10vh auto 0;
+  padding: 1.8rem 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  font-size: 1.05rem;
+  background: var(--panel);
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    color: var(--bone);
+  }
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+  .problem {
+    color: var(--done);
+  }
+  button {
+    min-height: 2.6rem;
+  }
+  .big {
+    min-height: 3.2rem;
+    padding: 0 1.4rem;
+    border-radius: 10px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #06120f;
+    background: var(--spirit);
+  }
+}
+
+.note {
+  position: fixed;
+  right: 1.2rem;
+  bottom: 4rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: min(34rem, calc(100vw - 32px));
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--paused);
+  border-radius: 10px;
+  background: var(--dialog-bg);
+
+  button {
+    flex: none;
+    min-height: 2.4rem;
+  }
+}
+
+@container win (max-width: 86rem) {
+  .who b {
+    display: none;
+  }
+}
+@container win (max-width: 73rem) {
+  .who {
+    flex: 1;
+
+    b {
+      display: inline;
+    }
+  }
+  nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+/* Too little room for bars that stay put: everything scrolls together. */
+@container win (max-width: 46rem) or (max-height: 34rem) {
+  .frame {
+    height: auto;
+    min-height: 100%;
+  }
+  main {
+    container-type: inline-size;
+  }
+  .scroller {
+    height: auto;
+    overflow-y: visible;
+  }
+  .sheet {
+    height: 80vh;
+  }
+}
+@container win (max-width: 46rem) {
+  .bar,
+  .scroller,
+  .foot-bar {
+    padding-inline: 0.6rem;
+  }
+  nav a {
+    padding: 0 0.6rem;
+  }
+}

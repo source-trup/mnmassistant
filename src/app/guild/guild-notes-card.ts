@@ -3,6 +3,7 @@ import { GuildHeadButtons } from './guild-head-buttons';
 import { GuildMascot } from './guild-mascot';
 import { GuildPanelBase } from './guild-panel';
 import { GuildError, newRequestId } from './guild.service';
+import { leaving } from './own-tab';
 import type { GuildNote, GuildNoteInfo, GuildNoteVersion, NoteScope } from './shared/types';
 
 interface Draft {
@@ -57,7 +58,11 @@ export class GuildNotesCard extends GuildPanelBase {
       // Closing the tab, or following a link out of it, with something unsaved: the browser asks first.
       const ask = (e: BeforeUnloadEvent) => this.dirty() && e.preventDefault();
       window.addEventListener('beforeunload', ask);
-      inject(DestroyRef).onDestroy(() => window.removeEventListener('beforeunload', ask));
+      leaving.unsaved = () => this.dirty();
+      inject(DestroyRef).onDestroy(() => {
+        window.removeEventListener('beforeunload', ask);
+        leaving.unsaved = () => false;
+      });
     }
   }
 

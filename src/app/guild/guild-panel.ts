@@ -17,6 +17,8 @@ export abstract class GuildPanelBase {
   protected readonly formError = signal('');
   protected readonly busy = signal(false);
   protected readonly flash = signal('');
+  /** How long it stays. */
+  protected readonly flashMs: number = 3000;
   protected readonly myId = this.guild.memberId;
   /** Item names the guild has used. */
   protected readonly items = signal<string[]>([]);
@@ -69,7 +71,7 @@ export abstract class GuildPanelBase {
   protected show(text: string): void {
     this.flash.set(text);
     clearTimeout(this.flashTimer);
-    this.flashTimer = setTimeout(() => this.flash.set(''), 3000);
+    this.flashTimer = setTimeout(() => this.flash.set(''), this.flashMs);
   }
 
   /** Item names for a suggestion list: ones the guild has used, then MnMdb's. */

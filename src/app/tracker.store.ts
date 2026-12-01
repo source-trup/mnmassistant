@@ -2869,6 +2869,7 @@ export class TrackerStore {
         this.players.set(state.players);
         this.customItems.set(state.customItems);
         this.theme.set(state.theme);
+        this.gameClock.set(state.gameClock);
       } catch {
         // Not a board this version understands: the panel works without.
       }
