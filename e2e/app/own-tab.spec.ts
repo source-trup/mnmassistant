@@ -129,25 +129,12 @@ test.describe('a guild panel in its own tab', () => {
     const { server } = await withBank('Member', page);
     const vet = await someoneElse(server, 'Vet', 'role-veteran');
     await vet('POST', 'players', { requestId: server.rid(), name: 'Grabby', list: 'naughty', reason: 'Took the loot' });
-    await vet('POST', 'crafters', { requestId: server.rid(), name: 'Forge', skills: [], items: [{ item: 'Dagger', featured: true, note: '', skill: '', trivial: null, recipe: [{ text: 'Iron', qty: 2 }] }] });
     const tab = await newTab(context, server, '/?guild=local&panel=players');
     const entry = tab.getByRole('article', { name: 'Grabby' });
     await entry.locator('.who').click();
     await entry.getByRole('button', { name: 'Copy to mine' }).click();
     await expect(entry.getByRole('button', { name: 'On mine' })).toBeDisabled(); // the board did it, and the tab has seen
     expect((await savedState(page)).players.naughty.map((p: any) => [p.name, p.note])).toEqual([['Grabby', 'Took the loot']]);
-    await tab.goto('/?guild=local&panel=crafters');
-    await tab.getByLabel('Checklist for Dagger').click();
-    await expect(tab.locator('.flash')).toContainText('Added a checklist');
-    await expect.poll(async () => (await savedState(page)).notes.map((n: any) => n.name)).toEqual(['Dagger']);
-
-    // No board open: it says so, and nothing is lost or half done.
-    await page.close();
-    const was = await raw(tab);
-    await tab.getByLabel('Checklist for Dagger').click();
-    await expect(tab.locator('.flash')).toContainText('Open your board in another tab first');
-    expect(await raw(tab)).toBe(was);
-    expect(await saves(tab)).toBe(0);
   });
 
   test('others’ changes show by themselves; signing out elsewhere empties it; no access is said', async ({ page, context }) => {

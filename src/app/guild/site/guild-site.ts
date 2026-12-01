@@ -6,7 +6,6 @@ import { ItemEditor } from '../../item-card/item-editor';
 import { ItemTipLayer, ItemTipService } from '../../item-card/item-tip';
 import type { GuildPanelKind } from '../../models';
 import { TrackerStore } from '../../tracker.store';
-import { GuildCraftersCard } from '../guild-crafters-card';
 import { GuildMascot } from '../guild-mascot';
 import { GuildNotesCard } from '../guild-notes-card';
 import { GuildPlayersCard } from '../guild-players-card';
@@ -14,6 +13,7 @@ import { GuildService, PRETEND_RANKS } from '../guild.service';
 import { OWN_TAB, leaving, panelOf, tabHref } from '../own-tab';
 import { BankPage } from './bank-page';
 import { SalesPage } from './sales-page';
+import { CraftersPage } from './crafters-page';
 import { SiteClock } from './site-clock';
 import { SiteDialog, SiteToast } from './site-bits';
 import { SITE_PAGES, pageOf } from './site-pages';
@@ -27,7 +27,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, BankPage, SalesPage, GuildCraftersCard, GuildNotesCard, GuildPlayersCard],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, BankPage, SalesPage, CraftersPage, GuildNotesCard, GuildPlayersCard],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',

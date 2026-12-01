@@ -1,0 +1,337 @@
+<header class="page-head">
+  <div class="name">
+    <app-guild-mascot art="crafting" [size]="52" />
+    <div>
+      <h1>Crafters</h1>
+      <p class="quiet">Who in the guild can make things for you</p>
+    </div>
+  </div>
+  @if (canAdd()) {
+    <div class="do-it">
+      <button class="main large" (click)="begin()">＋ Add one of my characters</button>
+    </div>
+  }
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+<div class="shelf">
+  <aside class="finder" [class.out]="finder()" aria-label="Find a crafter">
+    <label class="field">
+      <span class="title">What do you want made?</span>
+      <input type="search" aria-label="What do you want made?" placeholder="Type an item, a skill or a name…" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+    </label>
+    <button class="show-rest" (click)="finder.set(!finder())" [attr.aria-expanded]="finder()">{{ finder() ? '▴ Fewer choices' : '▾ More ways to find it' }}</button>
+    <div class="rest stack">
+      @if (canAdd()) {
+        <div class="field">
+          <span class="title">Whose</span>
+          <div class="choices" role="group" aria-label="Whose">
+            <button [class.on]="!mine()" [attr.aria-pressed]="!mine()" (click)="mine.set(false)"><span>Everyone's characters</span></button>
+            <button [class.on]="mine()" [attr.aria-pressed]="mine()" (click)="mine.set(true)"><span>Only mine</span></button>
+          </div>
+        </div>
+      }
+      @if (skills().length) {
+        <div class="field">
+          <span class="title">Skill</span>
+          <div class="choices" role="group" aria-label="Skill">
+            <button [class.on]="!skill()" [attr.aria-pressed]="!skill()" (click)="skill.set('')"><span>Any skill</span></button>
+            @for (s of skills(); track s.skill) {
+              <button [class.on]="skill() === s.skill" [attr.aria-pressed]="skill() === s.skill" (click)="skill.set(s.skill)">
+                <span>{{ s.skill }}</span><b>{{ s.n }}</b>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </aside>
+
+  <section class="list" aria-label="Crafters">
+    <div class="list-head">
+      <span aria-live="polite">
+        @if (crafters()) {
+          @if (filtered()) {
+            Showing <b>{{ people().length }}</b> of {{ crafters()!.length }} characters
+          } @else {
+            All <b>{{ crafters()!.length }}</b> {{ crafters()!.length === 1 ? 'character' : 'characters' }}
+          }
+        }
+        @if (skill()) {
+          <span class="quiet">(the best at {{ skill() }} first)</span>
+        }
+      </span>
+      <span class="gap"></span>
+      @if (filtered()) {
+        <button (click)="clear()">✕ Show everyone</button>
+      }
+    </div>
+    <div class="scroll">
+      @if (makes().length) {
+        <div class="answer" aria-live="polite">
+          <h2>{{ makes().length === 1 ? 'Found someone who makes it' : 'These make it' }}</h2>
+          @for (m of makes(); track m.c.id + m.i.item) {
+            <button class="maker" [class.on]="chosen() === m.c.id" (click)="chosen.set(m.c.id)">
+              <span class="nm">{{ m.i.item }}</span>
+              <span
+                >Made by <b>{{ m.c.name }}</b
+                >@if (behind(m.c)) { ({{ behind(m.c) }})}@if (m.i.skill) {, {{ m.i.skill }}{{ m.level ? ' ' + m.level : '' }}}</span
+              >
+              @if (m.i.recipe.length) {
+                <span class="quiet">Needs {{ needs(m.i) }}</span>
+              }
+            </button>
+          }
+        </div>
+      } @else if (recipe(); as r) {
+        <div class="answer" aria-live="polite">
+          <h2>Nobody lists {{ r.item }}</h2>
+          <p>
+            It's made with <b>{{ r.skill }}</b
+            >@if (r.trivial) {, trivial at {{ r.trivial }}}. @if (r.need) {It needs {{ r.need }}.}
+          </p>
+          @if (r.able.length) {
+            <p>These have the skill:</p>
+            @for (a of r.able; track a.c.id) {
+              <button class="maker" [class.on]="chosen() === a.c.id" (click)="chosen.set(a.c.id)">
+                <span class="nm">{{ a.c.name }}@if (behind(a.c)) { ({{ behind(a.c) }})}</span>
+                <span>{{ r.skill }} {{ a.level }}</span>
+              </button>
+            }
+          } @else {
+            <p>Nobody in the guild lists that skill.</p>
+          }
+        </div>
+      }
+      @if (people().length) {
+        @if (!win.wide()) {
+          <p class="quiet tap">Choose someone to see everything they make.</p>
+        }
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Character</th>
+              <th scope="col">Skills</th>
+              <th scope="col">Makes</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of people(); track c.id) {
+              <tr [class.on]="chosen() === c.id" (click)="chosen.set(c.id)">
+                <td class="under">
+                  <button class="item" [attr.aria-label]="c.name" [attr.aria-pressed]="chosen() === c.id" (click)="$event.stopPropagation(); chosen.set(c.id)">
+                    <span class="txt">
+                      <span class="nm">{{ c.name }}</span>
+                      @if (behind(c)) {
+                        <span class="does">{{ behind(c) }}</span>
+                      }
+                    </span>
+                  </button>
+                </td>
+                <td class="under">
+                  @for (s of c.skills; track s.skill) {
+                    <span class="skill" [class.on]="skill() === s.skill">{{ s.skill }} <b>{{ s.level }}</b></span>
+                  }
+                </td>
+                <td class="under">{{ makesText(c) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <div class="nothing">
+          @if (!crafters()) {
+            {{ error() ? '' : 'Loading…' }}
+          } @else if (filtered()) {
+            @if (!recipe()) {
+              <p>{{ mine() && !search() && !skill() ? 'You haven’t added a character yet.' : 'Nobody matches that.' }}</p>
+            }
+            <button class="main" (click)="clear()">Show everyone</button>
+          } @else {
+            <app-guild-mascot art="crafting" [size]="110" />
+            <p>Nobody has been added yet.</p>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (win.wide()) {
+    <aside class="about" aria-label="About the crafter">
+      @if (detail(); as c) {
+        <ng-container [ngTemplateOutlet]="telling" [ngTemplateOutletContext]="{ $implicit: c }" />
+      } @else {
+        <div class="guide">
+          <app-guild-mascot art="crafting" [size]="110" />
+          <h2>How to use this page</h2>
+          <ol>
+            <li>Type what you want made, on the left. You'll see who makes it, and what it needs.</li>
+            <li>Click a character to see all they make, here. Then send them a message in the game or on Discord.</li>
+            @if (canAdd()) {
+              <li>Do you craft? Press <b>Add one of my characters</b>, so others can find you.</li>
+            }
+          </ol>
+        </div>
+      }
+    </aside>
+  } @else if (detail(); as c) {
+    <app-site-dialog [heading]="c.name" (closed)="chosen.set('')">
+      <ng-container [ngTemplateOutlet]="telling" [ngTemplateOutletContext]="{ $implicit: c }" />
+    </app-site-dialog>
+  }
+</div>
+
+<!-- All about a character, beside the list or over it. -->
+<ng-template #telling let-crafter>
+  @let c = $any(crafter);
+  <div class="telling">
+    <div>
+      @if (win.wide()) {
+        <h2>{{ c.name }}</h2>
+      }
+      <p class="quiet">
+        @if (c.member) {
+          {{ c.member.id === myId() ? 'Your character' : 'Played by ' + c.member.name }}
+        } @else {
+          Not signed up here
+        }
+      </p>
+    </div>
+    @if (c.note) {
+      <p class="tell">{{ c.note }}</p>
+    }
+    @if (c.skills.length) {
+      <div class="skills">
+        @for (s of c.skills; track s.skill) {
+          <span class="skill">{{ s.skill }} <b>{{ s.level }}</b></span>
+        }
+      </div>
+    }
+    @if (canEdit(c)) {
+      <button class="main" (click)="begin(c)">✎ Change {{ c.member?.id === myId() ? 'my' : 'this' }} character</button>
+    }
+    @if (c.items.length) {
+      <h3>Makes</h3>
+      <ul class="made">
+        @for (i of c.items; track i.item) {
+          <li [class.found]="found(i)">
+            <b>{{ i.item }}</b>
+            @if (i.skill) {
+              <span class="quiet">{{ i.skill }}{{ i.trivial !== null ? ', trivial at ' + i.trivial : '' }}</span>
+            }
+            @if (i.recipe.length) {
+              <span>Needs {{ needs(i) }}</span>
+            }
+            @if (i.note) {
+              <span class="quiet">“{{ i.note }}”</span>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="quiet">Nothing particular is listed. Ask about their skills.</p>
+    }
+  </div>
+</ng-template>
+
+@if (form(); as f) {
+  <app-site-dialog [heading]="f.editing ? 'Change ' + f.editing.name : 'Add one of my characters'" (closed)="stop()">
+    <form class="stack" (submit)="$event.preventDefault(); save()" aria-label="Crafter">
+      <div class="pair">
+        <label class="field">
+          <span class="title">The character's name</span>
+          <input aria-label="Character" [attr.maxlength]="LIMITS.person" [value]="f.name" (input)="set('name', $any($event.target).value)" autocomplete="off" />
+        </label>
+        @if (canManage()) {
+          <label class="field">
+            <span class="title">Whose character is it?</span>
+            <select aria-label="Member" (change)="set('memberId', $any($event.target).value)">
+              <option value="" [selected]="!f.memberId">Someone who isn't signed up</option>
+              @for (m of members(); track m.id) {
+                <option [value]="m.id" [selected]="f.memberId === m.id">{{ m.name }}{{ m.id === myId() ? ' (you)' : '' }}</option>
+              }
+            </select>
+          </label>
+        }
+      </div>
+
+      <fieldset class="field">
+        <legend>Crafting skills</legend>
+        @for (s of f.skills; track s.key) {
+          <div class="skill-row">
+            <select [attr.aria-label]="'Skill'" (change)="setSkill(s.key, { skill: $any($event.target).value })">
+              <option value="" [selected]="!s.skill">Choose a skill…</option>
+              @for (k of skillChoices(s.skill); track k) {
+                <option [value]="k" [selected]="s.skill === k">{{ k }}</option>
+              }
+            </select>
+            <label>Level <input inputmode="numeric" [attr.aria-label]="(s.skill || 'Skill') + ' level'" [value]="s.level" (input)="setSkill(s.key, { level: $any($event.target).value })" autocomplete="off" /></label>
+            <button type="button" (click)="dropSkill(s.key)" [attr.aria-label]="'Remove ' + (s.skill || 'this skill')">✕ Remove</button>
+          </div>
+        }
+        @if (f.skills.length < LIMITS.skills) {
+          <div><button type="button" (click)="addSkill()">＋ Add {{ f.skills.length ? 'another' : 'a' }} skill</button></div>
+        }
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Things this character makes <span class="quiet">(you can leave this out)</span></legend>
+        @for (i of f.items; track i.key; let n = $index) {
+          <div class="box stack thing">
+            <div class="field">
+              <label class="field">
+                <span class="title">Item {{ n + 1 }}</span>
+                <input aria-label="Item" placeholder="The item's name" [attr.maxlength]="LIMITS.item" [value]="i.item" (input)="typeItem(i.key, $any($event.target).value)" (change)="fillRecipe(i.key)" autocomplete="off" spellcheck="false" />
+              </label>
+              @if (typingIn() === i.key && typing().length) {
+                <div class="names" role="group" aria-label="Is it one of these?">
+                  @for (name of typing().slice(0, 6); track name) {
+                    <button type="button" (click)="take(i.key, name)">{{ name }}</button>
+                  }
+                </div>
+              }
+            </div>
+            <label class="field">
+              <span class="title">What it needs</span>
+              <textarea rows="3" [attr.aria-label]="'Materials for ' + (i.item || 'this item')" [value]="i.recipe" (input)="setItem(i.key, { recipe: $any($event.target).value })"></textarea>
+              <span class="help">One on each line, such as “2 Copper Bar”. Filled in by itself when it's known.</span>
+            </label>
+            <label class="field">
+              <span class="title">A note <span class="quiet">(you can leave this empty)</span></span>
+              <input [attr.aria-label]="'Note for ' + (i.item || 'this item')" placeholder="For example: 5g each, or bring your own silk" [attr.maxlength]="LIMITS.note" [value]="i.note" (input)="setItem(i.key, { note: $any($event.target).value })" autocomplete="off" />
+            </label>
+            <div class="thing-end">
+              <label class="tick"><input type="checkbox" [checked]="i.featured" (change)="setItem(i.key, { featured: $any($event.target).checked })" /> Show it among the first</label>
+              <button type="button" (click)="dropItem(i.key)" [attr.aria-label]="'Remove ' + (i.item || 'this item')">✕ Remove this item</button>
+            </div>
+          </div>
+        }
+        @if (f.items.length < LIMITS.craftItems) {
+          <div><button type="button" (click)="addItem()">＋ Add {{ f.items.length ? 'another' : 'an' }} item</button></div>
+        }
+      </fieldset>
+
+      <label class="field">
+        <span class="title">Anything else people should know? <span class="quiet">(you can leave this empty)</span></span>
+        <input aria-label="Note" placeholder="For example: on most evenings" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
+      </label>
+
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="actions">
+        @if (f.editing) {
+          <button type="button" class="bad large" (click)="remove(f.editing)" [disabled]="busy()">Remove this character</button>
+          <span class="gap"></span>
+        }
+        <button type="button" class="large" (click)="stop()">Never mind</button>
+        <button type="submit" class="main large" [disabled]="busy()">Save</button>
+      </div>
+    </form>
+  </app-site-dialog>
+}
+
+<app-site-toast [text]="flash()" />

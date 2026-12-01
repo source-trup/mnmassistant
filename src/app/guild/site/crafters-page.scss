@@ -1,0 +1,143 @@
+/* The answer to what was searched for, above the list. */
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border-bottom: 2px solid var(--line);
+  background: color-mix(in srgb, var(--spirit) 7%, transparent);
+}
+.maker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.6rem 1rem;
+  text-align: left;
+  font-weight: 400;
+  background: var(--panel);
+
+  .nm {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--bone);
+  }
+  b {
+    color: var(--bone);
+  }
+  &.on {
+    border-color: var(--spirit);
+  }
+}
+td .nm {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--bone);
+}
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.skill {
+  display: inline-block;
+  margin: 0.15rem 0.35rem 0.15rem 0;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  white-space: nowrap;
+
+  b {
+    color: var(--named);
+  }
+  &.on {
+    border-color: var(--spirit);
+    background: var(--spirit-soft);
+  }
+  .skills & {
+    margin: 0;
+  }
+}
+.made {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .found {
+    padding-inline: 0.7rem;
+    border-left: 4px solid var(--spirit);
+    background: var(--spirit-soft);
+  }
+  b {
+    color: var(--bone);
+  }
+}
+
+/* ---------- the form ---------- */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+.skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+
+  select {
+    flex: 1 1 12rem;
+    width: auto;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  input {
+    width: 5.5rem;
+    text-align: center;
+  }
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  button {
+    text-align: left;
+    font-weight: 500;
+  }
+}
+.thing-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.8rem;
+  cursor: pointer;
+
+  input {
+    width: 1.4rem;
+    min-height: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--spirit);
+  }
+}
