@@ -31,7 +31,7 @@
   </header>
 
   <main #main id="site-main" tabindex="-1">
-    <div class="scroller" #scroller>
+    <div class="scroller">
       @if (allowed()) {
         @switch (page().kind) {
           @case ('bank') {
@@ -44,10 +44,10 @@
             <app-crafters-page />
           }
           @case ('notes') {
-            <div class="panel sheet"><app-guild-notes-card /></div>
+            <app-notes-page />
           }
           @case ('players') {
-            <div class="panel sheet"><app-guild-players-card /></div>
+            <app-players-page />
           }
         }
       } @else {

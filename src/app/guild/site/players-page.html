@@ -1,0 +1,228 @@
+<header class="page-head">
+  <div class="name">
+    <app-guild-mascot art="players" [size]="52" />
+    <div>
+      <h1>Naughty &amp; Nice</h1>
+      <p class="quiet">What the guild knows about other players</p>
+    </div>
+  </div>
+  <div class="do-it">
+    <button class="main large" (click)="openForm(startList(), check()?.found ? '' : query().trim())">＋ Add a player</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+<section class="checker" aria-label="Check a name">
+  <label class="field">
+    <span class="title">Check a player's name</span>
+    <input type="search" aria-label="Check a player's name" placeholder="Type their name…" [attr.maxlength]="LIMITS.person" [value]="query()" (input)="query.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+  </label>
+  <div class="verdict-at" aria-live="polite">
+    @if (check(); as c) {
+      @if (c.found; as p) {
+        <div class="verdict" [attr.data-list]="p.list">
+          <span class="face" aria-hidden="true">{{ INFO[p.list].icon }}</span>
+          <div class="txt">
+            <p class="big">
+              <b>{{ p.name }}</b> is on the <b>{{ INFO[p.list].full }}</b> list
+            </p>
+            <p>{{ p.reason }}</p>
+            @if (!p.reviewed) {
+              <p class="quiet">Not checked yet by {{ players.reviewers() }}.</p>
+            }
+          </div>
+          <button (click)="see(p)">See more</button>
+        </div>
+      } @else {
+        <div class="verdict">
+          <span class="face" aria-hidden="true">🔎</span>
+          <div class="txt">
+            <p class="big"><b>{{ c.name }}</b> isn't on any list</p>
+            @if (near()) {
+              <p>{{ near() === 1 ? 'Someone with a name like it is below.' : near() + ' with names like it are below.' }}</p>
+            }
+          </div>
+          @for (l of yours(); track l) {
+            <button (click)="openForm(l, c.name)">{{ INFO[l].icon }} Add to {{ INFO[l].name }}</button>
+          }
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<div class="tabs" role="group" aria-label="Show">
+  <button [class.on]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">All of them</button>
+  @for (l of LISTS; track l) {
+    <button [class.on]="view() === l" [attr.aria-pressed]="view() === l" (click)="view.set(l)">{{ INFO[l].icon }} {{ INFO[l].name }} ({{ count(l) }})</button>
+  }
+  @if (canManage() && (unreviewed() || view() === 'review')) {
+    <button [class.on]="view() === 'review'" [attr.aria-pressed]="view() === 'review'" (click)="view.set('review')">To approve @if (unreviewed()) {<span class="count">{{ unreviewed() }}</span>}</button>
+  }
+</div>
+
+@if (!players.list()) {
+  <p class="nothing">{{ error() ? '' : 'Loading…' }}</p>
+} @else if (!groups().length) {
+  <div class="nothing">
+    <p>{{ query().trim() ? 'No name here is like that.' : 'Nothing is waiting to be approved.' }}</p>
+    @if (view() === 'review') {
+      <button (click)="view.set('all')">Show all of them</button>
+    }
+  </div>
+} @else {
+  <div class="cols" [class.one]="groups().length === 1">
+    @for (g of groups(); track g.list) {
+      <section class="col" [attr.data-list]="g.list" [attr.aria-label]="INFO[g.list].name + ' list'">
+        <h2>{{ INFO[g.list].icon }} {{ INFO[g.list].full }}</h2>
+        <p class="quiet">{{ MEANS[g.list].what }}</p>
+        <div class="entries">
+        @for (p of g.entries; track p.id) {
+          <article class="player" [class.pending]="!p.reviewed" [attr.aria-label]="p.name">
+            <button class="open" (click)="see(p)" [attr.aria-label]="'More about ' + p.name">
+              <span class="nm">{{ p.name }}</span>
+              @if (!p.reviewed) {
+                <span class="state">Not approved yet</span>
+              }
+              <span class="why">{{ p.reason }}</span>
+              <span class="quiet">
+                @if (p.banned; as b) {
+                  Banned by {{ b.by }}, {{ day(b.at) }}
+                } @else {
+                  {{ p.addedBy.id === myId() ? 'You' : p.addedBy.name }}, {{ day(p.addedAt) }}
+                }
+                @if (p.notes.length) {
+                  · {{ p.notes.length }} {{ p.notes.length === 1 ? 'note' : 'notes' }}
+                }
+              </span>
+            </button>
+            @if (!p.reviewed && canManage()) {
+              <button class="good" (click)="approve(p)" [disabled]="busy()" [attr.aria-label]="'Approve ' + p.name">✓ Approve</button>
+            }
+          </article>
+        } @empty {
+          <p class="nobody">Nobody yet.</p>
+        }
+        </div>
+      </section>
+    }
+  </div>
+}
+
+@if (detail(); as p) {
+  <app-site-dialog [heading]="p.name" (closed)="open.set(null)">
+    <div class="stack">
+      <div class="verdict" [attr.data-list]="p.list">
+        <span class="face" aria-hidden="true">{{ INFO[p.list].icon }}</span>
+        <div class="txt">
+          <p class="big">On the <b>{{ INFO[p.list].full }}</b> list</p>
+          <p>{{ p.reason }}</p>
+        </div>
+      </div>
+      <p class="quiet">
+        Added by {{ p.addedBy.id === myId() ? 'you' : p.addedBy.name }}, {{ day(p.addedAt) }}.
+        @if (p.banned; as b) {
+          Banned by {{ b.by }}, {{ day(b.at) }}. Only {{ players.reviewers() }} can change this list.
+        } @else if (p.reviewed; as r) {
+          Approved by {{ r.by }}, {{ day(r.at) }}.
+        }
+      </p>
+      @if (!p.reviewed) {
+        <p class="tell wait">
+          @if (canManage()) {
+            Is this right? Approve it, or change or remove it.
+          } @else {
+            {{ notReviewed() }}
+          }
+        </p>
+        @if (canManage()) {
+          <button class="good large" (click)="approve(p)" [disabled]="busy()">✓ Approve this entry</button>
+        }
+      }
+
+      @if (p.notes.length || canNote(p)) {
+        <div class="field">
+          <h3>Notes</h3>
+          @for (n of p.notes; track n.id) {
+            <div class="said">
+              <p>
+                <b>{{ n.by.name }}</b>, <span class="quiet">{{ day(n.at) }}</span><br />{{ n.note }}
+              </p>
+              @if (canManage() || (n.by.id === myId() && canNote(p))) {
+                <button (click)="dropNote(p, n.id)" [disabled]="busy()" [attr.aria-label]="'Remove the note by ' + n.by.name">✕ Remove</button>
+              }
+            </div>
+          }
+          @if (canNote(p)) {
+            <form class="say" (submit)="$event.preventDefault(); addNote(p)" aria-label="Add a note">
+              <input placeholder="Add what you know…" [attr.aria-label]="'Add a note about ' + p.name" [attr.maxlength]="LIMITS.note" [value]="note()" (input)="note.set($any($event.target).value)" autocomplete="off" />
+              <button type="submit" [disabled]="busy() || !note().trim()">Add the note</button>
+            </form>
+          }
+        </div>
+      }
+      @if (canEdit(p)) {
+        <div class="actions">
+          @if (canManage()) {
+            <button class="plain" (click)="toggleHistory(p)" [attr.aria-expanded]="!!history()">{{ history() ? 'Hide what was changed' : 'See what was changed' }}</button>
+            <span class="gap"></span>
+          }
+          <button class="bad" (click)="takeOff(p)" [disabled]="busy()">Remove from the list</button>
+          <button (click)="change(p)">✎ Change it</button>
+        </div>
+        @if (history(); as h) {
+          <ul class="changes">
+            @for (c of h; track $index) {
+              <li>{{ changeText(c) }}</li>
+            }
+            <li>Added by {{ p.addedBy.name }}, {{ when(p.addedAt) }}</li>
+          </ul>
+        }
+      }
+    </div>
+  </app-site-dialog>
+}
+
+@if (form(); as f) {
+  <app-site-dialog [heading]="heading(f)" (closed)="form.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); save()" aria-label="Entry">
+      <label class="field">
+        <span class="title">The player's name</span>
+        <input aria-label="Player" [attr.maxlength]="LIMITS.person" [value]="f.name" (input)="set('name', $any($event.target).value)" autocomplete="off" spellcheck="false" />
+      </label>
+      <fieldset class="field">
+        <legend>Which list?</legend>
+        <div class="options">
+          @for (l of yours(); track l) {
+            <label>
+              <input type="radio" name="list" [checked]="f.list === l" (change)="set('list', l)" />
+              <span class="grow"><b>{{ INFO[l].icon }} {{ INFO[l].name }}</b><br /><small>{{ MEANS[l].pick }}</small></span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <label class="field">
+        <span class="title">{{ f.list === 'naughty' ? 'What happened?' : f.list === 'nice' ? 'What did they do right?' : 'Why shouldn’t the guild recruit them?' }}</span>
+        <textarea rows="4" aria-label="Why?" [attr.maxlength]="LIMITS.note" [value]="f.reason" (input)="set('reason', $any($event.target).value)"></textarea>
+      </label>
+      @if (reviewHint(f); as hint) {
+        <p class="tell">{{ hint }}</p>
+      }
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      @if (f.theirs; as t) {
+        <p class="tell wait">It now says: {{ INFO[t.list].icon }} <b>{{ t.name }}</b>: {{ t.reason }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="large" (click)="form.set(null)">Never mind</button>
+        <button type="submit" class="main large" [disabled]="busy()">{{ !f.editing ? 'Add to the list' : f.theirs ? 'Save mine instead' : 'Save the change' }}</button>
+      </div>
+    </form>
+  </app-site-dialog>
+}
+
+<app-site-toast [text]="flash()" />

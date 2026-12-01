@@ -1,6 +1,5 @@
-import { computed, inject, signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { parseChecklist } from '../note-card/checklist-parse';
-import { BoardLink } from './board-link.service';
 import { GuildPanelBase } from './guild-panel';
 import { newRequestId } from './guild.service';
 import type { CraftItem, Crafter, KnownRecipe } from './shared/types';
@@ -36,7 +35,6 @@ export interface CrafterForm {
  * looks, which is the panel's (guild-crafters-card) or the page's (site/crafters-page).
  */
 export abstract class CraftersLogic extends GuildPanelBase {
-  private readonly board = inject(BoardLink);
   protected readonly SKILLS = CRAFT_SKILLS;
   protected readonly crafters = signal<Crafter[] | null>(null);
   protected readonly members = signal<{ id: string; name: string }[]>([]);
@@ -103,10 +101,9 @@ export abstract class CraftersLogic extends GuildPanelBase {
   }
 
   /** A checklist of your own, with what this takes to make. */
-  protected async toChecklist(i: CraftItem): Promise<void> {
+  protected toChecklist(i: CraftItem): void {
     const items = i.recipe.map((r) => ({ text: r.text, qty: r.qty }));
-    if (!this.guild.ownTab) this.store.addChecklist(i.item, items);
-    else if (!(await this.board.ask({ do: 'checklist', title: i.item, items }))) return this.show('Open your board in another tab first');
+    this.store.addChecklist(i.item, items);
     this.show('Added a checklist to your board');
   }
 

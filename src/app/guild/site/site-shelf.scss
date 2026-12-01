@@ -245,14 +245,20 @@ td .item {
     grid-template-columns: 18rem minmax(0, 1fr) 28rem;
   }
 }
-/* Wide but short. */
-@container site (min-width: 86rem) and (max-height: 27.99rem) {
+/* Wide but short. (Asked twice: a page that scrolls as a whole has no height to ask about.) */
+@mixin wide-but-short {
   .shelf {
     grid-template-columns: minmax(0, 1fr) 24rem;
   }
   .finder {
     grid-column: 1 / -1;
   }
+}
+@container site (min-width: 86rem) and (max-height: 27.99rem) {
+  @include wide-but-short;
+}
+@container win (min-width: 86rem) and (max-height: 34rem) {
+  @include wide-but-short;
 }
 
 /* A phone: each row is a card, with its first cell and its number on top and the rest under them. */

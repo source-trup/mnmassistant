@@ -19,12 +19,19 @@ export class SiteWindow {
   private readonly rems = computed(() => this.width() / this.px());
   /** Room for what's chosen beside the list it's chosen from (the same width as in site-shelf.scss). */
   readonly wide = computed(() => this.rems() >= 86);
+  /** Room for a list beside what it's a list of. */
+  readonly roomy = computed(() => this.rems() >= 56);
   /** A phone, or as good as (the same width as in guild-site.scss). */
   readonly phone = computed(() => this.rems() <= 46);
 
   constructor() {
     window.addEventListener('resize', () => this.width.set(innerWidth));
     effect(() => document.documentElement.style.setProperty('--site-text', `${this.px()}px`));
+  }
+
+  /** Back to the top: something else is being shown. */
+  toTop(): void {
+    for (const el of document.querySelectorAll('app-root, app-root .scroller')) el.scrollTo(0, 0);
   }
 
   setSize(id: TextSize): void {

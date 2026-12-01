@@ -1,0 +1,151 @@
+<header class="page-head" [class.away]="busyWith()">
+  <div class="name">
+    <app-guild-mascot art="notes" [size]="52" />
+    <div>
+      <h1>Notes</h1>
+      <p class="quiet">Anyone in the guild can read and change these</p>
+    </div>
+  </div>
+  <div class="do-it">
+    <button class="main large" (click)="begin()" [disabled]="!!draft()">＋ Write a new note</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+<div class="desk" [class.reading]="busyWith()">
+  <section class="index" aria-label="All notes">
+    <label class="field">
+      <span class="title">Find a note</span>
+      <input type="search" aria-label="Find a note" placeholder="Part of its title…" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" />
+    </label>
+    @if (forLeaders().length) {
+      <h2>🔒 Only the {{ leaders() }} can see these</h2>
+      @for (n of forLeaders(); track n.id) {
+        <button class="title-btn" [class.on]="open()?.id === n.id" [attr.aria-pressed]="open()?.id === n.id" (click)="read(n.id)">
+          <b>{{ n.title }}</b>
+          <span class="quiet">{{ n.updatedBy }}, {{ day(n.updatedAt) }}</span>
+        </button>
+      }
+      @if (forAll().length) {
+        <h2>For everyone</h2>
+      }
+    }
+    @for (n of forAll(); track n.id) {
+      <button class="title-btn" [class.on]="open()?.id === n.id" [attr.aria-pressed]="open()?.id === n.id" (click)="read(n.id)">
+        <b>{{ n.title }}</b>
+        <span class="quiet">{{ n.updatedBy }}, {{ day(n.updatedAt) }}</span>
+      </button>
+    }
+    @if (!shown().length) {
+      <div class="nothing">
+        @if (!notes()) {
+          {{ error() ? '' : 'Loading…' }}
+        } @else if (search()) {
+          <p>No notes match.</p>
+          <button (click)="search.set('')">Show them all</button>
+        } @else {
+          <p>No notes yet. Press <b>Write a new note</b> to start one.</p>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="paper" aria-label="The note">
+    @if (draft(); as d) {
+      <form class="writing" (submit)="$event.preventDefault(); save()" aria-label="Writing a note">
+        <h2>{{ d.id ? 'Changing this note' : 'A new note' }}</h2>
+        <label class="field">
+          <span class="title">Title</span>
+          <input aria-label="Title" [attr.maxlength]="LIMITS.noteTitle" [value]="d.title" (input)="set('title', $any($event.target).value)" autocomplete="off" />
+        </label>
+        @if (!d.id && canLead()) {
+          <fieldset class="field">
+            <legend>Who can see it?</legend>
+            <div class="options">
+              <label>
+                <input type="radio" name="scope" [checked]="d.scope === 'all'" (change)="set('scope', 'all')" />
+                <span class="grow">Everyone in the guild</span>
+              </label>
+              <label>
+                <input type="radio" name="scope" [checked]="d.scope === 'leaders'" (change)="set('scope', 'leaders')" />
+                <span class="grow">🔒 Only the {{ leaders() }}</span>
+              </label>
+            </div>
+          </fieldset>
+        }
+        <label class="field body">
+          <span class="title">The note</span>
+          <textarea aria-label="Note" [attr.maxlength]="LIMITS.noteBody" [value]="d.body" (input)="set('body', $any($event.target).value)"></textarea>
+        </label>
+        @if (formError()) {
+          <p class="problem" role="alert">{{ formError() }}</p>
+        }
+        @if (clash() && open(); as o) {
+          <div class="box stack">
+            <h3>{{ o.updatedBy }} changed it while you were writing</h3>
+            <p class="quiet">Theirs, saved {{ when(o.updatedAt) }}:</p>
+            <pre>{{ o.body || '(empty)' }}</pre>
+            <p>What do you want to keep? If you save yours, theirs stays under <b>Older versions</b>.</p>
+            <div class="actions">
+              <button type="button" class="large" (click)="dropMine()">Keep theirs</button>
+              <button type="button" class="main large" (click)="keepMine()" [disabled]="busy()">Save mine instead</button>
+            </div>
+          </div>
+        } @else {
+          <div class="actions">
+            <button type="button" class="large" (click)="cancel()">Never mind</button>
+            <button type="submit" class="main large" [disabled]="busy()">Save</button>
+          </div>
+        }
+      </form>
+    } @else if (open(); as n) {
+      <div class="reading-head">
+        <button class="back" (click)="back()">‹ All notes</button>
+        <h2>@if (n.scope === 'leaders') {🔒 }{{ n.title }}</h2>
+        <p class="quiet">
+          Last changed by {{ n.updatedBy }}, {{ when(n.updatedAt) }}@if (n.scope === 'leaders') {. Only the {{ leaders() }} can see it}
+        </p>
+      </div>
+      @if (history(); as h) {
+        <div class="words">
+          @for (v of h; track v.version) {
+            <article class="box stack" [attr.aria-label]="'Version of ' + when(v.at)">
+              <div class="version">
+                <h3>{{ when(v.at) }}, by {{ v.by }}</h3>
+                @if (v.version === n.version) {
+                  <span class="state">How it is now</span>
+                } @else {
+                  <button (click)="bringBack(v)">Bring this one back</button>
+                }
+              </div>
+              @if (v.title !== n.title) {
+                <p>Title: <b>{{ v.title }}</b></p>
+              }
+              <pre>{{ v.body || '(empty)' }}</pre>
+            </article>
+          }
+        </div>
+      } @else {
+        <pre class="words">{{ n.body || '(This note is empty.)' }}</pre>
+      }
+      <div class="actions reading-end">
+        @if (canRemove()) {
+          <button class="bad" (click)="remove()" [disabled]="busy()">Remove this note</button>
+        }
+        <button (click)="toggleHistory()" [attr.aria-pressed]="!!history()">{{ history() ? 'Back to the note' : 'Older versions' }}</button>
+        <span class="gap"></span>
+        <button class="main large" (click)="write(n)">✎ Change it</button>
+      </div>
+    } @else {
+      <div class="nothing">
+        <app-guild-mascot art="notes" [size]="120" />
+        <p>{{ notes()?.length ? 'Choose a note on the left to read it.' : 'There’s nothing to read yet.' }}</p>
+      </div>
+    }
+  </section>
+</div>
+
+<app-site-toast [text]="flash()" />

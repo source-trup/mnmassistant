@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { ConfirmService } from '../../confirm.service';
 import { ItemEditor } from '../../item-card/item-editor';
@@ -7,13 +7,13 @@ import { ItemTipLayer, ItemTipService } from '../../item-card/item-tip';
 import type { GuildPanelKind } from '../../models';
 import { TrackerStore } from '../../tracker.store';
 import { GuildMascot } from '../guild-mascot';
-import { GuildNotesCard } from '../guild-notes-card';
-import { GuildPlayersCard } from '../guild-players-card';
 import { GuildService, PRETEND_RANKS } from '../guild.service';
 import { OWN_TAB, leaving, panelOf, tabHref } from '../own-tab';
 import { BankPage } from './bank-page';
 import { SalesPage } from './sales-page';
 import { CraftersPage } from './crafters-page';
+import { NotesPage } from './notes-page';
+import { PlayersPage } from './players-page';
 import { SiteClock } from './site-clock';
 import { SiteDialog, SiteToast } from './site-bits';
 import { SITE_PAGES, pageOf } from './site-pages';
@@ -27,7 +27,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, BankPage, SalesPage, CraftersPage, GuildNotesCard, GuildPlayersCard],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -97,11 +97,9 @@ export class GuildSite {
   private show(kind: GuildPanelKind): void {
     this.tips.release();
     this.menu.set(false);
-    if (pageOf(kind) !== this.page()) this.scroller()?.nativeElement.scrollTo(0, 0);
+    if (pageOf(kind) !== this.page()) this.win.toTop();
     this.kind.set(kind);
   }
-
-  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   private async wentBack(): Promise<void> {
     const to = panelOf(location.search);

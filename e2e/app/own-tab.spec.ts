@@ -24,7 +24,6 @@ async function newTab(context: BrowserContext, server: TestServer, url: string):
 const inBank = (page: Page, item: string) => page.locator('app-bank-page tbody').getByRole('button', { name: item, exact: true });
 
 const saves = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('test.saves') ?? 0));
-const raw = (page: Page) => page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY);
 
 async function withBank(rank: string, page: Page) {
   const server = pretendServer();
@@ -72,9 +71,7 @@ test.describe('a guild panel in its own tab', () => {
     await tab.evaluate(() => ((window as any).same = true));
     await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
     await expect(tab).toHaveTitle('Notes · Demo Guild');
-    await expect(tab.locator('app-guild-head-buttons').locator('a, button')).toHaveCount(0);
-    await expect(tab.locator('.grip')).toBeHidden();
-    await expect(tab.locator('app-guild-notes-card')).toContainText('No notes yet');
+    await expect(tab.locator('app-notes-page')).toContainText('No notes yet');
     await expect(tab).toHaveURL(/\?guild=local&panel=notes$/);
     await tab.goBack();
     await expect(inBank(tab, 'Silk')).toBeVisible();
@@ -125,18 +122,6 @@ test.describe('a guild panel in its own tab', () => {
     void put;
   });
 
-  test('what changes your own board is done by the board, when it is open', async ({ page, context }) => {
-    const { server } = await withBank('Member', page);
-    const vet = await someoneElse(server, 'Vet', 'role-veteran');
-    await vet('POST', 'players', { requestId: server.rid(), name: 'Grabby', list: 'naughty', reason: 'Took the loot' });
-    const tab = await newTab(context, server, '/?guild=local&panel=players');
-    const entry = tab.getByRole('article', { name: 'Grabby' });
-    await entry.locator('.who').click();
-    await entry.getByRole('button', { name: 'Copy to mine' }).click();
-    await expect(entry.getByRole('button', { name: 'On mine' })).toBeDisabled(); // the board did it, and the tab has seen
-    expect((await savedState(page)).players.naughty.map((p: any) => [p.name, p.note])).toEqual([['Grabby', 'Took the loot']]);
-  });
-
   test('others’ changes show by themselves; signing out elsewhere empties it; no access is said', async ({ page, context }) => {
     const { server, put } = await withBank('Council', page);
     const tab = await newTab(context, server, '/?guild=local&panel=bank');
@@ -159,7 +144,7 @@ test.describe('a guild panel in its own tab', () => {
   test('unsaved writing in Guild Notes: the browser asks before leaving', async ({ page, context }) => {
     const { server } = await withBank('Member', page);
     const tab = await newTab(context, server, '/?guild=local&panel=notes');
-    await tab.getByRole('button', { name: '＋ Note' }).click();
+    await tab.getByRole('button', { name: '＋ Write a new note' }).click();
     await tab.getByLabel('Title').fill('Half done');
     let asked = '';
     tab.once('dialog', (d) => {
@@ -169,14 +154,14 @@ test.describe('a guild panel in its own tab', () => {
     await tab.locator('.bar nav a', { hasText: 'Sales' }).click();
     await expect.poll(() => asked).toBe('beforeunload');
     await expect(tab.getByLabel('Title')).toHaveValue('Half done');
-    await tab.getByRole('button', { name: 'Cancel' }).click();
+    await tab.getByRole('button', { name: 'Never mind' }).click();
     await tab.locator('app-confirm-dialog').getByRole('button', { name: 'Discard' }).click();
 
     // Back, within the site, asks too.
     await tab.locator('.bar nav a', { hasText: 'Sales' }).click();
     await expect(tab.locator('app-sales-page')).toBeVisible();
     await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
-    await tab.getByRole('button', { name: '＋ Note' }).click();
+    await tab.getByRole('button', { name: '＋ Write a new note' }).click();
     await tab.getByLabel('Title').fill('Half done again');
     await tab.evaluate(() => history.back());
     const ask = tab.locator('app-confirm-dialog');

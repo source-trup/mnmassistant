@@ -1,5 +1,4 @@
 import { computed, inject, signal } from '@angular/core';
-import { BoardLink } from './board-link.service';
 import { GuildPanelBase } from './guild-panel';
 import type { PlayerListKind } from '../models';
 import { GuildPlayers, PLAYER_LIST_INFO, guildNameKey } from './guild-players.service';
@@ -29,7 +28,6 @@ const ACTIONS: Record<string, string> = { edit: 'Changed', approve: 'Approved', 
  */
 export abstract class PlayersLogic extends GuildPanelBase {
   protected readonly players = inject(GuildPlayers);
-  private readonly board = inject(BoardLink);
   protected readonly INFO = PLAYER_LIST_INFO;
   protected readonly LISTS: readonly PlayerList[] = ['naughty', 'nice', 'banned'];
   /** The ones you may put someone on. */
@@ -212,8 +210,7 @@ export abstract class PlayersLogic extends GuildPanelBase {
       const ok = await this.confirm.ask(`Move ${p.name}?`, `${p.name} is on your own ${PLAYER_LIST_INFO[had.kind].name} list. Move them to your ${PLAYER_LIST_INFO[kind].name} list?`, 'Move', 'primary');
       if (!ok) return;
     }
-    if (!this.guild.ownTab) this.store.copyPlayer(kind, p.name, p.reason);
-    else if (!(await this.board.ask({ do: 'player', list: kind, name: p.name, note: p.reason }))) return this.show('Open your board in another tab first');
+    this.store.copyPlayer(kind, p.name, p.reason);
     this.show(`Now on your own ${PLAYER_LIST_INFO[kind].name} list`);
   }
 }

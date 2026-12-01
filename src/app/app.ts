@@ -32,7 +32,6 @@ import { GuildTimers, type GuildTimerView } from './guild/guild-timers.service';
 import { GuildMascot } from './guild/guild-mascot';
 import { GuildSalesCard } from './guild/guild-sales-card';
 import { GuildService, PRETEND_RANKS } from './guild/guild.service';
-import { BoardLink } from './guild/board-link.service';
 import { tabHref } from './guild/own-tab';
 import type { GuildArt } from './guild/guild-style';
 import { QuickGuide } from './quick-guide/quick-guide';
@@ -294,7 +293,6 @@ export class App {
 
   constructor() {
     this.trackUsage();
-    inject(BoardLink).listen();
     afterNextRender(() => {
       const el = this.board().nativeElement;
       const update = () => this.store.cols.set(Math.max(15, Math.floor(el.clientWidth / GRID)));

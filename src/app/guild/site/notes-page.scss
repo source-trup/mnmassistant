@@ -1,0 +1,184 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.index {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  h2 {
+    margin-top: 0.6rem;
+    font-size: 1.05rem;
+  }
+}
+.title-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.6rem 1rem;
+  text-align: left;
+  font-weight: 400;
+
+  b {
+    font-size: 1.05rem;
+    color: var(--bone);
+    overflow-wrap: anywhere;
+  }
+  .quiet {
+    font-size: 0.9rem;
+  }
+  &.on {
+    border-color: var(--spirit);
+    background: var(--spirit-soft);
+  }
+}
+.paper {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.1rem 1.3rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.reading-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+
+  h2 {
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+}
+/* Long lines are hard to follow: a note is never wider than is easy to read. */
+pre {
+  max-width: 48rem;
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.words {
+  font-size: 1.08rem;
+  line-height: 1.6;
+}
+div.words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  font-size: 1rem;
+}
+.version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.reading-end {
+  align-items: center;
+  padding-top: 0.8rem;
+  border-top: 2px solid var(--line);
+}
+.writing {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  textarea {
+    min-height: 18rem;
+    padding: 0.7rem 0.9rem;
+    line-height: 1.55;
+  }
+  .body {
+    flex: 1;
+  }
+}
+
+/* The list beside the note; each scrolls by itself. */
+@container site (min-width: 56rem) and (min-height: 28rem) {
+  :host {
+    height: 100%;
+  }
+  .desk {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(18rem, 1fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .index {
+    overflow-y: auto;
+    padding: 3px 0.6rem 3px 3px;
+  }
+  .paper {
+    min-height: 0;
+  }
+  .words {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .writing {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px;
+
+    textarea {
+      flex: 1;
+      min-height: 12rem;
+    }
+  }
+  .back {
+    display: none;
+  }
+}
+/* One at a time. (Asked twice: a page that scrolls as a whole has no height to ask about.) */
+@mixin one-at-a-time {
+  .reading .index,
+  .away {
+    display: none;
+  }
+  .desk:not(.reading) .paper {
+    display: none;
+  }
+}
+@container site (max-width: 55.99rem) {
+  @include one-at-a-time;
+}
+@container site (max-height: 27.99rem) {
+  @include one-at-a-time;
+}
+@container win (max-height: 34rem) {
+  @include one-at-a-time;
+}
+@container site (max-width: 46rem) {
+  .paper {
+    padding: 0.9rem;
+  }
+  .back {
+    margin-bottom: 0.4rem;
+  }
+  .reading-head h2 {
+    font-size: 1.3rem;
+  }
+  .reading-end {
+    flex-direction: column-reverse;
+    align-items: stretch;
+
+    .gap {
+      display: none;
+    }
+  }
+}
