@@ -38,15 +38,15 @@
 
 @switch (section()) {
   @case ('items') {
-    <div class="shelf" (keydown.escape)="escaped($event)">
+    <div class="shelf">
       <aside class="finder" [class.out]="finder()" aria-label="Find items">
-        <button class="show-finder" (click)="finder.set(!finder())" [attr.aria-expanded]="finder()">🔎 {{ finder() ? 'Hide the search' : 'Search and narrow down' }}</button>
-        <div class="fields stack">
-          <label class="field">
-            <span class="title">Search</span>
-            <input type="search" aria-label="Search the bank" placeholder="Type a name…" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
-            <span class="help">Or what it does, like “chest wisdom” or “int 5”.</span>
-          </label>
+        <label class="field">
+          <span class="title">Search</span>
+          <input type="search" aria-label="Search the bank" placeholder="Type a name…" [value]="search()" (input)="search.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+          <span class="help">Or what it does, like “chest wisdom” or “int 5”.</span>
+        </label>
+        <button class="show-rest" (click)="finder.set(!finder())" [attr.aria-expanded]="finder()">{{ finder() ? '▴ Fewer choices' : '▾ More ways to find it' }}</button>
+        <div class="rest stack">
           <label class="field">
             <span class="title">Kind of item</span>
             <select aria-label="Kind of item" (change)="slot.set($any($event.target).value)">
@@ -86,7 +86,7 @@
           @if (shelves().length > 1) {
             <div class="field">
               <span class="title">Where it's kept</span>
-              <div class="wheres" role="group" aria-label="Where it's kept">
+              <div class="choices" role="group" aria-label="Where it's kept">
                 <button [class.on]="!place()" [attr.aria-pressed]="!place()" (click)="place.set('')"><span>Everywhere</span></button>
                 @for (l of shelves(); track l.id) {
                   <button [class.on]="place() === l.id" [attr.aria-pressed]="place() === l.id" (click)="place.set(l.id)"><span>{{ l.name }}</span><b>{{ l.items }}</b></button>
@@ -124,6 +124,9 @@
         </div>
 
         @if (flat().length) {
+          @if (!win.wide()) {
+            <p class="quiet tap">Choose an item to see more about it.</p>
+          }
           <div class="scroll">
             <table>
               <thead>
@@ -155,10 +158,10 @@
                       </button>
                     </td>
                     @for (k of columns(); track k) {
-                      <td class="num">{{ valueText(r.facts, k) || '–' }}</td>
+                      <td class="num hide">{{ valueText(r.facts, k) || '–' }}</td>
                     }
                     <td class="num many">{{ num(l.count) }}</td>
-                    <td class="at">
+                    <td class="at under">
                       @for (p of r.places; track p.id) {
                         <span>{{ p.name }}@if (r.places.length > 1) { ({{ p.count }})}</span>
                       }
@@ -189,70 +192,32 @@
         }
       </section>
 
-      <aside class="about" [class.open]="detail()" aria-label="About the item">
-        @if (detail(); as d) {
-          @let r = d.row;
-          <button class="put-away" (click)="chosen.set('')">✕ Close</button>
-          @if (r.facts) {
-            <app-item-card [card]="d.card" />
+      @if (win.wide()) {
+        <aside class="about" aria-label="About the item">
+          @if (detail(); as d) {
+            <ng-container [ngTemplateOutlet]="telling" [ngTemplateOutletContext]="{ $implicit: d }" />
           } @else {
-            <div class="item box">
-              <app-item-icon [name]="r.item" />
-              <span class="txt">
-                <span class="nm">{{ r.item }}</span>
-                <span class="does">No stats are known for it.</span>
-              </span>
+            <div class="guide">
+              <app-guild-mascot art="bank" [size]="110" />
+              <h2>How to use the bank</h2>
+              <ol>
+                <li>Find what you want. Search on the left, or look down the list.</li>
+                <li>Click it to see everything about it here.</li>
+                @if (canRequest()) {
+                  <li>Press <b>Ask for this item</b>. {{ canEdit() ? 'It goes under Requests, above.' : 'You’ll be told the answer under Requests, above.' }}</li>
+                }
+                @if (canEdit()) {
+                  <li>To add or remove things, use <b>Put items in</b> and <b>Take items out</b> at the top.</li>
+                }
+              </ol>
             </div>
           }
-          <p class="have"><b>{{ num(r.total) }}</b> in the bank</p>
-          <ul class="kept">
-            @for (p of r.places; track p.id) {
-              <li>
-                <span>{{ p.name }}</span><b>{{ p.count }}</b>
-              </li>
-            }
-          </ul>
-          @if (canRequest()) {
-            @for (m of asks.mineFor(r.item); track m.id) {
-              <p class="tell wait">You asked for {{ m.count }} on {{ day(m.createdAt) }}. It's waiting for an answer.</p>
-            }
-            <button class="main large" (click)="request(r.item)">🙋 Ask for this item</button>
-          }
-          @if (canEdit()) {
-            <h3>Change what's in the bank</h3>
-            <div class="change">
-              <button (click)="begin('add', r.item)">＋ Put more in</button>
-              <button (click)="begin('remove', r.item)">− Take out</button>
-              <button (click)="begin('move', r.item)">⇄ Move</button>
-              <button (click)="begin('set', r.item)">✎ Fix the count</button>
-            </div>
-          }
-          <div class="rest">
-            <button class="plain" (click)="seeHistory(r.item)">See its past changes</button>
-            @if (canEdit()) {
-              <button class="plain" (click)="editItem(r.item)">{{ r.facts ? 'Correct its stats' : 'Enter its stats' }}</button>
-            }
-          </div>
-          @if (r.own) {
-            <p class="quiet">Stats entered by {{ r.editedBy }}{{ r.editedAt ? ', ' + day(r.editedAt) : '' }}</p>
-          }
-        } @else {
-          <div class="guide">
-            <app-guild-mascot art="bank" [size]="110" />
-            <h2>How to use the bank</h2>
-            <ol>
-              <li>Find what you want. Search on the left, or look down the list.</li>
-              <li>Click it to see everything about it here.</li>
-              @if (canRequest()) {
-                <li>Press <b>Ask for this item</b>. {{ canEdit() ? 'It goes under Requests, above.' : 'You’ll be told the answer under Requests, above.' }}</li>
-              }
-              @if (canEdit()) {
-                <li>To add or remove things, use <b>Put items in</b> and <b>Take items out</b> at the top.</li>
-              }
-            </ol>
-          </div>
-        }
-      </aside>
+        </aside>
+      } @else if (detail(); as d) {
+        <app-site-dialog [heading]="d.row.item" (closed)="chosen.set('')">
+          <ng-container [ngTemplateOutlet]="telling" [ngTemplateOutletContext]="{ $implicit: d }" />
+        </app-site-dialog>
+      }
     </div>
   }
 
@@ -278,7 +243,7 @@
         }
       </div>
       @if (days().length) {
-        <div class="scroll box">
+        <div class="scroll box log-box">
           <table class="log">
             <thead>
               <tr>
@@ -299,16 +264,18 @@
                 </tr>
                 @for (m of d.moves; track m.id) {
                   <tr>
-                    <td>{{ time(m.at) }}</td>
+                    <td class="time">{{ time(m.at) }}</td>
                     <td><span class="state" [attr.data-kind]="m.delta < 0 ? 'out' : 'in'">{{ happened(m) }}</span></td>
-                    <td>
-                      <b>{{ m.item }}</b>
-                    </td>
+                    <td class="what"><b>{{ m.item }}</b></td>
                     <td class="num">{{ m.delta > 0 ? '+' : '−' }}{{ m.delta < 0 ? -m.delta : m.delta }}</td>
-                    <td>{{ m.location }}</td>
-                    <td class="num">{{ m.before }} → {{ m.after }}</td>
-                    <td>{{ m.by }}@if (m.source === 'discord') { (Discord)}</td>
-                    <td class="quiet">{{ m.reason }}</td>
+                    <td class="under" data-label="Where">{{ m.location }}</td>
+                    <td class="num under" data-label="Count there">{{ m.before }} → {{ m.after }}</td>
+                    <td class="under" data-label="By">{{ m.by }}@if (m.source === 'discord') { (Discord)}</td>
+                    @if (m.reason) {
+                      <td class="quiet under" data-label="Why">{{ m.reason }}</td>
+                    } @else {
+                      <td class="hide"></td>
+                    }
                   </tr>
                 }
               </tbody>
@@ -361,6 +328,56 @@
     </div>
   }
 }
+
+<!-- All about an item, beside the list or over it. -->
+<ng-template #telling let-d>
+  @let r = $any(d).row;
+  <div class="telling">
+    @if (r.facts) {
+      <app-item-card [card]="d.card" />
+    } @else {
+      <div class="item box">
+        <app-item-icon [name]="r.item" />
+        <span class="txt">
+          <span class="nm">{{ r.item }}</span>
+          <span class="does">No stats are known for it.</span>
+        </span>
+      </div>
+    }
+    <p class="have"><b>{{ num(r.total) }}</b> in the bank</p>
+    <ul class="kept">
+      @for (p of r.places; track p.id) {
+        <li>
+          <span>{{ p.name }}</span><b>{{ num(p.count) }}</b>
+        </li>
+      }
+    </ul>
+    @if (canRequest()) {
+      @for (m of asks.mineFor(r.item); track m.id) {
+        <p class="tell wait">You asked for {{ m.count }} on {{ day(m.createdAt) }}. It's waiting for an answer.</p>
+      }
+      <button class="main large" (click)="request(r.item)">🙋 Ask for this item</button>
+    }
+    @if (canEdit()) {
+      <h3>Change what's in the bank</h3>
+      <div class="change">
+        <button (click)="begin('add', r.item)">＋ Put more in</button>
+        <button (click)="begin('remove', r.item)">− Take out</button>
+        <button (click)="begin('move', r.item)">⇄ Move</button>
+        <button (click)="begin('set', r.item)">✎ Fix the count</button>
+      </div>
+    }
+    <div class="seldom">
+      <button class="plain" (click)="seeHistory(r.item)">See its past changes</button>
+      @if (canEdit()) {
+        <button class="plain" (click)="editItem(r.item)">{{ r.facts ? 'Correct its stats' : 'Enter its stats' }}</button>
+      }
+    </div>
+    @if (r.own) {
+      <p class="quiet">Stats entered by {{ r.editedBy }}{{ r.editedAt ? ', ' + day(r.editedAt) : '' }}</p>
+    }
+  </div>
+</ng-template>
 
 <app-bank-requests #asks [listed]="section() === 'requests'" />
 
@@ -466,8 +483,4 @@
   </app-site-dialog>
 }
 
-<div class="live" aria-live="polite">
-  @if (flash()) {
-    <div class="toast">{{ flash() }}</div>
-  }
-</div>
+<app-site-toast [text]="flash()" />

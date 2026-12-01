@@ -1,22 +1,25 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ItemCard } from '../../item-card/item-card';
 import { firstDir, type Sort } from '../bank-ledger';
 import { BankLogic, type BankForm } from '../bank-logic';
 import { GuildMascot } from '../guild-mascot';
 import type { BankAction, BankMove } from '../shared/types';
 import { BankRequests } from './bank-requests';
-import { ItemIcon, SiteDialog, Stepper } from './site-bits';
+import { ItemIcon, SiteDialog, SiteToast, Stepper } from './site-bits';
+import { SiteWindow } from './site-window';
 
 type Section = 'items' | 'requests' | 'history' | 'places';
 
 /** The guild bank as a page of the guild's site: what's there, asking for it, and (for those who keep it) changing it. */
 @Component({
   selector: 'app-bank-page',
-  imports: [BankRequests, GuildMascot, ItemCard, ItemIcon, SiteDialog, Stepper],
+  imports: [BankRequests, GuildMascot, ItemCard, ItemIcon, NgTemplateOutlet, SiteDialog, SiteToast, Stepper],
   templateUrl: './bank-page.html',
-  styleUrls: ['./site.scss', './bank-page.scss'],
+  styleUrls: ['./site.scss', './site-shelf.scss', './bank-page.scss'],
 })
 export class BankPage extends BankLogic {
+  protected readonly win = inject(SiteWindow);
   /** Which address it's at: requests have their own. */
   readonly part = input<'bank' | 'requests'>('bank');
   readonly partChange = output<'bank' | 'requests'>();
@@ -61,17 +64,12 @@ export class BankPage extends BankLogic {
     this.chosen.set(item);
   }
 
-  /** Escape puts the item away, where it's over the list. */
-  protected escaped(e: Event): void {
-    if (this.form() || (e.target as HTMLElement).closest('dialog')) return;
-    this.chosen.set('');
-  }
-
   protected override request(item: string): void {
     this.guild.requestDraft.set({ item });
   }
 
   protected seeHistory(item: string): void {
+    if (!this.win.wide()) this.chosen.set('');
     this.goTo('history');
     this.search.set(item);
     this.place.set('');

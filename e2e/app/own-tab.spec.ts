@@ -104,7 +104,7 @@ test.describe('a guild panel in its own tab', () => {
     await expect(inBank(tab, 'Wool')).toBeVisible();
     await tab.getByRole('button', { name: 'Large text' }).click();
     await tab.goto('/?guild=local&panel=sales');
-    await expect(tab.locator('app-guild-sales-card')).toBeVisible();
+    await expect(tab.locator('app-sales-page')).toBeVisible();
     await tab.waitForTimeout(600);
     expect(await saves(tab)).toBe(0);
     // The board goes on as it was, and its changes aren't undone by the tab.
@@ -187,7 +187,7 @@ test.describe('a guild panel in its own tab', () => {
 
     // Back, within the site, asks too.
     await tab.locator('.bar nav a', { hasText: 'Sales' }).click();
-    await expect(tab.locator('app-guild-sales-card')).toBeVisible();
+    await expect(tab.locator('app-sales-page')).toBeVisible();
     await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
     await tab.getByRole('button', { name: '＋ Note' }).click();
     await tab.getByLabel('Title').fill('Half done again');
@@ -201,7 +201,7 @@ test.describe('a guild panel in its own tab', () => {
     await tab.waitForTimeout(200); // nobody goes back again the instant it has closed
     await tab.evaluate(() => history.back());
     await ask.getByRole('button', { name: 'Leave' }).click();
-    await expect(tab.locator('app-guild-sales-card')).toBeVisible();
+    await expect(tab.locator('app-sales-page')).toBeVisible();
     await expect(tab).toHaveURL(/panel=sales$/);
   });
 
@@ -211,9 +211,10 @@ test.describe('a guild panel in its own tab', () => {
     await expect(page.locator('nav.tools')).toBeVisible();
     const tab = await newTab(context, server, '/?guild=local&panel=bank');
     for (const size of ['Normal', 'Largest']) {
+      await tab.setViewportSize({ width: 1900, height: 1000 });
+      await tab.getByRole('button', { name: `${size} text` }).click();
       for (const [width, height] of [[400, 700], [900, 600], [1280, 720], [1900, 1000]]) {
         await tab.setViewportSize({ width, height });
-        await tab.getByRole('button', { name: `${size} text` }).click();
         await expect(inBank(tab, 'Silk')).toBeVisible();
         const wide = await tab.evaluate(() => [document.documentElement, ...document.querySelectorAll('app-root, main, .scroller')].every((e) => e.scrollWidth <= e.clientWidth + 1));
         expect(wide, `${size} ${width}`).toBe(true);
@@ -223,8 +224,8 @@ test.describe('a guild panel in its own tab', () => {
     await tab.reload();
     await expect(tab.getByRole('button', { name: 'Largest text' })).toHaveAttribute('aria-pressed', 'true');
     // An item's card is beside or under what it's for, never over it.
-    await tab.setViewportSize({ width: 1000, height: 800 });
     await tab.getByRole('button', { name: 'Normal text' }).click();
+    await tab.setViewportSize({ width: 1000, height: 800 });
     await put('Wool', 3);
     const vet = await someoneElse(server, 'Vet', 'role-veteran');
     await vet('POST', 'requests', { requestId: server.rid(), item: 'Wool', count: 1, note: '' });

@@ -47,6 +47,23 @@ import { TrackerStore } from '../../tracker.store';
     .game .t {
       color: var(--spirit);
     }
+    /* A phone's bar has room for the two times; its menu has the rest. */
+    @container win (max-width: 46rem) {
+      :host(:not(.full)) {
+        flex-wrap: nowrap;
+        gap: 0 0.7rem;
+        overflow: hidden;
+      }
+      :host(:not(.full)) .next {
+        display: none;
+      }
+      :host(:not(.full)) .t {
+        font-size: 1rem;
+      }
+      :host(:not(.full)) .lbl {
+        font-size: 0.72rem;
+      }
+    }
   `,
 })
 export class SiteClock {

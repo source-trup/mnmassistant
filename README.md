@@ -487,8 +487,9 @@ but not their stats.
 **The guild's own site.** **↗** on a guild panel's title bar, or beside it in the guild menu, opens it as a page of the guild's own site, in
 a browser tab of its own: pages along the top, your time and the game's beside them, and a text size at the bottom (remembered in that browser).
 The address can be bookmarked (`?panel=bank`, `requests`, `sales`, `crafters`, `notes` or `players`); if you're signed out there, signing
-in brings you back to it. The bank's page is made for it: what's there, asking for it, requests, past changes and storage places, each
-saying in words what it will do. The other pages show their panel. It keeps itself up to date. Your board stays the board's: the site
+in brings you back to it. The bank's page has what's there, asking for it, requests, past changes and storage places; Sales has a button each for
+something sold or bought, with a box for each coin. Each says in words what it will do. On a phone the pages are behind **☰ Menu**. The other pages
+show their panel. It keeps itself up to date. Your board stays the board's: the site
 runs no timers or alerts and never saves it, so it can't overwrite anything. **Copy to mine** and **☑ List** are handed to the board, which
 has to be open in another tab.
 

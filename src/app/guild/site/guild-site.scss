@@ -84,6 +84,49 @@ nav {
     }
   }
 }
+.menu-btn {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.9rem;
+  padding: 0 0.9rem;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.pages {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+
+  a {
+    min-height: 3.6rem;
+    border-color: var(--line);
+    font-size: 1.1rem;
+  }
+  .nm {
+    flex: 1;
+  }
+}
+.menu-rest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-top: 1.2rem;
+
+  button {
+    min-height: 2.9rem;
+    min-width: 3.2rem;
+    padding: 0 1rem;
+  }
+  a {
+    padding: 0.7rem 0;
+    color: var(--spirit);
+  }
+}
 .badge {
   min-width: 1.5rem;
   padding: 0 0.4rem;
@@ -201,26 +244,6 @@ main {
   }
 }
 
-.note {
-  position: fixed;
-  right: 1.2rem;
-  bottom: 4rem;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  max-width: min(34rem, calc(100vw - 32px));
-  padding: 0.8rem 1rem;
-  border: 2px solid var(--paused);
-  border-radius: 10px;
-  background: var(--dialog-bg);
-
-  button {
-    flex: none;
-    min-height: 2.4rem;
-  }
-}
-
 @container win (max-width: 86rem) {
   .who b {
     display: none;
@@ -239,7 +262,7 @@ main {
     flex-basis: 100%;
   }
 }
-/* Too little room for bars that stay put: everything scrolls together. */
+/* Too short for bars that stay put: everything scrolls together. */
 @container win (max-width: 46rem) or (max-height: 34rem) {
   .frame {
     height: auto;
@@ -256,13 +279,36 @@ main {
     height: 80vh;
   }
 }
+/* A phone: a bar that stays, with the pages (and the rest) behind its button. */
 @container win (max-width: 46rem) {
-  .bar,
-  .scroller,
-  .foot-bar {
-    padding-inline: 0.6rem;
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex-wrap: nowrap;
+    gap: 0.7rem;
+    padding: 0.3rem 0.7rem;
+    background: var(--bg);
   }
-  nav a {
-    padding: 0 0.6rem;
+  .who {
+    flex: none;
+
+    b {
+      display: none;
+    }
+  }
+  .bar nav,
+  .foot-bar {
+    display: none;
+  }
+  .bar app-site-clock {
+    flex: 1;
+    min-width: 0;
+  }
+  .menu-btn {
+    display: flex;
+  }
+  .scroller {
+    padding: 0.7rem;
   }
 }

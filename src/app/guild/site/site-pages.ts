@@ -22,30 +22,3 @@ export const SITE_PAGES: readonly SitePage[] = [
 ];
 
 export const pageOf = (kind: GuildPanelKind): SitePage => SITE_PAGES.find((p) => p.kind === kind || p.also?.includes(kind))!;
-
-/** How big the site's text is: a preference of this browser's, and nothing more. */
-export const TEXT_SIZES = [
-  { id: 'normal', label: 'Normal', px: 17 },
-  { id: 'large', label: 'Large', px: 20 },
-  { id: 'largest', label: 'Largest', px: 23 },
-] as const;
-export type TextSize = (typeof TEXT_SIZES)[number]['id'];
-
-const SIZE_KEY = 'mnm-assistant.guild-text-size';
-
-export function savedTextSize(): TextSize {
-  try {
-    const id = localStorage.getItem(SIZE_KEY);
-    return TEXT_SIZES.find((s) => s.id === id)?.id ?? 'normal';
-  } catch {
-    return 'normal';
-  }
-}
-
-export function saveTextSize(id: TextSize): void {
-  try {
-    localStorage.setItem(SIZE_KEY, id);
-  } catch {
-    // Only for this visit, then.
-  }
-}

@@ -4,7 +4,7 @@ import { summary } from '../bank-ledger';
 import { GuildMascot } from '../guild-mascot';
 import { RequestsLogic, type RequestForm } from '../requests-logic';
 import type { BankRequest } from '../shared/types';
-import { ItemIcon, SiteDialog, Stepper } from './site-bits';
+import { ItemIcon, SiteDialog, SiteToast, Stepper } from './site-bits';
 
 const SHOWN = 60;
 
@@ -14,7 +14,7 @@ const SHOWN = 60;
  */
 @Component({
   selector: 'app-bank-requests',
-  imports: [GuildMascot, ItemIcon, ItemTip, SiteDialog, Stepper],
+  imports: [GuildMascot, ItemIcon, ItemTip, SiteDialog, SiteToast, Stepper],
   templateUrl: './bank-requests.html',
   styleUrls: ['./site.scss', './bank-requests.scss'],
 })

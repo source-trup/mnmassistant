@@ -1,0 +1,312 @@
+<header class="page-head">
+  <div class="name">
+    <app-guild-mascot art="sales" [size]="52" />
+    <div>
+      <h1>Sales</h1>
+      <p class="quiet">What guild members have sold and bought, and for how much</p>
+    </div>
+  </div>
+  @if (canAdd()) {
+    <div class="do-it">
+      <button class="main large" (click)="start('sold')">＋ I sold something</button>
+      <button class="large" (click)="start('bought')">＋ I bought something</button>
+    </div>
+  }
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+<div class="shelf">
+  <aside class="finder" [class.out]="finder()" aria-label="Find sales">
+    <label class="field">
+      <span class="title">Search</span>
+      <input type="search" aria-label="Find an item" placeholder="Type an item's name…" [value]="item()" (input)="item.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+    </label>
+    <button class="show-rest" (click)="finder.set(!finder())" [attr.aria-expanded]="finder()">{{ finder() ? '▴ Fewer choices' : '▾ More ways to find it' }}</button>
+    <div class="rest stack">
+      <div class="field">
+        <span class="title">Show</span>
+        <div class="choices" role="group" aria-label="Show">
+          @for (k of KINDS; track k.id) {
+            <button [class.on]="kind() === k.id" [attr.aria-pressed]="kind() === k.id" (click)="kind.set(k.id)">
+              <span>{{ k.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+      <div class="field">
+        <span class="title">Whose</span>
+        <div class="choices" role="group" aria-label="Whose">
+          <button [class.on]="!member()" [attr.aria-pressed]="!member()" (click)="member.set('')"><span>Everyone's</span></button>
+          <button [class.on]="member() === myId()" [attr.aria-pressed]="member() === myId()" (click)="member.set(myId())"><span>Only mine</span></button>
+        </div>
+        <select aria-label="Someone's" (change)="member.set($any($event.target).value)">
+          <option value="" [selected]="!member() || member() === myId()">Or choose someone…</option>
+          @for (m of members(); track m.id) {
+            @if (m.id !== myId()) {
+              <option [value]="m.id" [selected]="member() === m.id">{{ m.name }}</option>
+            }
+          }
+        </select>
+      </div>
+      @if (canEdit()) {
+        <div class="field">
+          <span class="title">Taken back or removed</span>
+          <div class="choices">
+            <button [class.on]="removed()" [attr.aria-pressed]="removed()" (click)="removed.set(!removed())">
+              <span>{{ removed() ? 'Showing the removed ones' : 'Show the removed ones' }}</span>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </aside>
+
+  <section class="list" aria-label="Sales and purchases">
+    <div class="list-head">
+      @if (page(); as p) {
+        <span class="sum"
+          >Sold: <b>{{ p.totals.sold.count }}</b> for <b>{{ coin(p.totals.sold.copper) }}</b></span
+        >
+        <span class="sum"
+          >Bought: <b>{{ p.totals.bought.count }}</b> for <b>{{ coin(p.totals.bought.copper) }}</b></span
+        >
+      }
+      <span class="gap"></span>
+      @if (filtered()) {
+        <button (click)="clear()">✕ Show everything</button>
+      }
+    </div>
+    @if (page()?.sales?.length) {
+      @if (!win.wide()) {
+        <p class="quiet tap">Choose one to see more about it{{ canAdd() ? ', or to change your own' : '' }}.</p>
+      }
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th scope="col" class="num">Price</th>
+              <th scope="col">Sold or bought</th>
+              <th scope="col">By</th>
+              <th scope="col">To or from</th>
+              <th scope="col">When</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of page()!.sales; track s.id) {
+              <tr [class.on]="chosen() === s.id" [class.gone]="s.removed" (click)="choose(s.id)">
+                <td>
+                  <button class="item" [attr.aria-label]="s.quantity + ' ' + s.item + ', ' + s.kind + ' by ' + s.member.name" [attr.aria-pressed]="chosen() === s.id" (click)="$event.stopPropagation(); choose(s.id)">
+                    <span class="nm">{{ s.quantity }} × {{ s.item }}</span>
+                  </button>
+                </td>
+                <td class="num money">
+                  {{ coin(s.totalCopper) }}
+                  @if (s.quantity > 1) {
+                    <small>{{ coin(each(s.totalCopper, s.quantity)) }} each</small>
+                  }
+                </td>
+                <td class="how"><span class="state" [attr.data-kind]="s.kind === 'sold' ? 'in' : 'out'">{{ s.kind === 'sold' ? 'Sold' : 'Bought' }}</span></td>
+                <td class="by">{{ who(s) }}@if (s.character) { ({{ s.character }})}</td>
+                <td class="to">{{ withWhom(s) }}</td>
+                <td class="when">{{ day(s.happenedAt) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (page()?.next) {
+          <p class="nothing"><button (click)="load(true)">Show more</button></p>
+        }
+      </div>
+    } @else {
+      <div class="nothing">
+        @if (!page()) {
+          {{ error() ? '' : 'Loading…' }}
+        } @else if (filtered()) {
+          <p>{{ removed() ? 'Nothing has been removed.' : 'Nothing matches that.' }}</p>
+          <button class="main" (click)="clear()">Show everything</button>
+        } @else {
+          <app-guild-mascot art="sales" [size]="110" />
+          <p>Nothing has been entered yet.</p>
+        }
+      </div>
+    }
+  </section>
+
+  @if (win.wide()) {
+    <aside class="about" aria-label="About the sale">
+      @if (detail(); as s) {
+        <ng-container [ngTemplateOutlet]="telling" [ngTemplateOutletContext]="{ $implicit: s }" />
+      } @else {
+        <div class="guide">
+          <app-guild-mascot art="sales" [size]="110" />
+          <h2>How to use this page</h2>
+          <ol>
+            @if (canAdd()) {
+              <li>Sold or bought something? Press <b>I sold something</b> or <b>I bought something</b>, at the top.</li>
+            }
+            <li>Wondering what something goes for? Search for it on the left.</li>
+            <li>Click a line to see all about it here{{ canAdd() ? ', or to take back one of yours' : '' }}.</li>
+          </ol>
+        </div>
+      }
+    </aside>
+  } @else if (detail(); as s) {
+    <app-site-dialog [heading]="s.quantity + ' × ' + s.item" (closed)="chosen.set('')">
+      <ng-container [ngTemplateOutlet]="telling" [ngTemplateOutletContext]="{ $implicit: s }" />
+    </app-site-dialog>
+  }
+</div>
+
+<!-- All about a sale, beside the list or over it. -->
+<ng-template #telling let-sale>
+  @let s = $any(sale);
+  <div class="telling">
+    <div class="first">
+      <span class="state" [attr.data-kind]="s.kind === 'sold' ? 'in' : 'out'">{{ s.kind === 'sold' ? 'Sold' : 'Bought' }}</span>
+      <h2>{{ s.quantity }} × {{ s.item }}</h2>
+    </div>
+    <p class="price">
+      <b>{{ coin(s.totalCopper) }}</b>
+      @if (s.quantity > 1) {
+        <span>({{ coin(each(s.totalCopper, s.quantity)) }} each)</span>
+      }
+    </p>
+    <dl>
+      <dt>By</dt>
+      <dd>{{ who(s) }}@if (s.character) { ({{ s.character }})}</dd>
+      @if (s.otherParty) {
+        <dt>{{ s.kind === 'sold' ? 'To' : 'From' }}</dt>
+        <dd>{{ s.otherParty }}</dd>
+      }
+      <dt>When</dt>
+      <dd>{{ whenFull(s) }}</dd>
+      @if (s.note) {
+        <dt>Note</dt>
+        <dd>{{ s.note }}</dd>
+      }
+      <dt>Entered</dt>
+      <dd>by {{ s.createdBy.id === myId() ? 'you' : s.createdBy.name }}, {{ s.source === 'discord' ? 'from Discord' : 'on the website' }}</dd>
+    </dl>
+    @if (s.removed; as r) {
+      <p class="tell wait">{{ r.how === 'undo' ? 'Taken back' : 'Removed' }} by {{ r.by }}.</p>
+      @if (canEdit()) {
+        <button class="main large" (click)="restore(s)" [disabled]="busy()">Put it back</button>
+      }
+    } @else if (canEdit() || s.createdBy.id === myId()) {
+      <div class="change">
+        @if (canEdit()) {
+          <button (click)="change(s)">✎ Change it</button>
+        }
+        @if (s.createdBy.id === myId()) {
+          <button (click)="takeBack(s)" [disabled]="busy()">↶ Take it back</button>
+        } @else if (canEdit()) {
+          <button class="bad" (click)="remove(s)" [disabled]="busy()">Remove it</button>
+        }
+      </div>
+    }
+    @if (canEdit() && s.version > 1) {
+      <div class="seldom">
+        <button class="plain" (click)="toggleHistory(s)" [attr.aria-expanded]="history()?.id === s.id">{{ history()?.id === s.id ? 'Hide what was changed' : 'See what was changed' }}</button>
+      </div>
+      @if (history(); as h) {
+        @if (h.id === s.id) {
+          <ul class="changes">
+            @for (c of h.changes; track $index) {
+              <li><b>{{ c.by }}</b>, {{ day(c.at) }}: {{ c.action }}@if (changed(c); as t) { ({{ t }})}</li>
+            }
+          </ul>
+        }
+      }
+    }
+  </div>
+</ng-template>
+
+@if (form(); as f) {
+  <app-site-dialog [heading]="heading(f)" (closed)="form.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); save()" aria-label="Sale">
+      <fieldset class="field">
+        <legend>Sold or bought?</legend>
+        <div class="options two">
+          <label>
+            <input type="radio" name="kind" [checked]="f.kind === 'sold'" (change)="set('kind', 'sold')" />
+            <span class="grow">Sold it</span>
+          </label>
+          <label>
+            <input type="radio" name="kind" [checked]="f.kind === 'bought'" (change)="set('kind', 'bought')" />
+            <span class="grow">Bought it</span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label class="field">
+          <span class="title">What was it?</span>
+          <input aria-label="Item" placeholder="The item's name" [attr.maxlength]="LIMITS.item" [value]="f.item" (input)="typeItem($any($event.target).value)" autocomplete="off" spellcheck="false" />
+        </label>
+        @if (!taken() && suggestions().length) {
+          <div class="names" role="group" aria-label="Is it one of these?">
+            @for (n of suggestions().slice(0, 6); track n) {
+              <button type="button" (click)="take(n)">{{ n }}</button>
+            }
+          </div>
+        }
+      </div>
+      <div class="field">
+        <span class="title">How many?</span>
+        <app-stepper label="How many" [value]="f.quantity" (valueChange)="set('quantity', $event)" />
+      </div>
+      <fieldset class="field">
+        <legend>{{ f.kind === 'sold' ? 'How much did you get, for all of them?' : 'How much did you pay, for all of them?' }}</legend>
+        <app-coin-input [value]="f.total" (valueChange)="set('total', $event)" />
+      </fieldset>
+      @if (!more()) {
+        <div><button type="button" class="plain" (click)="more.set(true)">＋ Add who with, the date, or a note</button></div>
+      } @else {
+        <div class="pair">
+          <label class="field">
+            <span class="title">{{ f.kind === 'sold' ? 'Who bought it?' : 'Who sold it?' }}</span>
+            <input aria-label="Other party" [attr.maxlength]="LIMITS.person" [value]="f.otherParty" (input)="set('otherParty', $any($event.target).value)" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="title">On which of your characters?</span>
+            <input aria-label="Character" [attr.maxlength]="LIMITS.person" [value]="f.character" (input)="set('character', $any($event.target).value)" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="title">When?</span>
+            <input type="date" aria-label="Date" [value]="f.date" (input)="set('date', $any($event.target).value)" />
+            <span class="help">Left empty, it's now.</span>
+          </label>
+          @if (canEdit()) {
+            <label class="field">
+              <span class="title">Whose sale is it?</span>
+              <select aria-label="Member" (change)="set('memberId', $any($event.target).value)">
+                @for (m of members(); track m.id) {
+                  <option [value]="m.id" [selected]="f.memberId === m.id">{{ m.name }}{{ m.id === myId() ? ' (you)' : '' }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        <label class="field">
+          <span class="title">A note</span>
+          <input aria-label="Note" [attr.maxlength]="LIMITS.note" [value]="f.note" (input)="set('note', $any($event.target).value)" autocomplete="off" />
+        </label>
+      }
+      @if (sentence()) {
+        <p class="tell" aria-live="polite">{{ sentence() }}</p>
+      }
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="large" (click)="form.set(null)">Never mind</button>
+        <button type="submit" class="main large" [disabled]="busy()">{{ f.editing ? 'Save the change' : 'Enter it' }}</button>
+      </div>
+    </form>
+  </app-site-dialog>
+}
+
+<app-site-toast [text]="flash()" />

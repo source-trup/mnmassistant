@@ -207,8 +207,4 @@
   </app-site-dialog>
 }
 
-<div class="live" aria-live="polite">
-  @if (flash()) {
-    <div class="toast">{{ flash() }}</div>
-  }
-</div>
+<app-site-toast [text]="flash()" />

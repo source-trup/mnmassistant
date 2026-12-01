@@ -1,21 +1,3 @@
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-/* ---------- what's in the bank: find it, see it, read about it ---------- */
-.shelf {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-.finder .fields {
-  margin-top: 0.8rem;
-}
-.finder:not(.out) .fields {
-  display: none;
-}
 .stat {
   display: flex;
   flex-wrap: wrap;
@@ -37,314 +19,55 @@
   }
   input {
     width: 4rem;
-    min-height: 2.2rem;
+    min-height: 2.6rem;
     padding: 0.1rem 0.4rem;
     text-align: center;
   }
   button {
-    min-height: 2.2rem;
-    padding: 0 0.7rem;
+    min-height: 2.6rem;
+    padding: 0 0.8rem;
   }
-}
-.wheres {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-
-  button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem;
-    min-height: 2.5rem;
-    text-align: left;
-    font-weight: 500;
-
-    &.on {
-      border-color: var(--spirit);
-      background: var(--spirit-soft);
-    }
-    span {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-  }
-}
-
-.list {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-  overflow: hidden;
-}
-.list-head {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.9rem;
-  padding: 0.5rem 0.9rem;
-  border-bottom: 2px solid var(--line);
-
-  button {
-    min-height: 2.4rem;
-  }
-}
-.sort {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  white-space: nowrap;
-
-  select {
-    min-height: 2.4rem;
-    width: auto;
-    max-width: 16rem;
-  }
-}
-.scroll {
-  overflow: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.5rem 0.9rem;
-  text-align: left;
-  font-size: 0.92rem;
-  color: var(--bone);
-  background: var(--surface);
-  box-shadow: 0 2px 0 var(--line);
-}
-td {
-  padding: 0.35rem 0.9rem;
-  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
-}
-.num {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.shelf tbody tr {
-  cursor: pointer;
-
-  &:nth-child(even) {
-    background: color-mix(in srgb, var(--bone) 3%, transparent);
-  }
-  &:hover {
-    background: var(--button-bg);
-  }
-  &.on {
-    background: var(--spirit-soft);
-    box-shadow: inset 5px 0 0 var(--spirit);
-  }
-}
-td .item {
-  width: 100%;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: none;
-  text-align: left;
-  font-weight: 400;
-
-  &:hover {
-    filter: none;
-  }
-}
-.many {
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: var(--named);
 }
 td.at span {
   display: block;
 }
-.do {
-  width: 1%;
-  white-space: nowrap;
-
-  button {
-    min-height: 2.5rem;
-    border-color: color-mix(in srgb, var(--spirit) 60%, transparent);
-  }
-}
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 
 /* ---------- about the item ---------- */
-.about {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-
-  /* Made for a tooltip: bigger here. */
-  app-item-card {
-    width: 100%;
-    zoom: 1.2;
-    flex: none;
-    box-shadow: none;
-  }
-  .have {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    font-size: 1.1rem;
-
-    b {
-      font-size: 2rem;
-      font-weight: 800;
-      line-height: 1;
-      color: var(--named);
-    }
-  }
-  .kept {
-    margin: -0.3rem 0 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-      display: flex;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.25rem 0;
-      border-top: 1px solid var(--line);
-    }
-  }
-  h3 {
-    margin-top: 0.4rem;
-  }
+/* Made for a tooltip: bigger here. */
+app-item-card {
+  width: 100%;
+  zoom: 1.2;
+  flex: none;
+  box-shadow: none;
 }
-.change {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-
-  button {
-    padding-inline: 0.5rem;
-  }
-}
-.rest {
+.have {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-}
-.guide {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: baseline;
   gap: 0.6rem;
-  padding: 1rem 0.5rem;
+  font-size: 1.1rem;
 
-  ol {
-    margin: 0;
-    padding-left: 1.4rem;
-  }
-  li {
-    margin-bottom: 0.6rem;
-  }
-  li::marker {
+  b {
+    font-size: 2rem;
     font-weight: 800;
-    color: var(--spirit);
+    line-height: 1;
+    color: var(--named);
   }
 }
+.kept {
+  margin: -0.3rem 0 0;
+  padding: 0;
+  list-style: none;
 
-/* Too narrow for three: what's about the item comes in over the list, to the edge of the page. */
-@container site (max-width: 85.99rem) {
-  .about {
-    display: none;
-
-    &.open {
-      position: absolute;
-      inset: 0 0 0 auto;
-      z-index: 10;
-      display: flex;
-      width: min(27rem, 100%);
-      padding: 1rem 1.2rem;
-      overflow-y: auto;
-      border-left: 2px solid var(--line);
-      background: var(--dialog-bg);
-      box-shadow: -14px 0 44px rgb(0 0 0 / 0.75);
-    }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    border-top: 1px solid var(--line);
   }
 }
-/* Where everything scrolls together, it stays in view. */
-@container win (max-width: 46rem) or (max-height: 34rem) {
-  .about.open {
-    position: fixed;
-  }
-}
-@container site (max-width: 44rem) {
-  .at {
-    display: none;
-  }
-}
-
-/* The search, the list, and the item, side by side; each scrolls by itself, so none of them is ever out of sight. */
-@container site (min-width: 56rem) and (min-height: 28rem) {
-  :host {
-    height: 100%;
-  }
-  .shelf {
-    flex: 1;
-    min-height: 0;
-    grid-template-columns: 16.5rem minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .finder {
-    overflow-y: auto;
-    padding: 3px 0.6rem 3px 3px;
-
-    .show-finder {
-      display: none;
-    }
-    .fields,
-    &:not(.out) .fields {
-      display: flex;
-      margin-top: 0;
-    }
-  }
-}
-@container site (min-width: 86rem) and (min-height: 28rem) {
-  .shelf {
-    grid-template-columns: 16.5rem minmax(0, 1fr) 24rem;
-  }
-  .about {
-    overflow-y: auto;
-    padding: 1rem;
-    border: 2px solid var(--line);
-    border-radius: 14px;
-    background: var(--panel);
-  }
-  .put-away {
-    display: none;
-  }
-}
-@container site (min-width: 104rem) and (min-height: 28rem) {
-  .shelf {
-    grid-template-columns: 18rem minmax(0, 1fr) 28rem;
-  }
-}
-/* Wide but short. */
-@container site (min-width: 86rem) and (max-height: 27.99rem) {
-  .shelf {
-    grid-template-columns: minmax(0, 1fr) 24rem;
-  }
-  .finder {
-    grid-column: 1 / -1;
-  }
+.telling h3 {
+  margin-top: 0.4rem;
 }
 
 /* ---------- past changes ---------- */
@@ -366,13 +89,11 @@ td.at span {
   gap: 0.8rem;
 
   .field {
-    flex: 0 1 20rem;
+    flex: 1 1 12rem;
+    max-width: 22rem;
   }
 }
 .log {
-  td {
-    overflow-wrap: anywhere;
-  }
   b {
     color: var(--bone);
   }
@@ -382,6 +103,38 @@ td.at span {
     font-family: var(--font-display);
     font-size: 1.05rem;
     color: var(--spirit);
+  }
+}
+@container site (max-width: 46rem) {
+  td.at span {
+    display: inline;
+
+    & + span::before {
+      content: ', ';
+    }
+  }
+  .log .day {
+    display: block;
+    padding: 0.8rem 0.9rem 0.2rem;
+
+    th {
+      display: block;
+      padding: 0;
+    }
+  }
+  /* What happened and when, then the item and how many. */
+  .log td.time {
+    order: 1;
+    text-align: right;
+    color: var(--muted);
+  }
+  .log td.what,
+  .log td.num {
+    order: 2;
+    font-size: 1.05rem;
+  }
+  .log td.under {
+    order: 3;
   }
 }
 

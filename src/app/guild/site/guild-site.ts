@@ -1,4 +1,5 @@
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ConfirmDialog } from '../../confirm-dialog';
 import { ConfirmService } from '../../confirm.service';
 import { ItemEditor } from '../../item-card/item-editor';
@@ -9,12 +10,14 @@ import { GuildCraftersCard } from '../guild-crafters-card';
 import { GuildMascot } from '../guild-mascot';
 import { GuildNotesCard } from '../guild-notes-card';
 import { GuildPlayersCard } from '../guild-players-card';
-import { GuildSalesCard } from '../guild-sales-card';
 import { GuildService, PRETEND_RANKS } from '../guild.service';
 import { OWN_TAB, leaving, panelOf, tabHref } from '../own-tab';
 import { BankPage } from './bank-page';
+import { SalesPage } from './sales-page';
 import { SiteClock } from './site-clock';
-import { SITE_PAGES, TEXT_SIZES, pageOf, saveTextSize, savedTextSize, type TextSize } from './site-pages';
+import { SiteDialog, SiteToast } from './site-bits';
+import { SITE_PAGES, pageOf } from './site-pages';
+import { SiteWindow, TEXT_SIZES } from './site-window';
 
 /**
  * The guild's own site: one page at a time, each filling the window, made to be easy to read and hard to get wrong. It
@@ -24,7 +27,7 @@ import { SITE_PAGES, TEXT_SIZES, pageOf, saveTextSize, savedTextSize, type TextS
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, BankPage, GuildSalesCard, GuildCraftersCard, GuildNotesCard, GuildPlayersCard],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, BankPage, SalesPage, GuildCraftersCard, GuildNotesCard, GuildPlayersCard],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -36,11 +39,13 @@ export class GuildSite {
   private readonly tips = inject(ItemTipService);
   protected readonly pretendRanks = PRETEND_RANKS;
   protected readonly board = tabHref(null, location.search);
+  protected readonly win = inject(SiteWindow);
   protected readonly SIZES = TEXT_SIZES;
+  /** A phone's menu, opened up. */
+  protected readonly menu = signal(false);
 
   protected readonly kind = signal<GuildPanelKind>(OWN_TAB!);
   protected readonly page = computed(() => pageOf(this.kind()));
-  protected readonly size = signal<TextSize>(savedTextSize());
 
   protected readonly allowed = computed(() => this.mayOpen(this.page().kind));
   protected readonly links = computed(() =>
@@ -52,10 +57,11 @@ export class GuildSite {
     })),
   );
 
+  /** Everything waiting, for a phone's menu button. */
+  protected readonly waiting = computed(() => this.links().reduce((n, l) => n + l.badge, 0));
+
   constructor() {
-    const root = document.documentElement;
-    root.classList.add('own-tab-page');
-    effect(() => root.style.setProperty('--site-text', `${TEXT_SIZES.find((s) => s.id === this.size())!.px}px`));
+    document.documentElement.classList.add('own-tab-page');
     effect(() => {
       document.title = `${this.page().title} · ${this.guild.current()?.name ?? 'MnM Assistant'}`;
     });
@@ -90,8 +96,12 @@ export class GuildSite {
 
   private show(kind: GuildPanelKind): void {
     this.tips.release();
+    this.menu.set(false);
+    if (pageOf(kind) !== this.page()) this.scroller()?.nativeElement.scrollTo(0, 0);
     this.kind.set(kind);
   }
+
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   private async wentBack(): Promise<void> {
     const to = panelOf(location.search);
@@ -104,12 +114,8 @@ export class GuildSite {
     this.show(to);
   }
 
-  protected setSize(id: TextSize): void {
-    this.size.set(id);
-    saveTextSize(id);
-  }
-
   protected async signOut(): Promise<void> {
+    this.menu.set(false);
     if (await this.confirm.ask('Sign out?', "You'll need to sign in with Discord again to come back.", 'Sign out', 'primary')) await this.guild.signOut();
   }
 }

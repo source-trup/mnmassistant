@@ -63,7 +63,7 @@ test.describe('the bank page', () => {
     await expect(dialog(page).getByRole('button', { name: 'One more' })).toBeDisabled();
     await dialog(page).getByLabel('What is it for').fill('A bag');
     await dialog(page).getByRole('button', { name: 'Send the request' }).click();
-    await expect(page.locator('.toast')).toContainText('Your request for 14 × Silk has been sent');
+    await expect(page.locator('.toast:popover-open')).toContainText('Your request for 14 × Silk has been sent');
     await expect(about(page)).toContainText("You asked for 14 on");
     expect((await council('GET', 'requests')).body.map((r: any) => [r.item, r.count, r.note])).toEqual([['Silk', 14, 'A bag']]);
 
@@ -109,7 +109,7 @@ test.describe('the bank page', () => {
     await dialog(page).getByRole('button', { name: 'One more' }).click();
     await expect(dialog(page)).toContainText('Chest will go from 0 to 2.');
     await dialog(page).getByRole('button', { name: 'Put in 2 × Odd Thing' }).click();
-    await expect(page.locator('.toast')).toContainText('Put 2 × Odd Thing in Chest');
+    await expect(page.locator('.toast:popover-open')).toContainText('Put 2 × Odd Thing in Chest');
     await expect(row(page, 'Odd Thing')).toBeVisible();
 
     // Taking out: only from where it is, no more than is there, and nothing happens until it's right.
@@ -127,7 +127,7 @@ test.describe('the bank page', () => {
     await dialog(page).getByLabel('How many').fill('3');
     await expect(dialog(page)).toContainText('Chest will go from 4 to 1.');
     await dialog(page).getByRole('button', { name: 'Take out 3 × Silk' }).click();
-    await expect(page.locator('.toast')).toContainText('Took 3 × Silk out of Chest');
+    await expect(page.locator('.toast:popover-open')).toContainText('Took 3 × Silk out of Chest');
     expect(await counts()).toEqual({ vault: 10, chest: 1 });
 
     await row(page, 'Silk').click();
@@ -136,7 +136,7 @@ test.describe('the bank page', () => {
     await expect(dialog(page).getByRole('alert')).toContainText('Choose where');
     await dialog(page).getByRole('group', { name: 'Where is it going?' }).getByLabel('Chest').check();
     await dialog(page).getByRole('button', { name: 'Move 1 × Silk' }).click();
-    await expect(page.locator('.toast')).toContainText('from Vault to Chest');
+    await expect(page.locator('.toast:popover-open')).toContainText('from Vault to Chest');
     expect(await counts()).toEqual({ vault: 9, chest: 2 });
 
     // Fixing a count someone else changes meanwhile is refused, not overwritten.
@@ -164,7 +164,7 @@ test.describe('the bank page', () => {
     const vet = await someoneElse(server, 'Vet', 'role-veteran');
     await vet('POST', 'requests', { requestId: server.rid(), item: 'Silk', count: 12, note: 'Bags' });
     await checkIn(page);
-    await expect(page.locator('.bar .badge')).toHaveText('1');
+    await expect(page.locator('.bar nav .badge')).toHaveText('1');
     await part(page, /Requests/).click();
     const r = page.getByRole('article', { name: '12 Silk for Vet' });
     await expect(r).toContainText('“Bags”');
@@ -207,21 +207,79 @@ test.describe('the bank page', () => {
   test('on a laptop the item comes in over the list, and is put away again; the keyboard is enough', async ({ page }) => {
     await bankPage(page, 'Member');
     await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(about(page)).toBeHidden();
+    await expect(about(page)).toHaveCount(0);
     await row(page, 'Silk').focus();
     await page.keyboard.press('Enter');
-    await expect(about(page)).toBeVisible();
+    await expect(dialog(page)).toContainText('14 in the bank');
     await page.keyboard.press('Escape');
-    await expect(about(page)).toBeHidden();
+    await expect(dialog(page)).toHaveCount(0);
     await row(page, 'Silk').click();
-    await about(page).getByRole('button', { name: '✕ Close' }).click();
-    await expect(about(page)).toBeHidden();
-    // A phone: the search is put away until it's wanted.
-    await page.setViewportSize({ width: 420, height: 800 });
-    await expect(page.getByLabel('Kind of item')).toBeHidden();
-    await page.getByRole('button', { name: /Search and narrow down/ }).click();
-    await page.getByLabel('Kind of item').selectOption('head');
-    await expect(page.locator('app-bank-page tbody .nm')).toHaveText(['Moon Circlet']);
+    await dialog(page).getByRole('button', { name: '✕ Close' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ hasTouch: true });
+
+    test('everything is there, big enough to tap, and nothing is wider than the screen', async ({ page }) => {
+      await bankPage(page, 'Captain');
+      await page.setViewportSize({ width: 375, height: 700 });
+      const fits = async (what: string) => {
+        const wide = await page.evaluate(() => [...document.querySelectorAll('app-root, main, .scroller, dialog[open], .list, .log-box')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className || e.tagName));
+        expect(wide, what).toEqual([]);
+        const small = await page.evaluate(() => {
+          const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
+          return [...top.querySelectorAll('button, a[href], select, input:not([type=radio])')]
+            .filter((e) => e.checkVisibility() && !e.closest('.skip') && !e.classList.contains('plain'))
+            .map((e) => ({ what: e.textContent?.trim() || e.getAttribute('aria-label'), h: e.getBoundingClientRect().height }))
+            .filter((x) => x.h && x.h < 40);
+        });
+        expect(small, what).toEqual([]);
+      };
+      await fits('the list');
+      // Nothing else of the site is lost: the pages, the text size and signing out are behind one button.
+      await expect(page.locator('.foot-bar')).toBeHidden();
+      await page.getByRole('button', { name: 'Menu' }).tap();
+      await expect(dialog(page).getByRole('navigation').getByRole('link')).toHaveCount(5);
+      await expect(dialog(page)).toContainText(/Game time/);
+      await expect(dialog(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
+      await dialog(page).getByRole('button', { name: 'Large text' }).tap();
+      await fits('the menu');
+      await dialog(page).getByRole('button', { name: 'Normal text' }).tap();
+      await dialog(page).getByRole('link', { name: 'Notes' }).tap();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/panel=notes$/);
+      await page.getByRole('button', { name: 'Menu' }).tap();
+      await dialog(page).getByRole('link', { name: 'Guild Bank' }).tap();
+
+      // The rest of the search is put away until it's wanted.
+      await expect(page.getByLabel('Search the bank')).toBeVisible();
+      await expect(page.getByLabel('Kind of item')).toBeHidden();
+      await page.getByRole('button', { name: /More ways to find it/ }).tap();
+      await page.getByLabel('Kind of item').selectOption('head');
+      await expect(page.locator('app-bank-page tbody .nm')).toHaveText(['Moon Circlet']);
+      await page.getByRole('button', { name: '✕ Show everything' }).tap();
+
+      // An item, then taking some out, over it.
+      await row(page, 'Silk').tap();
+      await expect(dialog(page)).toContainText('14 in the bank');
+      await fits('an item');
+      await dialog(page).getByRole('button', { name: '− Take out' }).tap();
+      const take = dialog(page).last();
+      await expect(take).toContainText('Where are you taking it from?');
+      await fits('taking out');
+      await take.getByRole('button', { name: 'Take out 1 × Silk' }).tap();
+      await expect(page.locator('.toast:popover-open')).toContainText('Took 1 × Silk');
+      await expect(dialog(page)).toContainText('13 in the bank');
+      await dialog(page).getByRole('button', { name: 'See its past changes' }).tap();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.locator('.log tbody tr:not(.day)')).toHaveCount(3);
+      await fits('past changes');
+      await part(page, 'Requests').tap();
+      await fits('requests');
+      await part(page, 'Storage places').tap();
+      await fits('storage places');
+    });
   });
 
   test('signing out asks first', async ({ page }) => {

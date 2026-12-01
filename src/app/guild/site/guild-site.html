@@ -22,17 +22,23 @@
       }
     </nav>
     <app-site-clock />
+    <button class="menu-btn" (click)="menu.set(true)" aria-haspopup="dialog">
+      ☰ Menu
+      @if (waiting()) {
+        <span class="badge">{{ waiting() }}</span>
+      }
+    </button>
   </header>
 
   <main #main id="site-main" tabindex="-1">
-    <div class="scroller">
+    <div class="scroller" #scroller>
       @if (allowed()) {
         @switch (page().kind) {
           @case ('bank') {
             <app-bank-page [part]="kind() === 'requests' ? 'requests' : 'bank'" (partChange)="open($event)" />
           }
           @case ('sales') {
-            <div class="panel sheet"><app-guild-sales-card /></div>
+            <app-sales-page />
           }
           @case ('crafters') {
             <div class="panel sheet"><app-guild-crafters-card /></div>
@@ -74,27 +80,51 @@
   </main>
 
   <footer class="foot-bar">
-    @if (guild.me()) {
-      <span>Signed in as <b>{{ guild.myName() }}</b></span>
-      <button (click)="signOut()">Sign out</button>
-    }
-    <span class="gap"></span>
-    <span class="sizes" role="group" aria-label="Text size">
-      <span>Text size</span>
-      @for (s of SIZES; track s.id; let i = $index) {
-        <button [class.on]="size() === s.id" [attr.aria-pressed]="size() === s.id" [attr.aria-label]="s.label + ' text'" [title]="s.label" [style.font-size.rem]="0.85 + i * 0.22" (click)="setSize(s.id)">A</button>
-      }
-    </span>
-    <a [href]="board" title="The whole app: timers, maps and everything else">Open the board</a>
+    <ng-container [ngTemplateOutlet]="rest" />
   </footer>
 </div>
 
-@if (allowed() && guild.problem(); as why) {
-  <div class="note" role="status">
-    <span>🤝 {{ why }}</span>
-    <button (click)="guild.problem.set('')">✕ Close</button>
-  </div>
+<!-- Who you are, how big the text is, and the way out: along the bottom, or in a phone's menu. -->
+<ng-template #rest>
+  @if (guild.me()) {
+    <span>Signed in as <b>{{ guild.myName() }}</b></span>
+    <button (click)="signOut()">Sign out</button>
+  }
+  <span class="gap"></span>
+  <span class="sizes" role="group" aria-label="Text size">
+    <span>Text size</span>
+    @for (s of SIZES; track s.id; let i = $index) {
+      <button [class.on]="win.size() === s.id" [attr.aria-pressed]="win.size() === s.id" [attr.aria-label]="s.label + ' text'" [title]="s.label" [style.font-size.rem]="0.85 + i * 0.22" (click)="win.setSize(s.id)">A</button>
+    }
+  </span>
+  <a [href]="board" title="The whole app: timers, maps and everything else">Open the board</a>
+</ng-template>
+
+@if (menu()) {
+  <app-site-dialog heading="Menu" (closed)="menu.set(false)">
+    <nav class="pages" aria-label="Pages">
+      @for (l of links(); track l.kind) {
+        <a [href]="l.href" [class.on]="l.kind === page().kind" [attr.aria-current]="l.kind === page().kind ? 'page' : null" (click)="follow($event, l.kind); menu.set(false)">
+          @if (guild.style()) {
+            <app-guild-mascot [art]="l.art" [size]="36" />
+          } @else {
+            <span aria-hidden="true">{{ l.icon }}</span>
+          }
+          <span class="nm">{{ l.title }}</span>
+          @if (l.badge) {
+            <span class="badge">{{ l.badge }}</span>
+          }
+        </a>
+      }
+    </nav>
+    <div class="menu-rest">
+      <app-site-clock class="full" />
+      <ng-container [ngTemplateOutlet]="rest" />
+    </div>
+  </app-site-dialog>
 }
+
+<app-site-toast [text]="allowed() ? guild.problem() : ''" kind="problem" (closed)="guild.problem.set('')" />
 
 <app-confirm-dialog />
 <app-item-tip-layer />

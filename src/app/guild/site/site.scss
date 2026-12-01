@@ -211,26 +211,6 @@ fieldset.field {
     background: color-mix(in srgb, var(--named) 14%, transparent);
   }
 }
-/* Where what's been done is said: over the bottom of the page, whatever it's scrolled to. */
-.live {
-  position: fixed;
-  left: 50%;
-  bottom: 4rem;
-  z-index: 20;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100vw - 32px);
-}
-.toast {
-  padding: 0.9rem 1.5rem;
-  border: 2px solid #7fe0a0;
-  border-radius: 12px;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--bone);
-  background: color-mix(in srgb, #7fe0a0 18%, var(--bg));
-  box-shadow: 0 10px 34px rgb(0 0 0 / 0.6);
-}
 .state {
   flex: none;
   padding: 0.1rem 0.8rem;
@@ -290,6 +270,7 @@ fieldset.field {
     display: flex;
     flex-wrap: wrap;
     gap: 0.7rem;
+    margin-left: auto;
     padding-bottom: 0.5rem;
   }
   .tabs {
@@ -310,6 +291,14 @@ fieldset.field {
 }
 .gap {
   flex: 1;
+}
+/* For screen readers only. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .tabs {
   display: flex;
@@ -401,5 +390,70 @@ fieldset.field {
     font-weight: 700;
     white-space: nowrap;
     color: var(--named);
+  }
+}
+
+/* ---------- a phone ---------- */
+@container site (max-width: 46rem) {
+  h1 {
+    font-size: 1.45rem;
+  }
+  .page-head {
+    gap: 0.4rem;
+
+    .do-it {
+      flex-basis: 100%;
+
+      button {
+        flex: 1;
+        padding-inline: 0.5rem;
+      }
+    }
+  }
+  /* Two across, so each is easy to hit, however many there are. */
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: 0.5rem;
+
+    button {
+      margin: 0;
+      padding-inline: 0.4rem;
+      border-color: var(--line);
+      border-radius: 10px;
+      font-size: 1rem;
+
+      &.on {
+        border-color: var(--spirit);
+        background: var(--spirit-soft);
+      }
+    }
+  }
+}
+@container win (max-width: 46rem) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+
+    button {
+      min-height: 3.2rem;
+    }
+  }
+  /* The one that does it comes first, under the thumb. */
+  form .actions {
+    flex-direction: column-reverse;
+  }
+  .item.box {
+    flex-wrap: wrap;
+
+    button {
+      flex-basis: 100%;
+    }
+  }
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pick-list {
+    max-height: none;
   }
 }
