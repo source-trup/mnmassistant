@@ -340,7 +340,7 @@ test.describe("the guild's own look", () => {
     await page.mouse.move(1650, 950);
     await expect(head.locator('.still')).toBeVisible();
     await expect(head.locator('.moving')).toHaveCount(0);
-    expect(asked.filter((f) => f === 'mug.webp')).toEqual([]); // not even downloaded
+    expect(asked.filter((f) => f === 'mug.gif')).toEqual([]); // not even downloaded
 
     await sales(page).locator('.card').hover();
     await expect(head.locator('.moving')).toBeVisible();

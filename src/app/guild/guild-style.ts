@@ -40,7 +40,8 @@ export interface GuildStyle {
   art?: Partial<Record<GuildArt, GuildPicture>> & { crest: GuildPicture };
 }
 
-const picture = (path: string): GuildPicture => ({ still: `guild/${path}-still.webp`, moving: `guild/${path}.webp` });
+/** The guild's Discord emote as it is (its full size), and its first frame. */
+const picture = (path: string): GuildPicture => ({ still: `guild/${path}-still.webp`, moving: `guild/${path}.gif` });
 
 /** Darkness: blackened steel, with the crimson of the knight's blade and the cyan of his eyes. */
 const DARKNESS: GuildStyle = {
@@ -61,8 +62,8 @@ const DARKNESS: GuildStyle = {
     sales: picture('darkness/mug'),
     bank: picture('darkness/gold'),
     crafting: picture('darkness/craft'),
-    requests: picture('darkness/request'),
-    notes: picture('darkness/note'),
+    requests: picture('darkness/wave'),
+    notes: picture('darkness/phone'),
     players: picture('darkness/request'),
   },
 };
