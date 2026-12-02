@@ -63,6 +63,25 @@ test.describe('the loot rolls page', () => {
     expect(log.map((l: { action: string }) => l.action).slice(0, 3)).toEqual(['took-back', 'withdrew', 'roll']);
   });
 
+  test('looking at another item while it rolls ends the roll there: it is never played again, and never rolled twice', async ({ page }) => {
+    const { set, council } = await lootPage(page, 'Member');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator('.set-card').click();
+    await page.getByRole('button', { name: '🎲 Roll for it' }).click();
+    await expect(page.locator('app-loot-dice .reels')).toBeVisible(); // still spinning
+    await page.locator('.item-btn', { hasText: 'Rusty Sword' }).click();
+    await expect(toast(page)).toHaveText(/You rolled \d+ for Silk/);
+    const n = (await toast(page).textContent())!.match(/\d+/)![0];
+    // Nothing held up: the other item can be rolled for straight away.
+    await expect(page.getByRole('button', { name: '🎲 Roll for it' })).toBeVisible();
+    await page.locator('.item-btn', { hasText: 'Silk' }).click();
+    await expect(page.locator('app-loot-dice')).toHaveCount(0);
+    await expect(page.locator('.mine .n')).toHaveText(n);
+    await expect(page.locator('.item-btn', { hasText: 'Silk' })).toContainText(`you: ${n}`);
+    const log = (await council('GET', `loot/${set.id}/log`)).body.filter((l: { action: string; by: string }) => l.action === 'roll' && l.by === 'Pretend Member');
+    expect(log.map((l: { detail: { roll: number } }) => l.detail.roll)).toEqual([Number(n)]);
+  });
+
   test('once it closes: the winner, the fun facts, and a pick when you came out on top twice', async ({ page }) => {
     const { set, council, vet, fix } = await lootPage(page, 'Member');
     const oneEach = (await council('POST', 'loot', { requestId: 'one-each-1', kind: 'set', name: 'Raid Spoils', endsAt: null, oneEach: true, items: [{ item: 'Axe' }, { item: 'Bow' }] })).body;

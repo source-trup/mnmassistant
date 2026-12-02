@@ -88,6 +88,8 @@ export abstract class LootLogic extends GuildPanelBase {
   /** Your roll, while it plays out: null until the server has made it. */
   protected readonly rolling = signal<{ itemId: string; value: number | null } | null>(null);
   private rolledSet: LootSet | null = null;
+  /** Looked away while it was rolling: say the number, rather than play it again. */
+  private skipShow = false;
 
   protected readonly form = signal<LootForm | null>(null);
   protected readonly bank = signal<Bank | null>(null);
@@ -160,6 +162,7 @@ export abstract class LootLogic extends GuildPanelBase {
 
   protected openSet(id: string | null): void {
     if (id === this.openId()) return;
+    this.finishRoll();
     this.openId.set(id);
     this.set.set(null);
     this.itemId.set(null);
@@ -169,10 +172,12 @@ export abstract class LootLogic extends GuildPanelBase {
   }
 
   protected openItem(i: LootItem | null): void {
+    if (i?.id !== this.itemId()) this.finishRoll();
     this.itemId.set(i?.id ?? null);
   }
 
   protected showTab(t: LootTab): void {
+    if (t !== this.tab()) this.finishRoll();
     this.tab.set(t);
     if (t === 'log') void this.loadLog();
   }
@@ -284,16 +289,36 @@ export abstract class LootLogic extends GuildPanelBase {
     if (!s || this.rolling() || this.busy()) return;
     this.error.set('');
     this.rolledSet = null;
+    this.skipShow = false;
     this.rolling.set({ itemId: i.id, value: null });
     try {
       const r = await this.guild.guildRequest<{ roll: number; again: boolean; set: LootSet }>('POST', `loot/${encodeURIComponent(s.id)}/roll`, { itemId: i.id });
       this.rolledSet = r.set;
       this.rolling.update((x) => x && { ...x, value: r.roll });
+      if (this.skipShow) this.said(i.item, r.roll);
     } catch (e) {
       this.rolling.set(null);
       this.error.set((e as Error).message);
       await this.load();
     }
+  }
+
+/**
+   * Moving on while your roll plays out: it's over at once, and the number is said instead. Played again later, it would
+   * look like a second roll (it never is: the server keeps the first).
+   */
+  private finishRoll(): void {
+    const r = this.rolling();
+    if (!r) return;
+    const name = this.set()?.list.find((x) => x.id === r.itemId)?.item ?? 'it';
+    if (r.value === null) this.skipShow = true;
+    else this.said(name, r.value);
+  }
+
+  private said(item: string, roll: number): void {
+    this.skipShow = false;
+    this.show(`You rolled ${roll} for ${item}`);
+    this.rolled();
   }
 
   /** The roll has been shown. */
