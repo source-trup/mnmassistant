@@ -402,7 +402,7 @@ export abstract class LootLogic extends GuildPanelBase {
       end: kind === 'quick' ? 'in' : 'at',
       at: localInput(tomorrow),
       minutes: 2,
-      oneEach: false,
+      oneEach: kind === 'set',
       announce: true,
       items: [],
       typed: item,

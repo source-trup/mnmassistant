@@ -105,10 +105,13 @@ test.describe('the loot rolls page', () => {
     await form.getByLabel('How many Silk').fill('2');
     await form.getByLabel('Add an item').fill('Cloak of the Bat');
     await form.getByLabel('Add an item').press('Enter');
-    await form.locator('details', { hasText: 'Meant for any class' }).last().locator('summary').click();
-    await form.getByRole('checkbox', { name: 'Wizard' }).check();
+    // In that item's own box, once it's there.
+    const cloak = form.locator('.added', { hasText: 'Cloak of the Bat' });
+    await cloak.locator('summary').click();
+    await cloak.getByRole('checkbox', { name: 'Wizard' }).check();
     await form.getByRole('radio', { name: 'When I close it' }).check();
-    await form.getByRole('checkbox', { name: /Nobody wins more than one/ }).check();
+    // On to start with.
+    await expect(form.getByRole('checkbox', { name: /Nobody wins more than one/ })).toBeChecked();
     await form.getByRole('button', { name: /Start the giveaway/ }).click();
     await expect(toast(page)).toContainText('Weekend Giveaway started, and Discord was told');
     const made = (await council('GET', 'loot')).body.find((s: { name: string }) => s.name === 'Weekend Giveaway');
