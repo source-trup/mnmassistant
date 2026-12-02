@@ -11,8 +11,12 @@ export interface GuildSetup {
 
 export type Rank = 'member' | 'officer' | 'leader';
 
-const MEMBER: readonly Permission[] = ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit', 'players.add'];
+const MEMBER: readonly Permission[] = ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit', 'players.add', 'loot.roll'];
 
+/**
+ * Leaders have everything. To let officers start quick loot roll-offs too, add 'loot.quick' to their list and run
+ * scripts/setup-guild.ts again (or, on its own: INSERT INTO guild_permissions … 'loot.quick' for their role).
+ */
 export const RANKS: Record<Rank, readonly Permission[]> = {
   member: MEMBER,
   officer: [...MEMBER, 'sales.edit', 'bank.edit', 'timers.manage', 'crafters.manage', 'requests.manage', 'notes.manage', 'players.manage'],

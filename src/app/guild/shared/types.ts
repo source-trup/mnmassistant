@@ -31,6 +31,12 @@ export const PERMISSIONS = [
   'players.add',
   /** Approve entries, change or remove anyone's, and keep the banned list. */
   'players.manage',
+  /** See the loot rolls, and roll. */
+  'loot.roll',
+  /** Run giveaways: start, close, cancel, hand out, and pick for someone who hasn't. */
+  'loot.manage',
+  /** Start a quick roll-off of one item (and close or cancel your own). */
+  'loot.quick',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -187,7 +193,7 @@ export interface ApiError {
 
 // ---------- checking in ----------
 
-export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players';
+export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot';
 
 /** The answer to "anything new?", asked every little while. */
 export interface Pulse {
@@ -202,6 +208,8 @@ export interface Pulse {
   openRequests: number;
   /** Naughty and nice entries waiting for review (for those who review them). Missing from an older server. */
   unreviewed?: number;
+  /** Loot rolls open now, and how many of yours wait for you to pick which item you want. Missing from an older server. */
+  loot?: { open: number; choose: number };
 }
 
 /** Something someone else in the guild did. */
@@ -369,4 +377,110 @@ export interface GuildNoteVersion {
   body: string;
   by: string;
   at: number;
+}
+
+// ---------- loot rolls ----------
+
+/** A giveaway of several items, or a quick roll-off of one. */
+export type LootKind = 'set' | 'quick';
+export type LootState = 'open' | 'closed' | 'cancelled';
+/**
+ * Why a roll no longer counts: withdrew (while it was open: can be taken back until it closes), gave-up (afterwards),
+ * chose (picked another item it won), chosen (a leader picked another item for them).
+ */
+export type LootOut = 'withdrew' | 'gave-up' | 'chose' | 'chosen';
+
+/** Most a giveaway holds, and how many of one item. */
+export const LOOT_LIMITS = { items: 50, count: 100, name: 80, classes: 20, maxMs: 30 * 24 * 3_600_000 } as const;
+
+export interface LootSetInfo {
+  id: string;
+  kind: LootKind;
+  name: string;
+  state: LootState;
+  /** Nobody wins more than one of its items. */
+  oneEach: boolean;
+  /** When rolls close; null: when someone closes it. */
+  endsAt: number | null;
+  createdAt: number;
+  createdBy: { id: string; name: string };
+  closedAt: number | null;
+  /** How many entries (an entry may be several of one item), and rolls, in all. */
+  items: number;
+  rolls: number;
+  /** Yours: rolls made, items won, and whether you need to pick which item you want. */
+  mine: { rolls: number; won: number; choose: boolean };
+  /** You may close, cancel and hand out this one. */
+  canManage: boolean;
+}
+
+export interface LootRoll {
+  id: string;
+  member: { id: string; name: string };
+  roll: number;
+  at: number;
+  /** Rolled again to break a tie, once it closed: compared in turn. */
+  rerolls: number[];
+  /** No longer counts. */
+  out: { how: LootOut; at: number } | null;
+  /** The winner has it. */
+  handed: { at: number; by: string } | null;
+}
+
+export interface LootItem {
+  id: string;
+  item: string;
+  /** How many there are: as many people win one each. */
+  count: number;
+  /** In the bank, here. */
+  location: { id: string; name: string } | null;
+  /** The classes it's meant for; empty: anyone. */
+  classes: string[];
+  note: string;
+  /** Best first (ties broken once it has closed), then those that no longer count. */
+  rolls: LootRoll[];
+  /** Members who won it; and those on top who must first pick which of their items they want. */
+  winners: string[];
+  waiting: string[];
+}
+
+export interface LootSet extends LootSetInfo {
+  announce: boolean;
+  closedBy: string | null;
+  list: LootItem[];
+}
+
+export interface NewLootItem {
+  item: string;
+  count?: number;
+  /** Where it is in the bank, if it's from there. */
+  locationId?: string | null;
+  classes?: string[];
+  note?: string;
+}
+
+export interface NewLootSet {
+  requestId: string;
+  kind: LootKind;
+  /** Left out for a quick roll-off: it's named after its item. */
+  name?: string;
+  endsAt: number | null;
+  oneEach?: boolean;
+  /** Say in Discord that it has started. */
+  announce?: boolean;
+  items: NewLootItem[];
+}
+
+/** Something that happened, for the record. */
+export interface LootLogEntry {
+  id: number;
+  at: number;
+  /** Who did it; empty for the server (a time running out). */
+  by: string;
+  /** Whom it was done for, when someone else. */
+  for: string;
+  item: string;
+  action: string;
+  detail: Record<string, unknown>;
+  source: string;
 }

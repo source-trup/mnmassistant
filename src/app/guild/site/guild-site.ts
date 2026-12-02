@@ -15,6 +15,7 @@ import { CraftersPage } from './crafters-page';
 import { HomePage } from './home-page';
 import { NotesPage } from './notes-page';
 import { PlayersPage } from './players-page';
+import { LootPage } from './loot-page';
 import { SiteClock } from './site-clock';
 import { SiteDialog, SiteToast } from './site-bits';
 import { SITE_PAGES, pageOf } from './site-pages';
@@ -28,7 +29,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -54,10 +55,16 @@ export class GuildSite {
     SITE_PAGES.filter((p) => this.mayOpen(p.kind)).map((p) => ({
       ...p,
       href: tabHref(p.kind, location.search),
-      badge: p.kind === 'home' ? this.news.fresh() : p.kind === 'bank' ? this.guild.openRequests() : p.kind === 'players' ? this.guild.unreviewed() : 0,
-      badgeHint: p.kind === 'home' ? 'new' : p.kind === 'bank' ? 'waiting for an answer' : 'to review',
+      badge: p.kind === 'home' ? this.news.fresh() : p.kind === 'bank' ? this.guild.openRequests() : p.kind === 'players' ? this.guild.unreviewed() : p.kind === 'loot' ? this.lootBadge() : 0,
+      badgeHint: p.kind === 'home' ? 'new' : p.kind === 'bank' ? 'waiting for an answer' : p.kind === 'loot' ? (this.guild.loot().choose ? 'waiting for you to pick' : 'open to roll for') : 'to review',
     })),
   );
+
+  /** Yours to pick, or else what's open to roll for. */
+  private lootBadge(): number {
+    const l = this.guild.loot();
+    return l.choose || l.open;
+  }
 
   /** Everything waiting, for a phone's menu button. */
   protected readonly waiting = computed(() => this.links().reduce((n, l) => n + (l.kind === 'home' ? 0 : l.badge), 0));

@@ -3,11 +3,15 @@
 A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
 The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
 
-| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned |
-| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer |
+| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member |
+| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone |
+
+Starting quick roll-offs is its own permission, `loot.quick`, so another rank can be given it alone: add it to that rank in
+`src/setup.ts` and run `scripts/setup-guild.ts` again. Whoever starts one can close or call off their own. Loot rolls whose time is
+up are closed by a check every minute (`wrangler.jsonc`), or as soon as someone looks.
 
 ## Try it on your own computer
 
@@ -116,14 +120,17 @@ post there. Add it in Cloudflare, with the guild's id in capitals (dashes become
 ```sh
 npx wrangler secret put WEBHOOK_REQUESTS_DARKNESS
 npx wrangler secret put WEBHOOK_FEED_DARKNESS
+npx wrangler secret put WEBHOOK_LOOT_DARKNESS
 ```
 
 - **`WEBHOOK_REQUESTS_…`**: each new bank request, mentioning the roles that answer them. For the mention to notify people,
   the roles must allow being mentioned, or the channel must be one they follow.
 - **`WEBHOOK_FEED_…`**: what goes in and out of the bank, and answers to requests.
+- **`WEBHOOK_LOOT_…`**: loot rolls starting (when asked to), and their winners, mentioning them by name so they're notified.
+  Without one, these go to the feed's channel.
 
 Both can be the same address, to have everything in one channel. Adding them in Cloudflare's dashboard (as secrets) works too.
-Without one, that alert is simply off. Posts mention nobody but those roles, whatever anyone types.
+Without one, that alert is simply off. Posts mention nobody but those roles (and loot winners), whatever anyone types.
 
 ## Backups
 

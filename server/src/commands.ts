@@ -71,4 +71,10 @@ export const COMMANDS = [
     description: 'Is a player on the guild’s Naughty, Nice or Banned list?',
     options: [player],
   },
+  {
+    ...inServer,
+    name: 'loot',
+    description: 'The guild’s loot rolls',
+    options: [sub('open', 'What’s being rolled for right now'), sub('choose', 'Won more than one item where you can only have one? Pick which')],
+  },
 ];

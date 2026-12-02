@@ -6,6 +6,7 @@ import { guildStyleOf, guildVars } from './guild-style';
 import type { ApiError, GuildArea, Me, Permission, Pulse, SharedTimer } from './shared/types';
 
 const TOKEN_KEY = 'mnm-assistant.guild';
+const NO_LOOT: { readonly open: number; readonly choose: number } = { open: 0, choose: 0 };
 const VERIFIER_KEY = 'mnm-assistant.guild-verifier';
 /** How often to ask the guild server "anything new?" while the page is in view; quicker with a shared timer on the board. */
 const PULSE_MS = 20_000;
@@ -81,6 +82,8 @@ export class GuildService {
   readonly openRequests = signal(0);
   /** Naughty and nice entries waiting for review, for those who review them. */
   readonly unreviewed = signal(0);
+  /** Loot rolls open now, and how many wait for you to pick which item you want. */
+  readonly loot = signal(NO_LOOT);
   /** What the server's clock says, minus what this computer's does. */
   readonly clockOffset = signal(0);
   /** Goes up with every answered check-in. */
@@ -168,6 +171,7 @@ export class GuildService {
       requests: this.can('requests.add'),
       notes: this.can('notes.edit'),
       players: this.can('players.add'),
+      loot: this.can('loot.roll'),
     });
     this.store.setGuildTimersOn(this.can('timers.use'));
   }
@@ -226,6 +230,8 @@ export class GuildService {
     if ((Object.keys(p.revs) as GuildArea[]).some((a) => revs[a] !== p.revs[a])) this.revs.set(p.revs);
     this.openRequests.set(p.openRequests);
     this.unreviewed.set(p.unreviewed ?? 0);
+    const loot = p.loot ?? NO_LOOT;
+    if (loot.open !== this.loot().open || loot.choose !== this.loot().choose) this.loot.set(loot);
   }
 
   /** Moves when that part of the guild's data changes (read it in an effect to reload then). */
@@ -280,7 +286,8 @@ export class GuildService {
     this.unreviewed.set(0);
     this.pulses.set(0);
     clearTimeout(this.nextPulse);
-    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false });
+    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false, loot: false });
+    this.loot.set(NO_LOOT);
     this.store.setGuildTimersOn(false);
   }
 

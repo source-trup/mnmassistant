@@ -6,7 +6,7 @@
  */
 
 /** What a picture is for. A guild without one for a panel uses its crest. */
-export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players';
+export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players' | 'loot';
 
 /** The base colors (the same ones a theme sets); every other color is worked out from these in styles.scss. */
 export interface GuildColors {
@@ -38,7 +38,17 @@ export interface GuildStyle {
   /** Who approves naughty and nice entries, as it reads in a sentence. */
   reviewers?: string;
   art?: Partial<Record<GuildArt, GuildPicture>> & { crest: GuildPicture };
+  /** Little reactions for the loot rolls. Each one missing is an emoji instead (REACTION_EMOJI). */
+  reactions?: Partial<Record<GuildReaction, GuildPicture>>;
 }
+
+/**
+ * What a reaction is for. hype: a great roll. oops: a terrible one. party: it's over. close: lost by 1. sad: rolled
+ * plenty, won nothing. lucky: the best rolls on average. gg: a winner. pass: gave it up. wanted: the most rolled-for.
+ */
+export type GuildReaction = 'hype' | 'oops' | 'party' | 'close' | 'sad' | 'lucky' | 'gg' | 'pass' | 'wanted';
+
+export const REACTION_EMOJI: Record<GuildReaction, string> = { hype: '🔥', oops: '😂', party: '🎉', close: '😤', sad: '😢', lucky: '😏', gg: '🤝', pass: '🫡', wanted: '💰' };
 
 /** The guild's Discord emote as it is (its full size), and its first frame. */
 const picture = (path: string): GuildPicture => ({ still: `guild/${path}-still.webp`, moving: `guild/${path}.gif` });
@@ -65,6 +75,18 @@ const DARKNESS: GuildStyle = {
     requests: picture('darkness/wave'),
     notes: picture('darkness/phone'),
     players: picture('darkness/request'),
+    loot: picture('darkness/monkas'),
+  },
+  reactions: {
+    hype: picture('darkness/react/hype'),
+    oops: picture('darkness/react/kekw'),
+    party: picture('darkness/react/party'),
+    close: picture('darkness/react/sign_rage'),
+    sad: picture('darkness/react/cry'),
+    lucky: picture('darkness/react/smug'),
+    gg: picture('darkness/react/sign_gg'),
+    pass: picture('darkness/react/copium'),
+    wanted: picture('darkness/react/money'),
   },
 };
 

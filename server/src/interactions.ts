@@ -5,6 +5,7 @@ import { knownRecipes, listCrafters } from './crafters.ts';
 import type { Ctx } from './env.ts';
 import { HttpError, badRequest, bodyText, errorJson, forbidden, json, keyOf, notFound } from './http.ts';
 import { guildByDiscordId, rememberMember, type DiscordMember, type Guild, type Member } from './members.ts';
+import { chooseLoot, listLoot, myChoices } from './loot.ts';
 import { listPlayers } from './players.ts';
 import { addRequest, cancelRequest } from './requests.ts';
 import { addSale, editSale, listSales, removeSale, saleById, undoSale } from './sales.ts';
@@ -66,8 +67,18 @@ export async function interactions(ctx: Ctx, req: Request): Promise<Response> {
   try {
     const { guild, me } = await who(ctx, it);
     if (it.type === AUTOCOMPLETE) return json({ type: 8, data: { choices: await suggest(ctx, me, it) } });
-    if (it.type === COMMAND) return message(await command(ctx, guild, me, it), ctx, guild.id);
+    if (it.type === COMMAND) {
+      if (it.data?.name === 'loot' && parts(it).sub?.name === 'choose') return choices(ctx, me);
+      return message(await command(ctx, guild, me, it), ctx, guild.id);
+    }
     if (it.type === COMPONENT) {
+      const pick = /^loot:([\w-]{1,64})$/.exec(it.data?.custom_id ?? '');
+      if (pick) {
+        const s = await chooseLoot(ctx, me, null, { itemId: pick[1] }, 'discord');
+        const kept = s.list.find((i) => i.id === pick[1])?.item ?? '';
+        const content = `✅ You chose **${esc(kept)}** from **${esc(s.name)}**. Anything else you were on top for goes to the next in line.`;
+        return json({ type: 7, data: { content, embeds: [], components: [], allowed_mentions: { parse: [] } } });
+      }
       const m = /^(undo|cancel):([\w-]{1,64})$/.exec(it.data?.custom_id ?? '');
       if (!m) throw badRequest("That button doesn't work any more.");
       const content = m[1] === 'undo' ? `↩️ Undone: ${saleLine(await undoSale(ctx, me, m[2], 'discord'))}` : await cancelled(ctx, me, m[2]);
@@ -217,6 +228,8 @@ async function command(ctx: Ctx, guild: Guild, me: Member, it: Interaction): Pro
       return crafterReply(ctx, me, nameFromChoice(str('what') ?? ''));
     case 'check':
       return { content: await checkReply(ctx, me, str('player') ?? '') };
+    case 'loot open':
+      return { content: await openLoot(ctx, me) };
   }
   throw badRequest('Unknown command.');
 }
@@ -338,6 +351,31 @@ async function checkReply(ctx: Ctx, me: Member, typed: string): Promise<string> 
     p.banned ? `Banned by ${esc(p.banned.by)}, ${day(p.banned.at)}` : `Added by ${esc(p.addedBy.name)}, ${day(p.addedAt)}`,
     ...p.notes.slice(-5).map((n) => `> ${esc(n.by.name)}: ${esc(n.note)}`),
   ].join('\n');
+}
+
+/** What's open to roll for, with a link to each. */
+async function openLoot(ctx: Ctx, me: Member): Promise<string> {
+  const open = (await listLoot(ctx, me)).filter((s) => s.state === 'open');
+  if (!open.length) return 'Nothing is being rolled for right now.';
+  return open
+    .slice(0, 15)
+    .map((s) => {
+      const when = s.endsAt ? `closes <t:${Math.floor(s.endsAt / 1000)}:R>` : 'open until it’s closed';
+      const mine = s.mine.rolls ? ` · you rolled for ${s.mine.rolls}` : '';
+      return `${s.kind === 'quick' ? '⚡' : '🎲'} [${esc(s.name)}](<${ctx.env.APP_URL}?panel=loot&loot=${encodeURIComponent(s.id)}>) · ${s.items === 1 ? '1 item' : `${s.items} items`} · ${when}${mine}`;
+    })
+    .join('\n');
+}
+
+/** A button for each item you came out on top for, to pick the one you want. Only you see it. */
+async function choices(ctx: Ctx, me: Member): Promise<Response> {
+  const all = await myChoices(ctx, me);
+  if (!all.length) return message({ content: "You don't have anything to pick. (When you come out on top for more than one item where you can only win one, you'll pick here.)" });
+  const buttons = all.flatMap((g) => g.items.map((i) => ({ type: 2, style: 1, label: (all.length > 1 ? `${i.item} (${g.set.name})` : i.item).slice(0, 80), custom_id: `loot:${i.id}` }))).slice(0, 25);
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 5) rows.push({ type: 1, components: buttons.slice(i, i + 5) });
+  const content = all.map((g) => `You came out on top for ${g.items.map((i) => `**${esc(i.item)}**`).join(' and ')} in **${esc(g.set.name)}**, but you can only have one.`).join('\n');
+  return json({ type: 4, data: { content: `${content}\nWhich do you want? The rest go to the next in line.`, flags: 64, components: rows, allowed_mentions: { parse: [] } } });
 }
 
 async function latestOwn(ctx: Ctx, me: Member): Promise<{ id: string } | null> {

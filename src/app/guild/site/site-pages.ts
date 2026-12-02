@@ -23,6 +23,7 @@ export const SITE_PAGES: readonly SitePage[] = [
   { kind: 'crafters', title: 'Crafters', what: 'Find someone to make things for you', icon: '🔨', art: 'crafting' },
   { kind: 'notes', title: 'Notes', what: 'Rules, raid nights, and anything else worth knowing', icon: '📜', art: 'notes' },
   { kind: 'players', title: 'Naughty & Nice', what: 'Check a player before you group with them', icon: '⚖️', art: 'players' },
+  { kind: 'loot', title: 'Loot Rolls', what: 'Roll for what the guild gives away', icon: '🎲', art: 'loot' },
 ];
 
 export const pageOf = (kind: SiteKind): SitePage => SITE_PAGES.find((p) => p.kind === kind || (p.also as readonly SiteKind[] | undefined)?.includes(kind))!;

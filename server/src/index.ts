@@ -8,6 +8,7 @@ import { addLocation, archiveLocation, bankMoves, bankOp, getBank, renameLocatio
 import { activity, seeActivity } from './activity.ts';
 import { backUp } from './backup.ts';
 import { interactions } from './interactions.ts';
+import { addLoot, cancelLoot, chooseLoot, closeLoot, handOutLoot, listLoot, lootById, lootLog, restoreLoot, rollLoot, settleDue, withdrawLoot } from './loot.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
 import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
 import { addPlayer, addPlayerNote, approvePlayer, editPlayer, listPlayers, playerHistory, removePlayer, removePlayerNote } from './players.ts';
@@ -20,10 +21,14 @@ export default {
   async fetch(req: Request, env: Env, run: ExecutionContext): Promise<Response> {
     return handle(req, env, undefined, undefined, (work) => run.waitUntil(work));
   },
-  async scheduled(_event: unknown, env: Env): Promise<void> {
-    await daily(context(env, false));
+  async scheduled(event: { cron?: string }, env: Env): Promise<void> {
+    // Every minute: loot rolls whose time is up. Once a day (wrangler.jsonc), the rest.
+    if (event.cron === DAILY_CRON) await daily(context(env, false));
+    else await settleDue(context(env, false));
   },
 };
+
+const DAILY_CRON = '17 9 * * *';
 
 /** Forgets old sign-ins, and makes the day's copy. One going wrong doesn't stop the other, and shows as failed in Cloudflare. */
 export async function daily(ctx: Ctx): Promise<void> {
@@ -160,6 +165,25 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
       if (b && m === 'PATCH') return json(await renameLocation(ctx, me, b, await bodyJson(req), 'web'));
       if (b && m === 'DELETE') {
         await archiveLocation(ctx, me, b, 'web');
+        return json({ ok: true });
+      }
+    }
+  }
+
+  if (what === 'loot') {
+    if (!a && m === 'GET') return json(await listLoot(ctx, me));
+    if (!a && m === 'POST') return json(await addLoot(ctx, me, await bodyJson(req)), 201);
+    if (a && !b && m === 'GET') return json(await lootById(ctx, me, a));
+    if (a && b === 'log' && m === 'GET') return json(await lootLog(ctx, me, a));
+    if (a && b && m === 'POST') {
+      if (b === 'roll') return json(await rollLoot(ctx, me, a, await bodyJson(req)));
+      if (b === 'withdraw') return json(await withdrawLoot(ctx, me, a, await bodyJson(req)));
+      if (b === 'restore') return json(await restoreLoot(ctx, me, a, await bodyJson(req)));
+      if (b === 'choose') return json(await chooseLoot(ctx, me, a, await bodyJson(req)));
+      if (b === 'hand-out') return json(await handOutLoot(ctx, me, a, await bodyJson(req)));
+      if (b === 'close') return json(await closeLoot(ctx, me, a));
+      if (b === 'cancel') {
+        await cancelLoot(ctx, me, a);
         return json({ ok: true });
       }
     }

@@ -343,3 +343,29 @@ describe('/check', () => {
     assert.deepEqual(await b.suggest('1', ['member'], 'check', 'player', 'gr'), []);
   });
 });
+
+describe('loot', () => {
+  test('/loot open lists what is being rolled for; /loot choose picks with a button', async () => {
+    const b = new Bot();
+    const s = b.s;
+    assert.match((await b.run('1', ['member'], 'loot open')).data.content, /Nothing is being rolled for/);
+    const council = await s.signIn('7', ['council'], 'Kael');
+    const mem = await s.signIn('1', ['member']);
+    const set = (await s.api(council, 'POST', 'loot', { requestId: s.rid(), kind: 'set', name: 'Raid Loot', endsAt: s.now + 3_600_000, oneEach: true, items: [{ item: 'Axe' }, { item: 'Bow' }] })).body;
+    assert.match((await b.run('1', ['member'], 'loot open')).data.content, /🎲 \[Raid Loot\]\(<https:\/\/app\.example\/mnm\/\?panel=loot&loot=[\w-]+>\) · 2 items · closes <t:\d+:R>/);
+    for (const i of set.list) await s.api(mem, 'POST', `loot/${set.id}/roll`, { itemId: i.id });
+    assert.match((await b.run('1', ['member'], 'loot choose')).data.content, /don't have anything to pick/);
+    await s.api(council, 'POST', `loot/${set.id}/close`);
+    const ask = await b.run('1', ['member'], 'loot choose');
+    assert.equal(ask.data.flags, 64);
+    assert.match(ask.data.content, /on top for \*\*Axe\*\* and \*\*Bow\*\* in \*\*Raid Loot\*\*/);
+    const buttons = ask.data.components[0].components;
+    assert.deepEqual(buttons.map((x: any) => x.label), ['Axe', 'Bow']);
+    assert.match((await b.post('2', ['member'], { type: 3, data: { custom_id: buttons[1].custom_id } })).data.content, /nothing to pick/);
+    const picked = await b.post('1', ['member'], { type: 3, data: { custom_id: buttons[1].custom_id } });
+    assert.equal(picked.type, 7);
+    assert.match(picked.data.content, /You chose \*\*Bow\*\* from \*\*Raid Loot\*\*/);
+    const now = (await s.api(mem, 'GET', `loot/${set.id}`)).body;
+    assert.deepEqual([now.list[0].winners, now.list[1].winners.length], [[], 1]);
+  });
+});

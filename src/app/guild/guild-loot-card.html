@@ -1,0 +1,364 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="loot" [size]="26" />
+    <span class="name">@if (!guild.style()) {🎲 }Loot Rolls</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <app-guild-head-buttons kind="loot" />
+  </div>
+
+  @if (form(); as f) {
+    <form class="entry tall start" (submit)="$event.preventDefault(); start()" [attr.aria-label]="f.kind === 'quick' ? 'Quick roll-off' : 'New giveaway'">
+      <b class="form-title">{{ f.kind === 'quick' ? '⚡ Quick roll-off' : '🎲 New giveaway' }}</b>
+      @if (f.kind === 'set') {
+        <label>
+          <span>Name</span>
+          <input aria-label="Name" placeholder="Spring Giveaway" [attr.maxlength]="LOOT_LIMITS.name" [value]="f.name" (input)="setForm('name', $any($event.target).value)" autocomplete="off" />
+        </label>
+      }
+      <div class="items-added">
+        @for (i of f.items; track i.key) {
+          <div class="added">
+            <div class="line">
+              <span class="grow"><b [appItemTip]="i.item">{{ i.item }}</b>@if (i.location) { <small> · bank: {{ i.location }}</small>}</span>
+              @if (f.kind === 'set') {
+                <label class="n">
+                  <span>How many</span>
+                  <input type="number" min="1" [attr.max]="i.max ?? LOOT_LIMITS.count" [attr.aria-label]="'How many ' + i.item" [value]="i.count" (input)="setItem(i.key, { count: +$any($event.target).value || 1 })" />
+                </label>
+              }
+              <button type="button" class="icon" (click)="dropItem(i.key)" [attr.aria-label]="'Take ' + i.item + ' off'" title="Take it off">✕</button>
+            </div>
+            <details class="classes">
+              <summary>{{ i.classes.length ? 'For ' + i.classes.join(', ') : 'Any class (pick some to say who it’s for)' }}</summary>
+              <div class="chips">
+                @for (c of CLASSES; track c) {
+                  <button type="button" class="chip" [class.on]="i.classes.includes(c)" [attr.aria-pressed]="i.classes.includes(c)" (click)="toggleClass(i.key, c)">{{ c }}</button>
+                }
+              </div>
+            </details>
+          </div>
+        }
+      </div>
+      @if (f.kind === 'set' || !f.items.length) {
+        <label>
+          <span>{{ f.items.length ? 'Add another item' : 'Item' }}</span>
+          <input aria-label="Add an item" placeholder="Type an item, or pick one from the bank below" [attr.maxlength]="LIMITS.item" [value]="f.typed" (input)="setForm('typed', $any($event.target).value)" (keydown.enter)="$event.preventDefault(); addTyped()" autocomplete="off" />
+        </label>
+        @if (f.typed.trim()) {
+          <div class="choices">
+            <button type="button" (click)="addTyped()">＋ {{ f.typed.trim() }}</button>
+            @for (n of typedHints().slice(0, 5); track n) {
+              <button type="button" (click)="addTyped(n)">{{ n }}</button>
+            }
+          </div>
+        }
+        @if (stock().length) {
+          <div class="from-bank" role="group" aria-label="From the bank">
+            <span class="hint">From the bank:</span>
+            @for (s of stock().slice(0, 30); track s.item + s.locationId) {
+              <button type="button" class="chip" (click)="addFromBank(s)" [appItemTip]="s.item">{{ s.item }} <b>{{ s.left }}</b> <small>{{ s.location }}</small></button>
+            }
+          </div>
+        }
+      }
+      <div class="line">
+        <span>Rolls close</span>
+        <div class="seg" role="group" aria-label="Rolls close">
+          @if (f.kind === 'quick') {
+            @for (m of QUICK; track m) {
+              <button type="button" [class.on]="f.end === 'in' && f.minutes === m" (click)="setForm('end', 'in'); setForm('minutes', m)">{{ m }} min</button>
+            }
+          } @else {
+            <button type="button" [class.on]="f.end === 'at'" (click)="setForm('end', 'at')">At a time</button>
+          }
+          <button type="button" [class.on]="f.end === 'none'" (click)="setForm('end', 'none')" title="Stays open until someone closes it">When closed</button>
+        </div>
+        @if (f.end === 'at') {
+          <input type="datetime-local" aria-label="Rolls close at" [value]="f.at" (input)="setForm('at', $any($event.target).value)" />
+        }
+      </div>
+      @if (f.kind === 'set') {
+        <label class="check"><input type="checkbox" [checked]="f.oneEach" (change)="setForm('oneEach', $any($event.target).checked)" /> Nobody wins more than one item</label>
+      }
+      <label class="check"><input type="checkbox" [checked]="f.announce" (change)="setForm('announce', $any($event.target).checked)" /> Say in Discord that it has started</label>
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="line end">
+        <button type="button" (click)="form.set(null)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">{{ f.kind === 'quick' ? '⚡ Start the roll-off' : '🎲 Start the giveaway' }}</button>
+      </div>
+    </form>
+  } @else if (set(); as s) {
+    <div class="set-head">
+      <button class="icon" (click)="openSet(null)" title="All loot rolls">‹ All</button>
+      <span class="set-name" [title]="s.name">{{ s.kind === 'quick' ? '⚡' : '🎲' }} {{ s.name }}</span>
+      <span class="when" [class.soon]="soon(s)">{{ timeText(s) }}</span>
+    </div>
+    <div class="line tabs-row">
+      <div class="seg" role="group" aria-label="Show">
+        <button [class.on]="tab() === 'items'" [attr.aria-pressed]="tab() === 'items'" (click)="showTab('items')">Items</button>
+        @if (s.state === 'closed') {
+          <button [class.on]="tab() === 'results'" [attr.aria-pressed]="tab() === 'results'" (click)="showTab('results')">Results</button>
+          @if (s.canManage) {
+            <button [class.on]="tab() === 'hand-out'" [attr.aria-pressed]="tab() === 'hand-out'" (click)="showTab('hand-out')">Hand out @if (leftToHand()) {<b class="n-left">{{ leftToHand() }}</b>}</button>
+          }
+        }
+        <button [class.on]="tab() === 'log'" [attr.aria-pressed]="tab() === 'log'" (click)="showTab('log')" title="Everything that happened, and when">Record</button>
+      </div>
+      <span class="gap"></span>
+      @if (s.canManage && s.state === 'open') {
+        <button class="icon" (click)="closeNow()" [disabled]="busy()">Close now</button>
+      }
+      @if (s.canManage && s.state !== 'cancelled') {
+        <button class="icon" (click)="callOff()" [disabled]="busy()" title="Nobody wins; members no longer see it">Call off</button>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="problem" role="alert">{{ error() }}</p>
+    }
+
+    @if (myPicks().length) {
+      <div class="pick" role="region" aria-label="Pick your item">
+        <p><app-guild-react name="hype" [size]="26" /> You came out on top for {{ myPicks().length }} items, but you can only have one. Which do you want?</p>
+        <div class="choices">
+          @for (i of myPicks(); track i.id) {
+            <button class="primary" (click)="choose(i)" [disabled]="busy()">Keep {{ i.item }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="body">
+      @switch (tab()) {
+        @case ('items') {
+          @if (item(); as i) {
+            <div class="item-view">
+              @if (s.list.length > 1) {
+                <button class="icon back" (click)="openItem(null)">‹ All items</button>
+              }
+              <div class="item-head">
+                <b class="item-name" [appItemTip]="i.item">{{ i.item }}</b>
+                @if (i.count > 1) {
+                  <span class="tag">{{ i.count }} of them</span>
+                }
+              </div>
+              @if (classText(i); as c) {
+                <p class="for">🛡️ {{ c }}</p>
+              }
+              @if (i.note) {
+                <p class="for">{{ i.note }}</p>
+              }
+
+              @if (rolling()?.itemId === i.id) {
+                <app-loot-dice [value]="rolling()!.value" (done)="rolled()" />
+              } @else if (mayRoll(i)) {
+                <button class="primary roll-btn" (click)="roll(i)" [disabled]="busy()">🎲 Roll for it</button>
+              } @else if (myRoll(i); as m) {
+                <div class="mine" [class.out]="!!m.out">
+                  <span>You rolled <b>{{ m.roll }}</b>{{ m.out ? ' (' + outText(m.out.how).toLowerCase() + ')' : '' }}</span>
+                  <span class="gap"></span>
+                  @if (s.state === 'open' && !m.out) {
+                    <button class="icon" (click)="withdraw(i)" [disabled]="busy()" title="Your roll stops counting. You can take that back while it's open.">I don't want it</button>
+                  } @else if (s.state === 'open' && m.out?.how === 'withdrew') {
+                    <button class="icon" (click)="restore(i)" [disabled]="busy()">I want it after all</button>
+                  } @else if (s.state === 'closed' && !m.out && !m.handed && (won(i, m) || waiting(i, m))) {
+                    <button class="icon" (click)="withdraw(i)" [disabled]="busy()" title="It goes to the next in line">Give it up</button>
+                  }
+                </div>
+              }
+
+              <ol class="rolls">
+                @for (r of rollsOf(i); track r.id) {
+                  <li class="r" [class.out]="!!r.out" [class.lead]="s.state === 'open' && leading(i, r)" [class.won]="won(i, r)" [class.me]="r.member.id === myId()">
+                    <span class="pl">{{ place(i, r) ?? '–' }}</span>
+                    <span class="who">{{ r.member.name }}</span>
+                    @if (won(i, r)) {
+                      <span class="tag" data-kind="approved" [title]="r.handed ? 'Handed out by ' + r.handed.by : 'Won it'">🏆 {{ r.handed ? 'Has it' : 'Won' }}</span>
+                    } @else if (waiting(i, r)) {
+                      <span class="tag" data-kind="open" title="On top for more than one item: picking which">⏳ Picking</span>
+                    } @else if (r.out) {
+                      <span class="tag" data-kind="out">{{ outText(r.out.how) }}</span>
+                    }
+                    @if (tied(i, r)) {
+                      <span class="tie" [title]="r.rerolls.length ? 'Tied, so rolled again: ' + r.rerolls.join(', ') : 'Tied: rolled again when it closes'">Tie{{ r.rerolls.length ? ' → ' + r.rerolls.join(' → ') : '' }}</span>
+                    }
+                    <b class="num">{{ r.roll }}</b>
+                  </li>
+                } @empty {
+                  <li class="empty">Nobody has rolled yet.</li>
+                }
+              </ol>
+            </div>
+          } @else {
+            <ul class="rows plain">
+              @for (i of s.list; track i.id) {
+                <li class="row loot-row">
+                  <button class="pick-item" (click)="openItem(i)">
+                    <span class="main">
+                      <span class="what" [appItemTip]="i.item">{{ i.item }}@if (i.count > 1) {<small>&nbsp;×{{ i.count }}</small>}</span>
+                      @if (myRoll(i); as m) {
+                        <span class="tag" [attr.data-kind]="m.out ? 'out' : null" [title]="'Your roll'">You: {{ m.roll }}</span>
+                      }
+                      <span class="price" title="Rolls">{{ counted(i) }} 🎲</span>
+                    </span>
+                    <span class="sub">
+                      @if (s.state === 'closed') {
+                        <span class="by">{{ i.winners.length ? '🏆 ' + winnerNames(i) : i.waiting.length ? '⏳ Waiting for a pick' : 'Nobody rolled' }}</span>
+                      } @else {
+                        <span class="by">{{ classText(i) || (i.location ? 'From the bank' : '') }}</span>
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        }
+        @case ('results') {
+          @if (stats(); as st) {
+            <div class="results">
+              <p class="big-line"><app-guild-react name="party" [size]="34" /> {{ st.people }} {{ st.people === 1 ? 'person' : 'people' }} rolled {{ st.rolls }} {{ st.rolls === 1 ? 'time' : 'times' }}</p>
+              <h4>Winners</h4>
+              @for (w of st.winners; track w.id) {
+                <p class="stat"><app-guild-react name="gg" [size]="22" /> <b>{{ w.name }}</b>: {{ wonText(w) }}</p>
+              } @empty {
+                <p class="empty">No winners yet.</p>
+              }
+              <h4>Fun facts</h4>
+              @if (st.popular[0]; as p) {
+                <p class="stat"><app-guild-react name="wanted" [size]="22" /> Most wanted: <b>{{ p.item }}</b> ({{ p.rolls }} rolls)</p>
+              }
+              @if (st.best; as b) {
+                <p class="stat"><app-guild-react name="hype" [size]="22" /> Best roll: <b>{{ b.roll }}</b> by {{ b.name }} for {{ b.item }}</p>
+              }
+              @if (st.worst; as w) {
+                <p class="stat"><app-guild-react name="oops" [size]="22" /> Worst roll: <b>{{ w.roll }}</b> by {{ w.name }} for {{ w.item }}</p>
+              }
+              @for (c of st.close; track $index) {
+                <p class="stat"><app-guild-react name="close" [size]="22" /> So close: <b>{{ c.name }}</b> {{ c.tie ? 'tied ' + c.winner + ' at ' + c.roll + ' and lost the tie-break' : 'lost ' + c.item + ' to ' + c.winner + ' by 1 (' + c.roll + ' to ' + c.winnerRoll + ')' }}{{ c.tie ? ' for ' + c.item : '' }}</p>
+              }
+              @if (st.lucky; as l) {
+                <p class="stat"><app-guild-react name="lucky" [size]="22" /> Luckiest: <b>{{ l.name }}</b>, averaging {{ l.average }} over {{ l.rolls }} rolls</p>
+              }
+              @if (st.unlucky; as u) {
+                <p class="stat"><app-guild-react name="sad" [size]="22" /> Better luck next time: <b>{{ u.name }}</b> rolled for {{ u.rolls }} items and won none</p>
+              }
+              @if (st.passed) {
+                <p class="stat"><app-guild-react name="pass" [size]="22" /> {{ st.passed }} {{ st.passed === 1 ? 'roll was' : 'rolls were' }} withdrawn or given up</p>
+              }
+              @if (st.hundreds || st.ones || st.ties) {
+                <p class="stat">🎯 {{ st.hundreds }} perfect 100{{ st.hundreds === 1 ? '' : 's' }}, {{ st.ones }} {{ st.ones === 1 ? 'roll' : 'rolls' }} of 1, {{ st.ties }} {{ st.ties === 1 ? 'tie' : 'ties' }} rolled off</p>
+              }
+            </div>
+          }
+        }
+        @case ('hand-out') {
+          <ul class="rows plain">
+            @for (h of handOuts(); track h.item.id + h.roll.id) {
+              <li class="row hand">
+                <span class="main">
+                  <span class="what" [appItemTip]="h.item.item">{{ h.item.item }} → <b>{{ h.roll.member.name }}</b></span>
+                  @if (h.roll.handed; as d) {
+                    <span class="tag" data-kind="approved" [title]="'By ' + d.by + ', ' + when(d.at)">✓ Handed out</span>
+                  } @else if (h.waiting) {
+                    <button class="icon" (click)="choose(h.item, h.roll.member.id, h.roll.member.name)" [disabled]="busy()" title="They came out on top for more than one item and haven't picked yet">Pick this for them</button>
+                  } @else {
+                    @if (h.item.location) {
+                      <button class="icon" (click)="handOut(h.item, h.roll, true)" [disabled]="busy()" [title]="'Marks it done, and takes one out of the bank (' + h.item.location.name + ')'">Hand out (from bank)</button>
+                    }
+                    <button class="icon" (click)="handOut(h.item, h.roll, false)" [disabled]="busy()">{{ h.item.location ? 'Hand out (bank unchanged)' : 'Hand out' }}</button>
+                  }
+                </span>
+                @if (h.waiting) {
+                  <span class="sub">⏳ Waiting for them to pick which item they want</span>
+                }
+              </li>
+            } @empty {
+              <li class="empty">Nobody won anything.</li>
+            }
+          </ul>
+        }
+        @case ('log') {
+          <ol class="log">
+            @for (l of log() ?? []; track l.id) {
+              <li><time>{{ logWhen(l.at) }}</time> {{ logText(l) }}@if (l.source === 'discord') { <small>(Discord)</small>}</li>
+            } @empty {
+              <li class="empty">{{ log() ? 'Nothing yet.' : 'Loading…' }}</li>
+            }
+          </ol>
+        }
+      }
+    </div>
+  } @else {
+    @if (canRun() || canQuick()) {
+      <div class="filters">
+        @if (canRun()) {
+          <button class="primary" (click)="startForm('set')" title="Several items, rolled for over hours or days">＋ Giveaway</button>
+        }
+        @if (canQuick()) {
+          <button (click)="startForm('quick')" title="One item, rolled for in a few minutes">⚡ Quick roll-off</button>
+        }
+      </div>
+    }
+    @if (error()) {
+      <p class="problem" role="alert">{{ error() }}</p>
+    }
+    @for (p of toPick(); track p.id) {
+      <button class="pick-banner" (click)="openSet(p.id)">⏳ You won more than one item in <b>{{ p.name }}</b>: pick the one you want</button>
+    }
+    <div class="body">
+      @if (!sets()) {
+        <p class="empty">{{ error() ? '' : 'Loading…' }}</p>
+      } @else if (!sets()!.length) {
+        <p class="empty">
+          <app-guild-mascot class="big" art="loot" [size]="96" />
+          Nothing to roll for yet. When the guild gives something away, it shows up here, and you roll for it.
+        </p>
+      } @else {
+        @if (open().length) {
+          <h4 class="group-title">Open now</h4>
+        }
+        <ul class="rows plain">
+          @for (x of open(); track x.id) {
+            <li class="row loot-row">
+              <button class="pick-item" (click)="openSet(x.id)">
+                <span class="main">
+                  <span class="what">{{ x.kind === 'quick' ? '⚡' : '🎲' }} {{ x.name }}</span>
+                  <span class="when" [class.soon]="soon(x)">{{ timeText(x) }}</span>
+                </span>
+                <span class="sub"><span class="by">{{ x.items === 1 ? '1 item' : x.items + ' items' }}{{ x.oneEach ? ', one each' : '' }} · {{ x.mine.rolls ? 'you rolled for ' + x.mine.rolls : 'you haven’t rolled yet' }}</span></span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (done().length) {
+          <h4 class="group-title">Finished</h4>
+          <ul class="rows plain">
+            @for (x of done(); track x.id) {
+              <li class="row loot-row" [class.gone]="x.state === 'cancelled'">
+                <button class="pick-item" (click)="openSet(x.id)">
+                  <span class="main">
+                    <span class="what">{{ x.kind === 'quick' ? '⚡' : '🎲' }} {{ x.name }}</span>
+                    @if (x.mine.won) {
+                      <span class="tag" data-kind="approved">🏆 You won {{ x.mine.won }}</span>
+                    }
+                  </span>
+                  <span class="sub"><span class="by">{{ timeText(x) }} · {{ x.rolls }} {{ x.rolls === 1 ? 'roll' : 'rolls' }}</span></span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  }
+
+  <app-guild-mascot class="corner" art="loot" [size]="72" />
+  <div class="foot">
+    <span>{{ open().length ? open().length + ' open' : 'Nothing open' }}</span>
+    <span class="flash" aria-live="polite">{{ flash() }}</span>
+  </div>
+</div>

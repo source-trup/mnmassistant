@@ -16,6 +16,7 @@ export const OWN_TAB_TITLE: Record<SiteKind, string> = {
   crafters: 'Guild Crafters',
   notes: 'Guild Notes',
   players: 'Naughty & Nice',
+  loot: 'Loot Rolls',
 };
 
 /** Where to come back to after signing in with Discord, which always returns to the app's plain address. */

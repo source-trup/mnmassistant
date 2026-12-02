@@ -1,0 +1,140 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.6em 0.4em;
+  cursor: default;
+}
+:host(.revealed) {
+  cursor: pointer;
+}
+
+.machine {
+  display: grid;
+  place-items: center;
+  min-height: 4.4em;
+  padding: 0.35em 0.6em;
+  border: 3px solid var(--named, #e9c063);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.55), transparent 30%, transparent 70%, rgb(0 0 0 / 0.55)),
+    color-mix(in srgb, var(--surface, #13151c) 85%, #000);
+  box-shadow:
+    inset 0 0 18px rgb(0 0 0 / 0.7),
+    0 0 18px color-mix(in srgb, var(--named, #e9c063) 35%, transparent);
+}
+
+.count {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+
+  .n {
+    font-family: var(--font-display, inherit);
+    font-size: 2.6em;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--bone, #fff);
+    animation: pulse 480ms ease-out;
+  }
+}
+
+.reels {
+  display: flex;
+  gap: 0.25em;
+}
+.reel {
+  display: inline-block;
+  width: 1.15em;
+  padding: 0.05em 0;
+  border-radius: 8px;
+  text-align: center;
+  font-family: var(--font-display, inherit);
+  font-size: 2.4em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--bone, #fff);
+  background: linear-gradient(180deg, #2a2d36, #0d0e12 45%, #0d0e12 55%, #2a2d36);
+  box-shadow: inset 0 0 6px rgb(0 0 0 / 0.9);
+
+  &.spin {
+    filter: blur(1.2px);
+    animation: roll 110ms linear infinite;
+  }
+  &.thunk {
+    animation: thunk 260ms cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  &.dim {
+    color: color-mix(in srgb, var(--bone, #fff) 30%, transparent);
+  }
+}
+:host(.revealed) .reel:not(.dim) {
+  color: var(--named, #e9c063);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--named, #e9c063) 70%, transparent);
+}
+
+.say {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05em;
+  color: var(--bone, #fff);
+  animation: pop 320ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@keyframes roll {
+  from {
+    transform: translateY(-12%);
+  }
+  to {
+    transform: translateY(12%);
+  }
+}
+@keyframes thunk {
+  from {
+    transform: translateY(-30%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes pulse {
+  from {
+    transform: scale(1.6);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel,
+  .count .n,
+  .say {
+    animation: none !important;
+    filter: none !important;
+  }
+}

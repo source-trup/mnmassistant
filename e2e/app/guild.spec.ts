@@ -276,7 +276,7 @@ test.describe('the guild menu', () => {
     await expect(menu).not.toBeVisible();
     await button.click();
     await expect(menu.locator('.menu-title')).toHaveText('Demo Guild');
-    await expect(menu.locator('.nm')).toHaveText(['Guild Sales', 'Guild Bank', 'Bank Requests', 'Guild Crafters', 'Guild Notes', 'Naughty & Nice']);
+    await expect(menu.locator('.nm')).toHaveText(['Guild Sales', 'Guild Bank', 'Bank Requests', 'Guild Crafters', 'Guild Notes', 'Naughty & Nice', 'Loot Rolls']);
     await expect(guildTool(page, 'Guild Sales')).toHaveAttribute('aria-pressed', 'true');
     await expect(guildTool(page, 'Guild Bank')).toHaveAttribute('aria-pressed', 'false');
     // Under its button, and the tooltip is out of the way.
