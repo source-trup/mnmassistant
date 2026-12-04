@@ -3,15 +3,22 @@
 A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
 The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
 
-| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member |
-| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone |
+| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls | Sign-in links |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick | |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member | |
+| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone | make, replace, switch off |
 
 Starting quick roll-offs is its own permission, `loot.quick`, so another rank can be given it alone: add it to that rank in
 `src/setup.ts` and run `scripts/setup-guild.ts` again. Whoever starts one can close or call off their own. Loot rolls whose time is
 up are closed by a check every minute (`wrangler.jsonc`), or as soon as someone looks.
+
+A **sign-in link** (`src/links.ts`) signs someone in without Discord: `POST /auth/link` with its key gives a session that
+lasts a year (`sessions.link_id` says which link). Only a hash of the key is kept. It's for someone's own Discord account
+(their rank still comes from Discord), or for a name and rank given by a leader (`members.discord_id` is then `link-…`,
+and Discord is never asked about them). Whatever the rank, a link's session never gets the leaders' own permissions
+(`COUNCIL_ONLY`: what `leader` has and `officer` doesn't). Switching a link off, or replacing it, ends its sessions. Finding
+someone by name uses the bot's member search; if Discord doesn't answer, those already known here are still found.
 
 ## Try it on your own computer
 

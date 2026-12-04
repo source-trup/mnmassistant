@@ -1,6 +1,6 @@
 import type { Ctx, Env } from './env.ts';
 import { HttpError, bodyJson, errorJson, forbidden, json, notFound } from './http.ts';
-import { cleanUp, devLogin, exchange, finishLogin, sessionOf, signOut, startLogin } from './auth.ts';
+import { cleanUp, devLogin, exchange, finishLogin, linkLogin, sessionOf, signOut, startLogin } from './auth.ts';
 import { allGuilds, guildById, memberOf, need, type Member } from './members.ts';
 import { addSale, editSale, listSales, removeSale, restoreSale, saleById, saleHistory, undoSale } from './sales.ts';
 import { lookupItems, saveItemDetails } from './bank-items.ts';
@@ -9,6 +9,7 @@ import { activity, seeActivity } from './activity.ts';
 import { backUp } from './backup.ts';
 import { interactions } from './interactions.ts';
 import { addLoot, cancelLoot, chooseLoot, closeLoot, handOutLoot, listLoot, lootById, lootLog, restoreLoot, rollLoot, settleDue, withdrawLoot } from './loot.ts';
+import { capped, changeLink, findPeople, listLinks, makeLink, replaceLink, switchOff } from './links.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
 import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
 import { addPlayer, addPlayerNote, approvePlayer, editPlayer, listPlayers, playerHistory, removePlayer, removePlayerNote } from './players.ts';
@@ -93,6 +94,8 @@ async function route(ctx: Ctx, req: Request, url: URL): Promise<Response> {
       return finishLogin(ctx, url);
     case 'POST /auth/exchange':
       return exchange(ctx, req);
+    case 'POST /auth/link':
+      return linkLogin(ctx, req);
     case 'POST /auth/dev':
       if (!ctx.dev) throw notFound();
       return devLogin(ctx, req);
@@ -105,17 +108,17 @@ async function route(ctx: Ctx, req: Request, url: URL): Promise<Response> {
   if (at === 'GET /api/me') {
     const guilds: Me['guilds'] = [];
     for (const g of await allGuilds(ctx)) {
-      const m = await memberOf(ctx, g, session.discordId, session.name);
+      const m = capped(await memberOf(ctx, g, session.discordId, session.name), session.linkId);
       if (m?.permissions.size) guilds.push({ id: g.id, name: g.name, memberId: m.id, memberName: m.name, permissions: [...m.permissions] });
     }
-    return json({ name: session.name, guilds } satisfies Me);
+    return json({ name: session.name, guilds, viaLink: !!session.linkId } satisfies Me);
   }
 
   const parts = url.pathname.split('/').slice(2); // guilds, <id>, what, …
   if (parts[0] !== 'guilds' || !parts[1] || !parts[2]) throw notFound();
   // A guild that doesn't exist and one you're not in look the same from outside.
   const guild = await guildById(ctx, parts[1]);
-  const me = guild && (await memberOf(ctx, guild, session.discordId, session.name));
+  const me = guild && capped(await memberOf(ctx, guild, session.discordId, session.name), session.linkId);
   if (!me?.permissions.size) throw forbidden("You're not in that guild, or your rank has no access.");
   return guildRoute(ctx, req, url, me, parts.slice(2));
 }
@@ -187,6 +190,15 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
         return json({ ok: true });
       }
     }
+  }
+
+  if (what === 'links') {
+    if (!a && m === 'GET') return json(await listLinks(ctx, me));
+    if (!a && m === 'POST') return json(await makeLink(ctx, me, await bodyJson(req)), 201);
+    if (a === 'people' && !b && m === 'GET') return json(await findPeople(ctx, me, q.get('q')));
+    if (a && !b && m === 'PATCH') return json(await changeLink(ctx, me, a, await bodyJson(req)));
+    if (a && b === 'new' && m === 'POST') return json(await replaceLink(ctx, me, a));
+    if (a && b === 'off' && m === 'POST') return json(await switchOff(ctx, me, a));
   }
 
   if (what === 'pulse' && !a && m === 'GET') return json(await pulse(ctx, me));

@@ -1,0 +1,91 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.5rem;
+
+  &.is-off {
+    opacity: 0.75;
+    border-style: dashed;
+  }
+  .who {
+    flex: 1 1 18rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+}
+.nothing .big {
+  display: block;
+}
+.people {
+  max-height: 20rem;
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  button.on {
+    border-color: var(--spirit);
+    background: var(--spirit-soft);
+  }
+  .tick-mark {
+    font-size: 1.3rem;
+    color: var(--spirit);
+  }
+  > .quiet {
+    padding: 0.4rem 0.2rem;
+  }
+}
+.url {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
+.msg {
+  summary {
+    cursor: pointer;
+    color: var(--spirit);
+  }
+  pre {
+    margin: 0.5rem 0 0;
+    padding: 0.8rem 1rem;
+    border-radius: 10px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    background: var(--input-bg);
+  }
+}
+@container site (max-width: 46rem) {
+  .link .acts {
+    width: 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+}

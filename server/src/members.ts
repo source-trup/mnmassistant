@@ -30,7 +30,7 @@ interface MemberRow {
 export interface DiscordMember {
   roles: string[];
   nick?: string | null;
-  user?: { id: string; username: string; global_name?: string | null };
+  user?: { id: string; username: string; global_name?: string | null; bot?: boolean };
 }
 
 export function displayName(m: DiscordMember, fallback: string): string {
@@ -52,6 +52,8 @@ export async function allGuilds(ctx: Ctx): Promise<Guild[]> {
 /** A person's place in a guild right now, from Discord (or a check in the last few minutes). Null: not in it. */
 export async function memberOf(ctx: Ctx, guild: Guild, discordId: string, fallbackName: string): Promise<Member | null> {
   const row = await memberRow(ctx, guild, discordId);
+  // Someone named on a sign-in link, not on Discord: their rank is the one given them (links.ts).
+  if (discordId.startsWith('link-')) return row && build(ctx, guild, discordId, row);
   const age = row ? ctx.now - row.roles_at : Infinity;
   if (row && (ctx.dev || age < ROLES_FRESH_MS)) return build(ctx, guild, discordId, row);
   if (ctx.dev) return null;

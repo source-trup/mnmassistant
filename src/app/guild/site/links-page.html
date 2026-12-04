@@ -1,0 +1,198 @@
+<header class="page-head">
+  <div class="name">
+    <app-guild-mascot art="links" [size]="52" />
+    <div>
+      <h1>Sign-in Links</h1>
+      <p class="quiet">For members who can't sign in with Discord. Whoever opens one is signed in as that person.</p>
+    </div>
+  </div>
+  <div class="do-it">
+    <button class="main large" (click)="startForm()">＋ Make a sign-in link</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+<div class="tell how">
+  <b>How it works:</b> make a link for them, and send it to them privately (a Discord message, an email or a text). They open it and they're signed in, and stay signed in on that device. If they're ever signed out, they open the same link again.
+  Someone signed in with a link can never do what only the {{ leaders() }} can.
+</div>
+
+@if (!data()) {
+  @if (!error()) {
+    <p class="nothing">Loading…</p>
+  }
+} @else {
+  <section aria-labelledby="links-working">
+    <h2 id="links-working">Working links</h2>
+    <ul class="links">
+      @for (l of working(); track l.id) {
+        <ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: l }" />
+      } @empty {
+        <li class="nothing">
+          <app-guild-mascot class="big" art="links" [size]="110" />
+          Nobody has a sign-in link yet.
+        </li>
+      }
+    </ul>
+  </section>
+
+  @if (off().length) {
+    <section aria-labelledby="links-off">
+      <h2 id="links-off">Switched off</h2>
+      <ul class="links">
+        @for (l of off(); track l.id) {
+          <ng-container [ngTemplateOutlet]="one" [ngTemplateOutletContext]="{ $implicit: l }" />
+        }
+      </ul>
+    </section>
+  }
+}
+
+<ng-template #one let-l>
+  <li class="box link" [class.is-off]="!l.on">
+    <div class="who">
+      <h3>{{ l.name }}</h3>
+      <p>{{ kindText(l) }}</p>
+      <p class="quiet">{{ usedText(l) }} · Made by {{ l.madeBy }}, {{ day(l.madeAt) }}</p>
+    </div>
+    <div class="acts">
+      @if (l.kind === 'typed' && l.on) {
+        <button (click)="startEdit(l)" [attr.aria-label]="'Change ' + l.name + '’s name or rank'">✎ Name or rank</button>
+      }
+      <button [class.main]="!l.on" (click)="renew(l)" [disabled]="busy()" [attr.aria-label]="'New link for ' + l.name">🔗 New link</button>
+      @if (l.on) {
+        <button class="bad" (click)="switchOff(l)" [disabled]="busy()" [attr.aria-label]="'Switch off ' + l.name + '’s link'">Switch off</button>
+      }
+    </div>
+  </li>
+</ng-template>
+
+<!-- ---------- making one ---------- -->
+@if (form(); as f) {
+  <app-site-dialog heading="🔗 Make a sign-in link" (closed)="form.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); make()" aria-label="New sign-in link">
+      <fieldset class="field">
+        <legend>Who is it for?</legend>
+        <div class="options">
+          <label><input type="radio" name="kind" [checked]="f.kind === 'discord'" (change)="setForm('kind', 'discord')" /> Someone in the guild's Discord</label>
+          <label><input type="radio" name="kind" [checked]="f.kind === 'typed'" (change)="setForm('kind', 'typed')" /> Someone who isn't on Discord</label>
+        </div>
+      </fieldset>
+
+      @if (f.kind === 'discord') {
+        <div class="field">
+          <label class="title" for="link-find">Their name in Discord</label>
+          <input id="link-find" type="search" placeholder="Type the start of their name" [value]="f.search" (input)="find($any($event.target).value)" autocomplete="off" />
+          <span class="help">Their rank comes from Discord, and changes when it changes there.</span>
+          @if (f.found; as found) {
+            <ul class="pick-list people" aria-label="People found">
+              @for (p of found; track p.discordId) {
+                <li>
+                  <button type="button" [class.on]="f.picked?.discordId === p.discordId" [attr.aria-pressed]="f.picked?.discordId === p.discordId" (click)="pick(p)">
+                    <span class="grow">
+                      <b>{{ p.name }}</b>
+                      @if (p.username) {
+                        <small class="quiet"> · {{ p.username }}</small>
+                      }
+                    </span>
+                    @if (p.hasLink) {
+                      <span class="state">Has a link</span>
+                    }
+                    @if (f.picked?.discordId === p.discordId) {
+                      <span class="tick-mark" aria-hidden="true">✓</span>
+                    }
+                  </button>
+                </li>
+              } @empty {
+                <li class="quiet">Nobody in the guild's Discord has a name starting with that.</li>
+              }
+            </ul>
+          }
+        </div>
+      } @else {
+        <label class="field">
+          <span class="title">Their name</span>
+          <input placeholder="As the guild knows them" [attr.maxlength]="LIMITS.person" [value]="f.name" (input)="setForm('name', $any($event.target).value)" autocomplete="off" />
+        </label>
+        <fieldset class="field">
+          <legend>Their rank</legend>
+          <div class="options">
+            @for (r of ranks(); track r.id) {
+              <label><input type="radio" name="rank" [checked]="f.roleId === r.id" (change)="setForm('roleId', r.id)" /> {{ r.name }}</label>
+            }
+          </div>
+          <span class="help">You change it here when it changes. A rank that can do what only the {{ leaders() }} can isn't offered.</span>
+        </fieldset>
+      }
+
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="large" (click)="form.set(null)">Never mind</button>
+        <button type="submit" class="main large" [disabled]="busy()">🔗 Make the link</button>
+      </div>
+    </form>
+  </app-site-dialog>
+}
+
+<!-- ---------- one just made ---------- -->
+@if (made(); as m) {
+  <app-site-dialog [heading]="'🔗 ' + m.name + '’s link'" (closed)="made.set(null)">
+    <div class="stack">
+      <p class="tell">
+        Send this to {{ m.name }} privately. It's only shown this once: if it's lost, make them a new one.
+        @if (m.again) {
+          Their old link doesn't work any more.
+        }
+      </p>
+      <label class="field">
+        <span class="title">The link</span>
+        <input class="url" readonly [value]="m.url" (focus)="$any($event.target).select()" />
+      </label>
+      <div class="actions">
+        <button class="large" (click)="copy('link')">{{ m.copied === 'link' ? '✓ Link copied' : 'Copy the link' }}</button>
+        <button class="main large" (click)="copy('message')">{{ m.copied === 'message' ? '✓ Message copied' : 'Copy a message with it' }}</button>
+      </div>
+      <details class="msg">
+        <summary>What the message says</summary>
+        <pre>{{ message(m) }}</pre>
+      </details>
+      <div class="actions">
+        <button class="large" (click)="made.set(null)">Done</button>
+      </div>
+    </div>
+  </app-site-dialog>
+}
+
+<!-- ---------- a name or rank ---------- -->
+@if (editing(); as e) {
+  <app-site-dialog heading="✎ Name or rank" (closed)="editing.set(null)">
+    <form class="stack" (submit)="$event.preventDefault(); saveEdit()" aria-label="Name or rank">
+      <label class="field">
+        <span class="title">Their name</span>
+        <input [attr.maxlength]="LIMITS.person" [value]="e.name" (input)="setEdit('name', $any($event.target).value)" autocomplete="off" />
+      </label>
+      <fieldset class="field">
+        <legend>Their rank</legend>
+        <div class="options">
+          @for (r of ranks(); track r.id) {
+            <label><input type="radio" name="edit-rank" [checked]="e.roleId === r.id" (change)="setEdit('roleId', r.id)" /> {{ r.name }}</label>
+          }
+        </div>
+      </fieldset>
+      @if (formError()) {
+        <p class="problem" role="alert">{{ formError() }}</p>
+      }
+      <div class="actions">
+        <button type="button" class="large" (click)="editing.set(null)">Never mind</button>
+        <button type="submit" class="main large" [disabled]="busy()">Save</button>
+      </div>
+    </form>
+  </app-site-dialog>
+}
+
+<app-site-toast [text]="flash()" />

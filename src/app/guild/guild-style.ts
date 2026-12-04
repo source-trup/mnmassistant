@@ -6,7 +6,7 @@
  */
 
 /** What a picture is for. A guild without one for a panel uses its crest. */
-export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players' | 'loot';
+export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players' | 'loot' | 'links';
 
 /** The base colors (the same ones a theme sets); every other color is worked out from these in styles.scss. */
 export interface GuildColors {
@@ -38,6 +38,8 @@ export interface GuildStyle {
   /** Who approves naughty and nice entries, as it reads in a sentence. */
   reviewers?: string;
   art?: Partial<Record<GuildArt, GuildPicture>> & { crest: GuildPicture };
+  /** The browser tab's icon on the guild's site: a small square PNG (64px is plenty). */
+  icon?: string;
   /** Little reactions for the loot rolls. Each one missing is an emoji instead (REACTION_EMOJI). */
   reactions?: Partial<Record<GuildReaction, GuildPicture>>;
 }
@@ -67,6 +69,7 @@ const DARKNESS: GuildStyle = {
   },
   leaders: 'Council',
   reviewers: 'a Captain or Council member',
+  icon: 'guild/darkness/knight-icon.png',
   art: {
     crest: picture('darkness/knight'),
     sales: picture('darkness/mug'),
@@ -76,6 +79,7 @@ const DARKNESS: GuildStyle = {
     notes: picture('darkness/phone'),
     players: picture('darkness/request'),
     loot: picture('darkness/monkas'),
+    links: picture('darkness/sign_hi'),
   },
   reactions: {
     hype: picture('darkness/react/hype'),

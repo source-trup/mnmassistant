@@ -37,6 +37,8 @@ export const PERMISSIONS = [
   'loot.manage',
   /** Start a quick roll-off of one item (and close or cancel your own). */
   'loot.quick',
+  /** Make sign-in links for members who can't sign in with Discord, and switch them off. */
+  'links.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -52,6 +54,8 @@ export interface Me {
   name: string;
   /** memberName is your name in that guild's Discord server, which is what entries show. */
   guilds: { id: string; name: string; memberId: string; memberName?: string; permissions: Permission[] }[];
+  /** Signed in with a sign-in link rather than Discord. Missing from an older server. */
+  viaLink?: boolean;
 }
 
 export interface Sale {
@@ -193,7 +197,7 @@ export interface ApiError {
 
 // ---------- checking in ----------
 
-export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot';
+export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links';
 
 /** The answer to "anything new?", asked every little while. */
 export interface Pulse {
@@ -483,4 +487,56 @@ export interface LootLogEntry {
   action: string;
   detail: Record<string, unknown>;
   source: string;
+}
+
+// ---------- sign-in links ----------
+
+/** discord: someone's own Discord account, whose rank follows it. typed: a name and rank given by hand. */
+export type SignInLinkKind = 'discord' | 'typed';
+
+export interface SignInRank {
+  /** The Discord role it is. */
+  id: string;
+  name: string;
+}
+
+export interface SignInLink {
+  id: string;
+  memberId: string;
+  name: string;
+  kind: SignInLinkKind;
+  /** The rank given by hand (typed only). */
+  rank: SignInRank | null;
+  /** Whether it works. One switched off works again only as a new link. */
+  on: boolean;
+  madeBy: string;
+  madeAt: number;
+  changedAt: number;
+  /** When someone last signed in with it. */
+  usedAt: number | null;
+  /** How many browsers are signed in with it now. */
+  signedIn: number;
+}
+
+export interface SignInLinks {
+  links: SignInLink[];
+  /** The ranks a link may be given by hand: never one that can do what only the leaders can. */
+  ranks: SignInRank[];
+}
+
+/** Someone in the guild's Discord server, found by name. */
+export interface DiscordPerson {
+  discordId: string;
+  /** Their name in the server. */
+  name: string;
+  /** Their Discord username, when it's known and isn't the same. */
+  username: string | null;
+  /** Whether they have a sign-in link already (making another replaces it). */
+  hasLink: boolean;
+}
+
+/** A link just made: its key is shown this once, and never kept. */
+export interface MadeSignInLink {
+  link: SignInLink;
+  key: string;
 }

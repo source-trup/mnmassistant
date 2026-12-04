@@ -55,6 +55,9 @@
           @case ('loot') {
             <app-loot-page />
           }
+          @case ('links') {
+            <app-links-page />
+          }
         }
       } @else {
         <section class="gate" aria-live="polite">
@@ -79,6 +82,7 @@
             @if (guild.problem()) {
               <p class="problem" role="alert">{{ guild.problem() }}</p>
             }
+            <p class="quiet">Can't sign in with Discord? Ask one of the guild's leaders for a sign-in link of your own.</p>
           }
         </section>
       }
@@ -131,6 +135,7 @@
 }
 
 <app-site-toast [text]="allowed() ? guild.problem() : ''" kind="problem" (closed)="guild.problem.set('')" />
+<app-site-toast [text]="guild.notice()" (closed)="guild.notice.set('')" />
 
 <app-confirm-dialog />
 <app-item-tip-layer />

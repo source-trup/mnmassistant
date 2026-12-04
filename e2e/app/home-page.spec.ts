@@ -25,6 +25,8 @@ test.describe('the site’s front page', () => {
   test('leads everywhere, and says what’s new once', async ({ page }) => {
     const { server, council } = await site(page, 'Member');
     await expect(page.getByRole('heading', { name: 'Welcome, Pretend Member' })).toBeVisible();
+    // The guild's mascot on the browser tab.
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', 'guild/darkness/knight-icon.png');
     await expect(tiles(page).locator('.nm')).toHaveText(['Guild Bank', 'Sales', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls']);
     await expect(news(page)).toContainText('Kael added 10× Silk to the bank');
     await expect(news(page).locator('.new')).toHaveCount(0); // the first time, nothing is
@@ -78,7 +80,7 @@ test.describe('the site’s front page', () => {
     const { server } = await site(page, 'Council');
     server.d1.db.exec("DELETE FROM guild_permissions WHERE role_id = 'role-council' AND permission LIKE 'sales%'");
     await checkIn(page);
-    await expect(tiles(page).locator('.nm')).toHaveText(['Guild Bank', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls']);
+    await expect(tiles(page).locator('.nm')).toHaveText(['Guild Bank', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls', 'Sign-in Links']);
     await page.goto('/?guild=local');
     await page.locator('.guild-btn').click();
     const link = page.locator('#guild-menu').getByRole('link', { name: "Open the guild's site" });

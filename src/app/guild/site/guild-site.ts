@@ -16,6 +16,7 @@ import { HomePage } from './home-page';
 import { NotesPage } from './notes-page';
 import { PlayersPage } from './players-page';
 import { LootPage } from './loot-page';
+import { LinksPage } from './links-page';
 import { SiteClock } from './site-clock';
 import { SiteDialog, SiteToast } from './site-bits';
 import { SITE_PAGES, pageOf } from './site-pages';
@@ -29,7 +30,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage, LinksPage],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -73,6 +74,14 @@ export class GuildSite {
     document.documentElement.classList.add('own-tab-page');
     effect(() => {
       document.title = `${this.page().title} · ${this.guild.current()?.name ?? 'MnM Assistant'}`;
+    });
+    // The guild's own icon on its tab, if it has one; the app keeps its usual one.
+    effect(() => {
+      const icon = this.guild.style()?.icon;
+      const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (!link) return;
+      link.type = icon ? 'image/png' : 'image/svg+xml';
+      link.href = icon ?? 'favicon.svg';
     });
     // Back and Forward.
     const back = () => void this.wentBack();
@@ -124,6 +133,7 @@ export class GuildSite {
 
   protected async signOut(): Promise<void> {
     this.menu.set(false);
-    if (await this.confirm.ask('Sign out?', "You'll need to sign in with Discord again to come back.", 'Sign out', 'primary')) await this.guild.signOut();
+    const back = this.guild.viaLink() ? "You'll need your sign-in link to come back." : "You'll need to sign in with Discord again to come back.";
+    if (await this.confirm.ask('Sign out?', back, 'Sign out', 'primary')) await this.guild.signOut();
   }
 }

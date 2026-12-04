@@ -108,6 +108,15 @@ export class TestServer {
 
   fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    const search = /\/guilds\/(\d+)\/members\/search\?query=([^&]*)/.exec(url);
+    if (search) {
+      const q = decodeURIComponent(search[2]).toLowerCase();
+      const hits = [...this.discord].filter(([id, m]) => m && m !== 'down' && ((m.nick ?? '').toLowerCase().startsWith(q) || `user${id}`.startsWith(q)));
+      return Response.json(hits.map(([id, m]) => ({ ...(m as object), user: { id, username: `user${id}` } })));
+    }
+    if (/\/guilds\/(\d+)\/roles$/.test(url)) {
+      return Response.json(DEMO.roles.map((r, i) => ({ id: r.id, name: r.id.charAt(0).toUpperCase() + r.id.slice(1), position: 10 - i })));
+    }
     const member = /\/guilds\/(\d+)\/members\/([\w-]+)$/.exec(url);
     if (member) {
       this.lookups++;

@@ -64,6 +64,10 @@ export class GuildService {
   readonly signedIn = computed(() => !!this.token());
   readonly me = signal<Me | null>(null);
   readonly problem = signal('');
+  /** Something to tell you that went well (signing in with a link). */
+  readonly notice = signal('');
+  /** Signed in with a sign-in link, not Discord. */
+  readonly viaLink = computed(() => !!this.me()?.viaLink);
   readonly current = computed(() => this.me()?.guilds[0] ?? null);
   /** Stays the same across refreshes, unlike current(). */
   readonly guildId = computed(() => this.current()?.id ?? '');
@@ -100,6 +104,8 @@ export class GuildService {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') void this.pulse();
     });
+    // A sign-in link opened where the site already is: only the part after # changes.
+    window.addEventListener('hashchange', () => void this.fromLink());
     // Signed in or out in another tab.
     window.addEventListener('storage', (e) => {
       if (e.key !== TOKEN_KEY) return;
@@ -172,6 +178,7 @@ export class GuildService {
       notes: this.can('notes.edit'),
       players: this.can('players.add'),
       loot: this.can('loot.roll'),
+      links: this.can('links.manage'),
     });
     this.store.setGuildTimersOn(this.can('timers.use'));
   }
@@ -246,6 +253,7 @@ export class GuildService {
   }
 
   private async start(): Promise<void> {
+    if (await this.fromLink()) return;
     const back = new URLSearchParams(location.hash.slice(1));
     const code = back.get('guild-code');
     const error = back.get('guild-error');
@@ -261,6 +269,23 @@ export class GuildService {
       }
     }
     if (this.token()) await this.refreshMe();
+  }
+
+  /**
+   * Signs in with a sign-in link (made by the guild's leaders for someone who can't sign in with Discord), if that's what
+   * was opened. The key comes off the address straight away, so it isn't shown, bookmarked or shared by mistake.
+   */
+  private async fromLink(): Promise<boolean> {
+    const key = new URLSearchParams(location.hash.slice(1)).get('guild-link');
+    if (!key) return false;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (this.token() && !confirm("This is someone's sign-in link. Sign in with it here, instead of how you're signed in now?")) return false;
+    await this.trySignIn(() => this.request('POST', '/auth/link', { key }));
+    if (this.me()) {
+      this.notice.set(`You're signed in as ${this.myName()}, and will stay signed in here. If you're ever signed out, open the same link again.`);
+      setTimeout(() => this.notice.set(''), 20_000);
+    }
+    return true;
   }
 
   private async trySignIn(get: () => Promise<{ token: string }>): Promise<void> {
@@ -286,7 +311,7 @@ export class GuildService {
     this.unreviewed.set(0);
     this.pulses.set(0);
     clearTimeout(this.nextPulse);
-    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false, loot: false });
+    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false, loot: false, links: false });
     this.loot.set(NO_LOOT);
     this.store.setGuildTimersOn(false);
   }

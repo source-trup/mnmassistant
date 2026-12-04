@@ -26,6 +26,7 @@ import { GuildBankCard } from './guild/guild-bank-card';
 import { GuildCraftersCard } from './guild/guild-crafters-card';
 import { GuildPlayersCard } from './guild/guild-players-card';
 import { GuildLootCard } from './guild/guild-loot-card';
+import { GuildLinksCard } from './guild/guild-links-card';
 import { GuildNotesCard } from './guild/guild-notes-card';
 import { GuildRequestsCard } from './guild/guild-requests-card';
 import { GuildTimerCard } from './guild/guild-timer-card';
@@ -120,7 +121,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildLootCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor, SaveNotices],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildLootCard, GuildLinksCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor, SaveNotices],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -191,6 +192,7 @@ export class App {
       tool('notes', '📜', 'Guild Notes', 'Notes you keep together'),
       { ...tool('players', '⚖️', 'Naughty & Nice', 'Who to avoid, who to group with again, and who not to recruit'), badge: this.guild.unreviewed(), badgeHint: 'to review' },
       { ...tool('loot', '🎲', 'Loot Rolls', 'Roll for what the guild gives away'), ...this.lootBadge() },
+      tool('links', '🔗', 'Sign-in Links', "For members who can't sign in with Discord"),
     ].filter((t) => access[t.kind]);
   });
   /** Yours to pick first; otherwise what's open to roll for. */

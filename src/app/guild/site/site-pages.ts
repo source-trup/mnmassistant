@@ -24,6 +24,7 @@ export const SITE_PAGES: readonly SitePage[] = [
   { kind: 'notes', title: 'Notes', what: 'Rules, raid nights, and anything else worth knowing', icon: '📜', art: 'notes' },
   { kind: 'players', title: 'Naughty & Nice', what: 'Check a player before you group with them', icon: '⚖️', art: 'players' },
   { kind: 'loot', title: 'Loot Rolls', what: 'Roll for what the guild gives away', icon: '🎲', art: 'loot' },
+  { kind: 'links', title: 'Sign-in Links', what: "For members who can't sign in with Discord", icon: '🔗', art: 'links' },
 ];
 
 export const pageOf = (kind: SiteKind): SitePage => SITE_PAGES.find((p) => p.kind === kind || (p.also as readonly SiteKind[] | undefined)?.includes(kind))!;
