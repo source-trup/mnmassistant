@@ -49,9 +49,22 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  padding: 0.15rem 0.7rem 0.15rem 0.2rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
   font-family: var(--font-display);
   font-size: 1.15rem;
+  text-decoration: none;
   color: var(--bone);
+
+  &:hover {
+    background: var(--button-bg);
+    border-color: var(--line);
+  }
+  &.on {
+    border-color: var(--spirit);
+    background: var(--spirit-soft);
+  }
 }
 nav {
   flex: 1;
@@ -230,6 +243,16 @@ main {
   .problem {
     color: var(--done);
   }
+  .join {
+    align-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    margin-top: 0.4rem;
+    padding-top: 1rem;
+    border-top: 2px solid var(--line);
+  }
   button {
     min-height: 2.6rem;
   }
@@ -245,7 +268,7 @@ main {
 }
 
 /* Less room: without the guild's name, then without the pages' pictures, then the pages in a row of their own. */
-@container win (max-width: 102rem) {
+@container win (max-width: 84rem) {
   .who b {
     display: none;
   }

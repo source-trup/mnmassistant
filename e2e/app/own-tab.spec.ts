@@ -67,7 +67,7 @@ test.describe('a guild panel in its own tab', () => {
     await tab.reload();
     await expect(inBank(tab, 'Silk')).toBeVisible();
     // The other pages (without loading the whole thing again), and back to the board.
-    await expect(tab.locator('.bar nav .nm')).toHaveText(['Home', 'Guild Bank', 'Sales', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls']);
+    await expect(tab.locator('.bar nav .nm')).toHaveText(['Guild Bank', 'Sales', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls']);
     await tab.evaluate(() => ((window as any).same = true));
     await tab.locator('.bar nav a', { hasText: 'Notes' }).click();
     await expect(tab).toHaveTitle('Notes · Demo Guild');

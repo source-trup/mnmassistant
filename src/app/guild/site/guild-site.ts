@@ -16,7 +16,8 @@ import { HomePage } from './home-page';
 import { NotesPage } from './notes-page';
 import { PlayersPage } from './players-page';
 import { LootPage } from './loot-page';
-import { LinksPage } from './links-page';
+import { AdminPage } from './admin-page';
+import { ApplyPage } from './apply-page';
 import { SiteClock } from './site-clock';
 import { SiteDialog, SiteToast } from './site-bits';
 import { SITE_PAGES, pageOf } from './site-pages';
@@ -30,7 +31,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage, LinksPage],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage, AdminPage, ApplyPage],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -40,7 +41,7 @@ export class GuildSite {
   protected readonly store = inject(TrackerStore);
   private readonly confirm = inject(ConfirmService);
   private readonly tips = inject(ItemTipService);
-  private readonly news = inject(GuildActivity);
+  protected readonly news = inject(GuildActivity);
   protected readonly pretendRanks = PRETEND_RANKS;
   protected readonly board = tabHref(null, location.search);
   protected readonly win = inject(SiteWindow);
@@ -51,13 +52,17 @@ export class GuildSite {
   protected readonly kind = signal<SiteKind>(OWN_TAB!);
   protected readonly page = computed(() => pageOf(this.kind()));
 
+  /** The guild's name, before signing in too (there's only the one to apply to). */
+  protected readonly guildName = computed(() => this.guild.current()?.name ?? this.guild.openGuilds()?.[0]?.name ?? 'MnM Assistant');
+
   protected readonly allowed = computed(() => this.mayOpen(this.page().kind));
   protected readonly links = computed(() =>
-    SITE_PAGES.filter((p) => this.mayOpen(p.kind)).map((p) => ({
+    // Applying is along the top only for someone not signed in.
+    SITE_PAGES.filter((p) => this.mayOpen(p.kind) && (p.kind !== 'apply' || !this.guild.signedIn())).map((p) => ({
       ...p,
       href: tabHref(p.kind, location.search),
-      badge: p.kind === 'home' ? this.news.fresh() : p.kind === 'bank' ? this.guild.openRequests() : p.kind === 'players' ? this.guild.unreviewed() : p.kind === 'loot' ? this.lootBadge() : 0,
-      badgeHint: p.kind === 'home' ? 'new' : p.kind === 'bank' ? 'waiting for an answer' : p.kind === 'loot' ? (this.guild.loot().choose ? 'waiting for you to pick' : 'open to roll for') : 'to review',
+      badge: p.kind === 'home' ? this.news.fresh() : p.kind === 'bank' ? this.guild.openRequests() : p.kind === 'players' ? this.guild.unreviewed() : p.kind === 'loot' ? this.lootBadge() : p.kind === 'applications' ? this.guild.applications() : 0,
+      badgeHint: p.kind === 'home' ? 'new' : p.kind === 'bank' ? 'waiting for an answer' : p.kind === 'loot' ? (this.guild.loot().choose ? 'waiting for you to pick' : 'open to roll for') : p.kind === 'applications' ? 'waiting' : 'to review',
     })),
   );
 
@@ -67,13 +72,18 @@ export class GuildSite {
     return l.choose || l.open;
   }
 
+  /** Along the top: Home is the guild's name and picture instead. */
+  protected readonly navLinks = computed(() => this.links().filter((l) => l.kind !== 'home'));
+  protected readonly homeHref = location.pathname + tabHref('home', location.search);
+
   /** Everything waiting, for a phone's menu button. */
   protected readonly waiting = computed(() => this.links().reduce((n, l) => n + (l.kind === 'home' ? 0 : l.badge), 0));
 
   constructor() {
     document.documentElement.classList.add('own-tab-page');
+    if (!this.guild.signedIn()) void this.guild.loadOpenGuilds();
     effect(() => {
-      document.title = `${this.page().title} · ${this.guild.current()?.name ?? 'MnM Assistant'}`;
+      document.title = `${this.page().title} · ${this.guildName()}`;
     });
     // The guild's own icon on its tab, if it has one; the app keeps its usual one.
     effect(() => {
@@ -91,6 +101,8 @@ export class GuildSite {
 
   private mayOpen(kind: SiteKind): boolean {
     const access = this.store.guildAccess();
+    if (kind === 'apply') return this.guild.enabled;
+    if (kind === 'applications' || kind === 'links') return access.applications || access.links;
     return kind === 'home' ? Object.values(access).some(Boolean) : access[kind];
   }
 

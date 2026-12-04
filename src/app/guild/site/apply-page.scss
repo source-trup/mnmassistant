@@ -1,0 +1,53 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  max-width: 60rem;
+}
+.apply {
+  gap: 1.5rem;
+}
+/* Name, class, level and age: side by side where there's room. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) minmax(10rem, 1.4fr) minmax(6rem, 0.7fr) minmax(6rem, 0.8fr);
+  gap: 1rem;
+  align-items: end;
+}
+.field small {
+  font-weight: 400;
+}
+.half {
+  max-width: 24rem;
+}
+.actions.start {
+  justify-content: flex-start;
+}
+.thanks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+
+  .stack {
+    flex: 1 1 20rem;
+  }
+}
+/* Out of sight, and out of the way of the keyboard and screen readers. */
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@container site (max-width: 56rem) {
+  .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container site (max-width: 30rem) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

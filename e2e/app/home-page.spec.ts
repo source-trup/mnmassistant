@@ -37,7 +37,7 @@ test.describe('the site’s front page', () => {
     await expect(page).toHaveURL(/\?guild=local&panel=crafters$/);
     await council('POST', 'notes', { requestId: server.rid(), scope: 'all', title: 'Raid night', body: 'x' });
     await checkIn(page);
-    const home = page.locator('.bar nav a', { hasText: 'Home' });
+    const home = page.locator('.bar .who');
     await expect(home.locator('.badge')).toHaveText('1');
     await home.click();
     // Marked while you look, and not the next time.
@@ -61,7 +61,7 @@ test.describe('the site’s front page', () => {
     await expect(waiting(page)).toContainText('A Naughty or Nice entry needs approving.');
     await waiting(page).getByRole('button', { name: 'Look at it' }).click();
     await expect(page.getByRole('button', { name: 'Approve Grabby' })).toBeVisible();
-    await page.locator('.bar nav a', { hasText: 'Home' }).click();
+    await page.locator('.bar .who').click();
     await waiting(page).getByRole('button', { name: 'Answer them' }).click();
     await expect(page).toHaveURL(/panel=requests$/);
     await expect(page.getByRole('button', { name: '✓ Approve' })).toHaveCount(2);
@@ -72,7 +72,7 @@ test.describe('the site’s front page', () => {
     await page.getByRole('button', { name: 'Pretend to be Member' }).click();
     await page.getByRole('button', { name: 'Ask for Silk' }).click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Send the request' }).click();
-    await page.locator('.bar nav a', { hasText: 'Home' }).click();
+    await page.locator('.bar .who').click();
     await expect(waiting(page)).toContainText("You're waiting for an answer about something you asked for.");
   });
 
@@ -80,7 +80,7 @@ test.describe('the site’s front page', () => {
     const { server } = await site(page, 'Council');
     server.d1.db.exec("DELETE FROM guild_permissions WHERE role_id = 'role-council' AND permission LIKE 'sales%'");
     await checkIn(page);
-    await expect(tiles(page).locator('.nm')).toHaveText(['Guild Bank', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls', 'Sign-in Links']);
+    await expect(tiles(page).locator('.nm')).toHaveText(['Guild Bank', 'Crafters', 'Notes', 'Naughty & Nice', 'Loot Rolls', 'Admin']);
     await page.goto('/?guild=local');
     await page.locator('.guild-btn').click();
     const link = page.locator('#guild-menu').getByRole('link', { name: "Open the guild's site" });

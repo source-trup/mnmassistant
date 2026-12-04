@@ -285,7 +285,7 @@ export interface WikiPanel extends GridPos {
   page: string | null;
 }
 
-export type GuildPanelKind = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links';
+export type GuildPanelKind = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links' | 'applications';
 
 /** A timer someone in your guild shares, put on your board. Only its id and place are kept; the rest is the guild server's. */
 export interface GuildTimerPanel extends GridPos {

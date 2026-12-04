@@ -6,7 +6,7 @@
  */
 
 /** What a picture is for. A guild without one for a panel uses its crest. */
-export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players' | 'loot' | 'links';
+export type GuildArt = 'crest' | 'sales' | 'bank' | 'timers' | 'crafting' | 'requests' | 'notes' | 'players' | 'loot' | 'links' | 'applications' | 'apply';
 
 /** The base colors (the same ones a theme sets); every other color is worked out from these in styles.scss. */
 export interface GuildColors {
@@ -80,6 +80,8 @@ const DARKNESS: GuildStyle = {
     players: picture('darkness/request'),
     loot: picture('darkness/monkas'),
     links: picture('darkness/sign_hi'),
+    applications: picture('darkness/raid'),
+    apply: picture('darkness/love'),
   },
   reactions: {
     hype: picture('darkness/react/hype'),

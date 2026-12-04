@@ -285,6 +285,7 @@
         <button (click)="guild.signOut()">Sign out of the guild</button>
       } @else {
         <button (click)="guild.signIn()" title="For guild members: adds the Guild Sales and Guild Bank panels">🤝 Guild sign-in with Discord</button>
+        <a class="menu-link" [href]="applyHref" target="_blank" rel="noopener">💌 Apply to join the guild ↗</a>
         @if (guild.pretend) {
           @for (r of pretendRanks; track r.role) {
             <button (click)="guild.pretendSignIn(r)">🧪 Pretend to be {{ r.name }}</button>
@@ -443,6 +444,7 @@
                 @case ('players') { <app-guild-players-card /> }
                 @case ('loot') { <app-guild-loot-card /> }
                 @case ('links') { <app-guild-links-card /> }
+                @case ('applications') { <app-guild-applications-card /> }
               }
             } @placeholder {
               <div class="panel-loading"></div>

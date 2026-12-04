@@ -39,6 +39,8 @@ export const PERMISSIONS = [
   'loot.quick',
   /** Make sign-in links for members who can't sign in with Discord, and switch them off. */
   'links.manage',
+  /** Read applications to join, and accept or decline them. */
+  'applications.review',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -197,7 +199,7 @@ export interface ApiError {
 
 // ---------- checking in ----------
 
-export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links';
+export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links' | 'applications';
 
 /** The answer to "anything new?", asked every little while. */
 export interface Pulse {
@@ -214,6 +216,8 @@ export interface Pulse {
   unreviewed?: number;
   /** Loot rolls open now, and how many of yours wait for you to pick which item you want. Missing from an older server. */
   loot?: { open: number; choose: number };
+  /** Applications to join that are new or accepted and waiting for an invite (for those who review them). Missing from an older server. */
+  applications?: number;
 }
 
 /** Something someone else in the guild did. */
@@ -539,4 +543,66 @@ export interface DiscordPerson {
 export interface MadeSignInLink {
   link: SignInLink;
   key: string;
+}
+
+// ---------- applications to join ----------
+
+/** The game's classes (the same as classes/class-data.ts, which a test checks). */
+export const GAME_CLASSES = ['Archer', 'Bard', 'Beastmaster', 'Cleric', 'Druid', 'Elementalist', 'Enchanter', 'Fighter', 'Inquisitor', 'Monk', 'Necromancer', 'Paladin', 'Ranger', 'Rogue', 'Shadow Knight', 'Shaman', 'Spellblade', 'Wizard'] as const;
+
+/** When someone usually plays, in the order they're offered. */
+export const PLAY_TIMES = {
+  'weekday-mornings': 'Weekday mornings',
+  'weekday-daytime': 'Weekday daytime',
+  'weekday-nights': 'Weekday late nights',
+  'weekend-daytime': 'Weekend daytime',
+  'weekend-evenings': 'Weekend evenings',
+  varies: 'It varies a lot',
+} as const;
+export type PlayTime = keyof typeof PLAY_TIMES;
+
+export const EXPERIENCE = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert' } as const;
+export type Experience = keyof typeof EXPERIENCE;
+
+export const APPLY_LIMITS = { name: 40, level: 100, age: 120, why: 3000, comments: 3000, discord: 40 } as const;
+
+/** A guild that can be applied to: answered to anyone. */
+export interface PublicGuild {
+  id: string;
+  name: string;
+}
+
+/** What the form sends. `website` is left empty: only bots fill it in. */
+export interface NewApplication {
+  requestId: string;
+  character: string;
+  className: string;
+  level: number;
+  age: number | null;
+  times: PlayTime[];
+  experience: Experience;
+  why: string;
+  comments: string;
+  discord: string;
+  website?: string;
+}
+
+/**
+ * new: not looked at yet. invite: accepted, and still to be invited in the game. joined: accepted, and in the guild.
+ * declined: turned down, or accepted but never joined.
+ */
+export type ApplicationStatus = 'new' | 'invite' | 'joined' | 'declined';
+
+/** What was done to an application, and by whom. */
+export interface ApplicationStep {
+  action: 'accepted' | 'joined' | 'declined' | 'cancelled' | 'reopened';
+  by: string;
+  at: number;
+}
+
+export interface Application extends Omit<NewApplication, 'requestId' | 'website'> {
+  id: string;
+  status: ApplicationStatus;
+  at: number;
+  history: ApplicationStep[];
 }

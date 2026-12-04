@@ -3,7 +3,7 @@ import { TrackerStore } from '../tracker.store';
 import { guildApiUrl } from './guild-config';
 import { OWN_TAB, rememberReturn } from './own-tab';
 import { guildStyleOf, guildVars } from './guild-style';
-import type { ApiError, GuildArea, Me, Permission, Pulse, SharedTimer } from './shared/types';
+import type { ApiError, GuildArea, Me, NewApplication, Permission, PublicGuild, Pulse, SharedTimer } from './shared/types';
 
 const TOKEN_KEY = 'mnm-assistant.guild';
 const NO_LOOT: { readonly open: number; readonly choose: number } = { open: 0, choose: 0 };
@@ -72,7 +72,10 @@ export class GuildService {
   /** Stays the same across refreshes, unlike current(). */
   readonly guildId = computed(() => this.current()?.id ?? '');
   /** The guild's own look for its panels and menu, if it has one, and that look's colors. */
-  readonly style = computed(() => guildStyleOf(this.guildId()));
+  /** The guilds anyone can apply to (loaded by the site for someone not signed in). */
+  readonly openGuilds = signal<PublicGuild[] | null>(null);
+  /** Before you've signed in, the guild you'd apply to looks like itself too. */
+  readonly style = computed(() => guildStyleOf(this.guildId() || (this.openGuilds()?.[0]?.id ?? '')));
   readonly styleVars = computed(() => guildVars(this.style()));
   /** Your name in the guild's Discord server. */
   readonly myName = computed(() => this.current()?.memberName || (this.me()?.name ?? ''));
@@ -86,6 +89,8 @@ export class GuildService {
   readonly openRequests = signal(0);
   /** Naughty and nice entries waiting for review, for those who review them. */
   readonly unreviewed = signal(0);
+  /** Applications to join that are new or waiting for an invite, for those who review them. */
+  readonly applications = signal(0);
   /** Loot rolls open now, and how many wait for you to pick which item you want. */
   readonly loot = signal(NO_LOOT);
   /** What the server's clock says, minus what this computer's does. */
@@ -179,6 +184,7 @@ export class GuildService {
       players: this.can('players.add'),
       loot: this.can('loot.roll'),
       links: this.can('links.manage'),
+      applications: this.can('applications.review'),
     });
     this.store.setGuildTimersOn(this.can('timers.use'));
   }
@@ -237,6 +243,7 @@ export class GuildService {
     if ((Object.keys(p.revs) as GuildArea[]).some((a) => revs[a] !== p.revs[a])) this.revs.set(p.revs);
     this.openRequests.set(p.openRequests);
     this.unreviewed.set(p.unreviewed ?? 0);
+    this.applications.set(p.applications ?? 0);
     const loot = p.loot ?? NO_LOOT;
     if (loot.open !== this.loot().open || loot.choose !== this.loot().choose) this.loot.set(loot);
   }
@@ -309,11 +316,27 @@ export class GuildService {
     this.timers.set([]);
     this.openRequests.set(0);
     this.unreviewed.set(0);
+    this.applications.set(0);
     this.pulses.set(0);
     clearTimeout(this.nextPulse);
-    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false, loot: false, links: false });
+    this.store.setGuildAccess({ sales: false, bank: false, crafters: false, requests: false, notes: false, players: false, loot: false, links: false, applications: false });
     this.loot.set(NO_LOOT);
     this.store.setGuildTimersOn(false);
+  }
+
+  // ---------- applying to join (no sign-in) ----------
+
+  async loadOpenGuilds(): Promise<void> {
+    if (!this.enabled || this.openGuilds()) return;
+    try {
+      this.openGuilds.set(await this.request<PublicGuild[]>('GET', '/public/guilds'));
+    } catch {
+      // The form says so when it's sent.
+    }
+  }
+
+  apply(guildId: string, form: NewApplication): Promise<unknown> {
+    return this.request('POST', `/public/guilds/${encodeURIComponent(guildId)}/apply`, form);
   }
 
   // ---------- requests ----------

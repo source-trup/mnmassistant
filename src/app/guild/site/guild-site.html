@@ -2,12 +2,15 @@
 
 <div class="frame">
   <header class="bar">
-    <span class="who">
+    <a class="who" [href]="homeHref" [class.on]="page().kind === 'home'" [attr.aria-current]="page().kind === 'home' ? 'page' : null" [attr.aria-label]="guildName() + ': home'" title="Home" (click)="follow($event, 'home')">
       <app-guild-mascot [size]="44" />
-      <b>{{ guild.current()?.name ?? 'MnM Assistant' }}</b>
-    </span>
+      <b>{{ guildName() }}</b>
+      @if (news.fresh()) {
+        <span class="badge" [title]="news.fresh() + ' new'">{{ news.fresh() }}</span>
+      }
+    </a>
     <nav aria-label="Pages">
-      @for (l of links(); track l.kind) {
+      @for (l of navLinks(); track l.kind) {
         <a [href]="l.href" [class.on]="l.kind === page().kind" [attr.aria-current]="l.kind === page().kind ? 'page' : null" (click)="follow($event, l.kind)">
           @if (guild.style()) {
             <app-guild-mascot [art]="l.art" [size]="30" />
@@ -55,8 +58,11 @@
           @case ('loot') {
             <app-loot-page />
           }
-          @case ('links') {
-            <app-links-page />
+          @case ('applications') {
+            <app-admin-page [part]="kind() === 'links' ? 'links' : 'applications'" (partChange)="open($event)" />
+          }
+          @case ('apply') {
+            <app-apply-page />
           }
         }
       } @else {
@@ -83,6 +89,10 @@
               <p class="problem" role="alert">{{ guild.problem() }}</p>
             }
             <p class="quiet">Can't sign in with Discord? Ask one of the guild's leaders for a sign-in link of your own.</p>
+            <div class="join">
+              <p>Not in {{ guildName() === 'MnM Assistant' ? 'the guild' : guildName() }} yet?</p>
+              <button class="big" (click)="open('apply')">💌 Apply to join</button>
+            </div>
           }
         </section>
       }

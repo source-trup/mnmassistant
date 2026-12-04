@@ -28,10 +28,11 @@ const dialog = (page: Page) => page.getByRole('dialog');
 
 test.describe('sign-in links', () => {
   test('only the leaders have the page', async ({ page }) => {
-    await site(page, 'Captain', 'home');
-    await expect(page.locator('.bar nav a')).not.toContainText(['Sign-in Links']);
-    await page.goto('/?guild=local&panel=links');
-    await expect(page.locator('.gate')).toContainText("Your Discord rank doesn't have access to this page");
+    await site(page, 'Captain', 'links');
+    // A Captain's Admin is applications only.
+    await expect(page.getByRole('heading', { name: 'Applications', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: '🔗 Sign-in Links' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Sign-in Links' })).toHaveCount(0);
   });
 
   test("for someone in Discord: found by name, and opening the link signs them in, where they stay", async ({ page, browser }) => {
@@ -59,7 +60,7 @@ test.describe('sign-in links', () => {
     await expect(theirs.locator('.toast:popover-open')).toContainText("You're signed in as Vet, and will stay signed in here");
     // The key is off the address straight away.
     expect(theirs.url()).not.toContain('guild-link');
-    await expect(theirs.locator('.bar nav a')).not.toContainText(['Sign-in Links']);
+    await expect(theirs.locator('.bar nav a')).not.toContainText(['Admin']);
     await theirs.reload();
     await expect(theirs.getByRole('heading', { name: 'Welcome, Vet' })).toBeVisible();
 

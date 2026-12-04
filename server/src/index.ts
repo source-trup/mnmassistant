@@ -9,6 +9,7 @@ import { activity, seeActivity } from './activity.ts';
 import { backUp } from './backup.ts';
 import { interactions } from './interactions.ts';
 import { addLoot, cancelLoot, chooseLoot, closeLoot, handOutLoot, listLoot, lootById, lootLog, restoreLoot, rollLoot, settleDue, withdrawLoot } from './loot.ts';
+import { apply, decide, forgetSenders, listApplications, publicGuilds } from './applications.ts';
 import { capped, changeLink, findPeople, listLinks, makeLink, replaceLink, switchOff } from './links.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
 import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
@@ -33,9 +34,9 @@ const DAILY_CRON = '17 9 * * *';
 
 /** Forgets old sign-ins, and makes the day's copy. One going wrong doesn't stop the other, and shows as failed in Cloudflare. */
 export async function daily(ctx: Ctx): Promise<void> {
-  const [cleaned, copy] = await Promise.allSettled([cleanUp(ctx), backUp(ctx)]);
+  const [cleaned, copy, forgot] = await Promise.allSettled([cleanUp(ctx), backUp(ctx), forgetSenders(ctx)]);
   if (copy.status === 'fulfilled') console.log(`Backed up ${copy.value.rows} rows (${copy.value.bytes} bytes) to ${copy.value.key}`);
-  for (const d of [copy, cleaned]) if (d.status === 'rejected') throw d.reason;
+  for (const d of [copy, cleaned, forgot]) if (d.status === 'rejected') throw d.reason;
 }
 
 function context(env: Env, dev: boolean, now = Date.now(), fetcher: typeof fetch = (...a) => fetch(...a), defer: Ctx['defer'] = () => {}): Ctx {
@@ -99,6 +100,13 @@ async function route(ctx: Ctx, req: Request, url: URL): Promise<Response> {
     case 'POST /auth/dev':
       if (!ctx.dev) throw notFound();
       return devLogin(ctx, req);
+  }
+  // Applying to join: for anyone, signed in or not.
+  if (at === 'GET /public/guilds') return json(await publicGuilds(ctx));
+  const applyTo = /^\/public\/guilds\/([\w-]{1,40})\/apply$/.exec(url.pathname);
+  if (applyTo && req.method === 'POST') {
+    await apply(ctx, req, applyTo[1], await bodyJson(req));
+    return json({ ok: true }, 201);
   }
   if (!url.pathname.startsWith('/api/')) throw notFound();
 
@@ -189,6 +197,14 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
         await cancelLoot(ctx, me, a);
         return json({ ok: true });
       }
+    }
+  }
+
+  if (what === 'applications') {
+    if (!a && m === 'GET') return json(await listApplications(ctx, me));
+    if (a && b === 'status' && m === 'POST') {
+      await decide(ctx, me, a, await bodyJson(req));
+      return json({ ok: true });
     }
   }
 

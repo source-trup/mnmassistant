@@ -1,0 +1,109 @@
+<header class="page-head">
+  <div class="name">
+    <app-guild-mascot art="applications" [size]="52" />
+    <div>
+      <h1>Applications</h1>
+      <p class="quiet">Who'd like to join, and your answer. Anyone can apply from the sign-in page.</p>
+    </div>
+  </div>
+  <div class="tabs" role="group" aria-label="Which applications">
+    <button [class.on]="tab() === 'new'" [attr.aria-pressed]="tab() === 'new'" (click)="tab.set('new')">
+      New
+      @if (fresh().length) {
+        <span class="count">{{ fresh().length }}</span>
+      }
+    </button>
+    <button [class.on]="tab() === 'invite'" [attr.aria-pressed]="tab() === 'invite'" (click)="tab.set('invite')">
+      To invite
+      @if (toInvite().length) {
+        <span class="count">{{ toInvite().length }}</span>
+      }
+    </button>
+    <button [class.on]="tab() === 'done'" [attr.aria-pressed]="tab() === 'done'" (click)="tab.set('done')">Done</button>
+  </div>
+</header>
+
+@if (error()) {
+  <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
+}
+
+@if (tab() === 'invite' && toInvite().length) {
+  <p class="tell wait">Accepted, and still to be invited in the game. Once they're in, mark them as joined.</p>
+}
+
+<ul class="apps">
+  @for (a of shown(); track a.id) {
+    <li class="box app" [attr.aria-label]="a.character">
+      <div class="top">
+        <div>
+          <h2>{{ a.character }}</h2>
+          <p class="who">{{ whoText(a) }}</p>
+        </div>
+        <span class="state" [attr.data-kind]="statusKind(a)">{{ statusText(a) }}</span>
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>Plays</dt>
+          <dd>{{ timesText(a) }}</dd>
+        </div>
+        <div>
+          <dt>Experience</dt>
+          <dd>{{ experienceText(a) }}</dd>
+        </div>
+        @if (a.age !== null) {
+          <div>
+            <dt>Age</dt>
+            <dd>{{ a.age }}</dd>
+          </div>
+        }
+        <div>
+          <dt>Discord</dt>
+          <dd>{{ a.discord || '(not given)' }}</dd>
+        </div>
+        <div>
+          <dt>Sent</dt>
+          <dd>{{ when(a.at) }}</dd>
+        </div>
+      </dl>
+      <div class="said">
+        <h3>Why they want to join</h3>
+        <p class="words">{{ a.why }}</p>
+      </div>
+      @if (a.comments) {
+        <div class="said">
+          <h3>Anything else</h3>
+          <p class="words">{{ a.comments }}</p>
+        </div>
+      }
+      @if (a.history.length) {
+        <p class="quiet small">{{ historyText(a) }}</p>
+      }
+      <div class="actions start">
+        @for (m of moves(a); track m.to) {
+          <button [class]="m.tone + (m.tone === 'plain' ? '' : ' large')" (click)="move(a, m)" [disabled]="busy()">{{ m.label }}</button>
+        }
+      </div>
+    </li>
+  } @empty {
+    <li class="nothing">
+      @if (!list()) {
+        {{ error() ? '' : 'Loading…' }}
+      } @else {
+        <app-guild-mascot art="applications" [size]="110" />
+        @switch (tab()) {
+          @case ('new') {
+            No new applications.
+          }
+          @case ('invite') {
+            Nobody is waiting for an invite.
+          }
+          @default {
+            Nothing decided yet.
+          }
+        }
+      }
+    </li>
+  }
+</ul>
+
+<app-site-toast [text]="flash()" />

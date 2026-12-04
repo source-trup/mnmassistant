@@ -3,15 +3,19 @@
 A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
 The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
 
-| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls | Sign-in links |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick | |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member | |
-| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone | make, replace, switch off |
+| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls | Applications | Sign-in links |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick | | |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member | read, accept, decline | |
+| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone | as officer | make, replace, switch off |
 
 Starting quick roll-offs is its own permission, `loot.quick`, so another rank can be given it alone: add it to that rank in
 `src/setup.ts` and run `scripts/setup-guild.ts` again. Whoever starts one can close or call off their own. Loot rolls whose time is
 up are closed by a check every minute (`wrangler.jsonc`), or as soon as someone looks.
+
+**Applications to join** (`src/applications.ts`) come from anyone: `GET /public/guilds` and `POST /public/guilds/<id>/apply`,
+no sign-in. A hidden box catches bots (they're told it went), one place (a hash of its address, forgotten after two days)
+can send 3 a day, and a guild gets at most 30 a day.
 
 A **sign-in link** (`src/links.ts`) signs someone in without Discord: `POST /auth/link` with its key gives a session that
 lasts a year (`sessions.link_id` says which link). Only a hash of the key is kept. It's for someone's own Discord account
@@ -128,6 +132,7 @@ post there. Add it in Cloudflare, with the guild's id in capitals (dashes become
 npx wrangler secret put WEBHOOK_REQUESTS_DARKNESS
 npx wrangler secret put WEBHOOK_FEED_DARKNESS
 npx wrangler secret put WEBHOOK_LOOT_DARKNESS
+npx wrangler secret put WEBHOOK_APPLICATIONS_DARKNESS
 ```
 
 - **`WEBHOOK_REQUESTS_…`**: each new bank request, mentioning the roles that answer them. For the mention to notify people,
@@ -135,6 +140,8 @@ npx wrangler secret put WEBHOOK_LOOT_DARKNESS
 - **`WEBHOOK_FEED_…`**: what goes in and out of the bank, and answers to requests.
 - **`WEBHOOK_LOOT_…`**: loot rolls starting (when asked to), and their winners, mentioning them by name so they're notified.
   Without one, these go to the feed's channel.
+- **`WEBHOOK_APPLICATIONS_…`**: each new application to join (only the character's name, level and class), mentioning the
+  roles that review them. Without one, these go to the requests' channel.
 
 Both can be the same address, to have everything in one channel. Adding them in Cloudflare's dashboard (as secrets) works too.
 Without one, that alert is simply off. Posts mention nobody but those roles (and loot winners), whatever anyone types.

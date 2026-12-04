@@ -1,0 +1,97 @@
+<header class="page-head">
+  <div class="name">
+    <app-guild-mascot art="apply" [size]="52" />
+    <div>
+      <h1>Apply to join {{ guildName() }}</h1>
+      <p class="quiet">Tell us a little about yourself. Our Council and Captains read every application.</p>
+    </div>
+  </div>
+</header>
+
+@if (sent()) {
+  <section class="thanks box" aria-live="polite">
+    <app-guild-mascot art="apply" [size]="120" />
+    <div class="stack">
+      <h2>Thank you, {{ sent() }}!</h2>
+      <p>Your application to {{ guildName() }} is in. Our Council and Captains have been told, and one of them will be in touch, in the game or on Discord.</p>
+      <div class="actions start">
+        <button class="large" (click)="again()">Apply with another character</button>
+      </div>
+    </div>
+  </section>
+} @else {
+  @if (guild.me()) {
+    <p class="tell wait">You're signed in as a member of {{ guildName() }}. This is the form people send when they'd like to join.</p>
+  }
+
+  <form class="stack apply" (submit)="$event.preventDefault(); send()" aria-label="Application to join">
+    <div class="pair">
+      <label class="field">
+        <span class="title">Your main character's name</span>
+        <input [attr.maxlength]="LIMITS.name" [value]="form().character" (input)="set('character', $any($event.target).value)" autocomplete="off" />
+      </label>
+      <label class="field">
+        <span class="title">Their class</span>
+        <select [value]="form().className" (change)="set('className', $any($event.target).value)">
+          <option value="" disabled [selected]="!form().className">Pick a class…</option>
+          @for (c of CLASSES; track c) {
+            <option [value]="c" [selected]="form().className === c">{{ c }}</option>
+          }
+        </select>
+      </label>
+      <label class="field short">
+        <span class="title">Their level</span>
+        <input inputmode="numeric" maxlength="3" [value]="form().level" (input)="set('level', $any($event.target).value)" autocomplete="off" />
+      </label>
+      <label class="field short">
+        <span class="title">Your age <small class="quiet">(optional)</small></span>
+        <input inputmode="numeric" maxlength="3" [value]="form().age" (input)="set('age', $any($event.target).value)" autocomplete="off" />
+      </label>
+    </div>
+
+    <fieldset class="field">
+      <legend>When do you usually play? <small class="quiet">Pick as many as you like.</small></legend>
+      <div class="options">
+        @for (t of TIMES; track t[0]) {
+          <label><input type="checkbox" [checked]="form().times.includes(t[0])" (change)="toggleTime(t[0])" /> {{ t[1] }}</label>
+        }
+      </div>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>How much experience do you have?</legend>
+      <p class="tell">We're not looking for the best players. This only tells us where you're starting from, so we can help where it's needed.</p>
+      <div class="options">
+        @for (x of LEVELS; track x[0]) {
+          <label><input type="radio" name="experience" [checked]="form().experience === x[0]" (change)="set('experience', x[0])" /> {{ x[1] }}</label>
+        }
+      </div>
+    </fieldset>
+
+    <label class="field">
+      <span class="title">Why do you want to join {{ guildName() }}?</span>
+      <textarea rows="7" [attr.maxlength]="LIMITS.why" [value]="form().why" (input)="set('why', $any($event.target).value)"></textarea>
+    </label>
+
+    <label class="field">
+      <span class="title">Your Discord name <small class="quiet">(optional)</small></span>
+      <input class="half" [attr.maxlength]="LIMITS.discord" [value]="form().discord" (input)="set('discord', $any($event.target).value)" autocomplete="off" />
+      <span class="help">We only ask so it's easier to get in touch with you. You don't need Discord to apply.</span>
+    </label>
+
+    <label class="field">
+      <span class="title">Anything else you'd like to tell us? <small class="quiet">(optional)</small></span>
+      <textarea rows="4" [attr.maxlength]="LIMITS.comments" [value]="form().comments" (input)="set('comments', $any($event.target).value)"></textarea>
+    </label>
+
+    <!-- Only bots fill this in: people never see it. -->
+    <label class="trap" aria-hidden="true">Website <input tabindex="-1" autocomplete="off" [value]="form().website" (input)="set('website', $any($event.target).value)" /></label>
+
+    @if (problem()) {
+      <p class="problem" role="alert">{{ problem() }}</p>
+    }
+    <div class="actions start">
+      <button type="submit" class="main large" [disabled]="busy()">💌 Send my application</button>
+    </div>
+  </form>
+}

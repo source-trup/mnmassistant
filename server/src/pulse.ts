@@ -1,6 +1,7 @@
 import type { GuildArea, Pulse } from '../../src/app/guild/shared/types.ts';
 import type { Ctx } from './env.ts';
 import type { Member } from './members.ts';
+import { countApplications } from './applications.ts';
 import { lootPulse } from './loot.ts';
 import { countUnreviewed } from './players.ts';
 import { countOpen } from './requests.ts';
@@ -18,5 +19,6 @@ export async function pulse(ctx: Ctx, me: Member): Promise<Pulse> {
     openRequests: await countOpen(ctx, me),
     unreviewed: await countUnreviewed(ctx, me),
     loot: await lootPulse(ctx, me),
+    applications: await countApplications(ctx, me),
   };
 }

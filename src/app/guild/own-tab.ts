@@ -6,7 +6,7 @@ import type { GuildPanelKind } from '../models';
  */
 
 /** What the site can be opened on: a page for each panel, and its own front page. */
-export type SiteKind = GuildPanelKind | 'home';
+export type SiteKind = GuildPanelKind | 'home' | 'apply';
 
 export const OWN_TAB_TITLE: Record<SiteKind, string> = {
   home: 'Home',
@@ -18,6 +18,8 @@ export const OWN_TAB_TITLE: Record<SiteKind, string> = {
   players: 'Naughty & Nice',
   loot: 'Loot Rolls',
   links: 'Sign-in Links',
+  applications: 'Applications',
+  apply: 'Apply to Join',
 };
 
 /** Where to come back to after signing in with Discord, which always returns to the app's plain address. */

@@ -1,0 +1,64 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.apps {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 64rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .who {
+    font-size: 1.05rem;
+    color: var(--muted);
+  }
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 2rem;
+  margin: 0;
+
+  dt {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.words {
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  background: var(--input-bg);
+}
+.small {
+  font-size: 0.9rem;
+}
+.actions.start {
+  justify-content: flex-start;
+}

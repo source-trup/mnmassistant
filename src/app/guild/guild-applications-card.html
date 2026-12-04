@@ -1,0 +1,67 @@
+<div class="card">
+  <div class="head drag-handle" title="Drag to move">
+    <span class="grip">⠿</span>
+    <app-guild-mascot art="applications" [size]="26" />
+    <span class="name">@if (!guild.style()) {📝 }Applications</span>
+    <button class="icon" (click)="load()" title="Refresh">↻</button>
+    <app-guild-head-buttons kind="applications" />
+  </div>
+
+  @if (error()) {
+    <p class="problem" role="alert">{{ error() }}</p>
+  }
+
+  <div class="filters">
+    <div class="seg" role="group" aria-label="Which applications">
+      <button [class.on]="tab() === 'new'" [attr.aria-pressed]="tab() === 'new'" (click)="tab.set('new')">New{{ fresh().length ? ' (' + fresh().length + ')' : '' }}</button>
+      <button [class.on]="tab() === 'invite'" [attr.aria-pressed]="tab() === 'invite'" (click)="tab.set('invite')">To invite{{ toInvite().length ? ' (' + toInvite().length + ')' : '' }}</button>
+      <button [class.on]="tab() === 'done'" [attr.aria-pressed]="tab() === 'done'" (click)="tab.set('done')">Done</button>
+    </div>
+  </div>
+
+  <ul class="rows">
+    @for (a of shown(); track a.id) {
+      <li class="row">
+        <details [open]="openId() === a.id" (toggle)="toggled(a.id, $any($event.target).open)">
+          <summary class="main">
+            <span class="what">{{ a.character }} <small class="hint">· {{ whoText(a) }}</small></span>
+            <span class="tag" [attr.data-kind]="statusKind(a)">{{ statusText(a) }}</span>
+          </summary>
+          <div class="detail">
+            <p><b>Plays:</b> {{ timesText(a) }}</p>
+            <p><b>Experience:</b> {{ experienceText(a) }}@if (a.age !== null) { · <b>Age:</b> {{ a.age }}}</p>
+            <p><b>Discord:</b> {{ a.discord || '(not given)' }} · <b>Sent:</b> {{ when(a.at) }}</p>
+            <p><b>Why they want to join:</b></p>
+            <p class="words">{{ a.why }}</p>
+            @if (a.comments) {
+              <p><b>Anything else:</b></p>
+              <p class="words">{{ a.comments }}</p>
+            }
+            @if (a.history.length) {
+              <p class="hint">{{ historyText(a) }}</p>
+            }
+            <div class="line">
+              @for (m of moves(a); track m.to) {
+                <button [class.primary]="m.tone === 'good'" (click)="move(a, m)" [disabled]="busy()">{{ m.label }}</button>
+              }
+            </div>
+          </div>
+        </details>
+      </li>
+    } @empty {
+      <li class="empty">
+        @if (!list()) {
+          {{ error() ? '' : 'Loading…' }}
+        } @else {
+          <app-guild-mascot class="big" art="applications" [size]="96" />
+          {{ tab() === 'new' ? 'No new applications.' : tab() === 'invite' ? 'Nobody is waiting for an invite.' : 'Nothing decided yet.' }}
+        }
+      </li>
+    }
+  </ul>
+  <app-guild-mascot class="corner" art="applications" [size]="72" />
+  <div class="foot">
+    <span>{{ fresh().length }} new · {{ toInvite().length }} to invite</span>
+    <span class="flash" aria-live="polite">{{ flash() }}</span>
+  </div>
+</div>

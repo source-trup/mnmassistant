@@ -8,10 +8,11 @@ import { esc } from './item-cards.ts';
  *   requests   a new bank request, mentioning the ranks that decide them
  *   feed       what went in and out of the bank, and what was decided
  *   loot       loot rolls starting and their winners, mentioning them (the feed's, until the guild has one of its own)
+ *   applications  a new application to join, mentioning the ranks that review them (the requests', until it has one)
  */
-export type Channel = 'requests' | 'feed' | 'loot';
+export type Channel = 'requests' | 'feed' | 'loot' | 'applications';
 
-const FALLBACK: Partial<Record<Channel, Channel>> = { loot: 'feed' };
+const FALLBACK: Partial<Record<Channel, Channel>> = { loot: 'feed', applications: 'requests' };
 
 /** Where posts may go: Discord's webhooks, and nowhere else. */
 const WEBHOOK = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d{5,25}\/[\w-]{20,100}$/;

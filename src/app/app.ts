@@ -27,6 +27,7 @@ import { GuildCraftersCard } from './guild/guild-crafters-card';
 import { GuildPlayersCard } from './guild/guild-players-card';
 import { GuildLootCard } from './guild/guild-loot-card';
 import { GuildLinksCard } from './guild/guild-links-card';
+import { GuildApplicationsCard } from './guild/guild-applications-card';
 import { GuildNotesCard } from './guild/guild-notes-card';
 import { GuildRequestsCard } from './guild/guild-requests-card';
 import { GuildTimerCard } from './guild/guild-timer-card';
@@ -121,7 +122,7 @@ function playerCount(n: number): string {
 
 @Component({
   selector: 'app-root',
-  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildLootCard, GuildLinksCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor, SaveNotices],
+  imports: [TimerCard, SessionCard, CounterCard, CampCard, BuffCard, NoteCard, PlayerListCard, LevelRangeCard, SpellsCard, LevelingCard, MapCard, ClassesCard, PricesCard, WikiCard, WishlistCard, GearCard, GuildSalesCard, GuildBankCard, GuildCraftersCard, GuildRequestsCard, GuildNotesCard, GuildPlayersCard, GuildLootCard, GuildLinksCard, GuildApplicationsCard, GuildTimerCard, GuildMascot, QuickGuide, FitHeader, HeaderClock, PopoutHost, LootPrompt, ConfirmDialog, Backdrop, DalgrimmMark, ItemTipLayer, ItemEditor, SaveNotices],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -133,6 +134,7 @@ export class App {
   protected readonly guild = inject(GuildService);
   /** The guild's own site. */
   protected readonly guildSite = tabHref('home', location.search);
+  protected readonly applyHref = tabHref('apply', location.search);
   protected readonly guildTimers = inject(GuildTimers);
   protected readonly news = inject(GuildActivity);
   protected readonly pretendRanks = PRETEND_RANKS;
@@ -192,6 +194,7 @@ export class App {
       tool('notes', '📜', 'Guild Notes', 'Notes you keep together'),
       { ...tool('players', '⚖️', 'Naughty & Nice', 'Who to avoid, who to group with again, and who not to recruit'), badge: this.guild.unreviewed(), badgeHint: 'to review' },
       { ...tool('loot', '🎲', 'Loot Rolls', 'Roll for what the guild gives away'), ...this.lootBadge() },
+      { ...tool('applications', '📝', 'Applications', 'Who wants to join, and your answer'), badge: this.guild.applications(), badgeHint: 'waiting' },
       tool('links', '🔗', 'Sign-in Links', "For members who can't sign in with Discord"),
     ].filter((t) => access[t.kind]);
   });

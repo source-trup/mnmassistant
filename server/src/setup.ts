@@ -19,7 +19,7 @@ const MEMBER: readonly Permission[] = ['sales.view', 'sales.add', 'bank.view', '
  */
 export const RANKS: Record<Rank, readonly Permission[]> = {
   member: MEMBER,
-  officer: [...MEMBER, 'sales.edit', 'bank.edit', 'timers.manage', 'crafters.manage', 'requests.manage', 'notes.manage', 'players.manage'],
+  officer: [...MEMBER, 'sales.edit', 'bank.edit', 'timers.manage', 'crafters.manage', 'requests.manage', 'notes.manage', 'players.manage', 'applications.review'],
   leader: PERMISSIONS,
 };
 

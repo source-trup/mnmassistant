@@ -211,6 +211,15 @@ h1 {
     border-top: 1px solid var(--border);
     margin: 4px 0;
   }
+  .menu-link {
+    padding: 5px 10px;
+    border-radius: 6px;
+    text-decoration: none;
+    color: var(--spirit);
+    &:hover {
+      background: var(--spirit-soft);
+    }
+  }
 }
 
 /* The ＋ Add dropdown: rows with an icon, a name and a one-line hint. */
