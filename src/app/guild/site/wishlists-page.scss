@@ -1,7 +1,11 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 1rem;
+}
+a {
+  color: var(--spirit);
+  text-underline-offset: 3px;
 }
 
 /* ---------- finding ---------- */
@@ -36,126 +40,276 @@
   }
 }
 
-/* ---------- the lists ---------- */
-.groups {
+/* ---------- the lists: one row per item, full width ---------- */
+.group {
   display: flex;
   flex-direction: column;
-  gap: 1.6rem;
-}
-.group h2 {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.8rem;
-  margin-bottom: 0.6rem;
-  overflow-wrap: anywhere;
+  gap: 0.6rem;
 
-  .n {
-    font-family: inherit;
-    font-size: 0.95rem;
-    font-weight: 500;
+  h2 {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    overflow-wrap: anywhere;
+
+    .n {
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
   }
 }
-.wishes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
-  gap: 0.9rem;
-  align-items: start;
-}
-.wish {
+.list {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  padding: 0.85rem 1rem;
+  gap: 0.6rem;
+}
+.wish {
   border: 2px solid var(--line);
   border-radius: 14px;
   background: var(--panel);
+  transition: border-color 0.15s;
 
+  &:hover {
+    border-color: color-mix(in srgb, var(--spirit) 45%, var(--line));
+  }
+  &.open {
+    border-color: var(--spirit);
+  }
   &.got {
-    border-style: dashed;
-
     .nm {
       text-decoration: line-through;
       text-decoration-thickness: 2px;
       color: var(--muted);
     }
+    app-item-icon {
+      opacity: 0.6;
+    }
   }
 }
-.top {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  min-width: 0;
 
-  .txt {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+/* What a closed item shows: the item, where it drops, and what people think. */
+.sum {
+  display: grid;
+  /* The same shares on every row, so the columns line up down the list. */
+  grid-template-columns: auto minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-areas: 'icon what where social';
+  align-items: center;
+  gap: 0.5rem 1.3rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+
+  app-item-icon {
+    grid-area: icon;
   }
+}
+.what {
+  grid-area: what;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+
   .nm {
     align-self: flex-start;
-    font-size: 1.12rem;
+    font-size: 1.15rem;
     font-weight: 700;
     color: var(--bone);
     overflow-wrap: anywhere;
   }
-  b {
-    color: var(--bone);
+  .meta {
+    font-size: 0.92rem;
+    color: var(--muted);
+
+    b {
+      color: var(--text);
+    }
   }
+}
+.note-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-style: italic;
+  color: var(--muted);
 }
 .where {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  grid-area: where;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
 
-  &.unknown {
-    font-weight: 400;
-    font-style: italic;
+  .zone {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+
+    &.unknown {
+      font-weight: 400;
+      font-style: italic;
+      color: var(--muted);
+    }
+  }
+  .mob {
+    font-size: 0.9rem;
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
 }
-.note {
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.line {
+.social {
+  grid-area: social;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: flex-end;
   gap: 0.4rem;
-
-  .reacts {
-    flex: 1 1 10rem;
-  }
+  cursor: default;
 }
 .talk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   min-height: 2.4rem;
-  padding-inline: 0.7rem;
-  border-color: transparent;
-  background: none;
+  padding-inline: 0.9rem;
+  white-space: nowrap;
   color: var(--spirit);
+  background: none;
+
+  .talk-n {
+    font-weight: 800;
+    color: var(--text);
+  }
 }
-/* What the owner can do. */
+
+/* An open item: everything about it on the left, the talk on the right. */
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1.2rem 1.6rem;
+  padding: 1rem 1rem 1.1rem;
+  border-top: 1px solid var(--line);
+  cursor: auto;
+}
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
+}
+.note {
+  font-size: 1.05rem;
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+
+  dt {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.9rem;
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+
+    a {
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+  }
+}
 .own {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--line);
+  margin-top: auto;
 
   button {
-    flex: 1 1 auto;
-    min-height: 2.5rem;
-    padding-inline: 0.7rem;
+    min-height: 2.6rem;
+    padding-inline: 1rem;
   }
+}
+
+/* ---------- comments ---------- */
+.comments {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  min-width: 0;
+  padding-left: 1.6rem;
+  border-left: 1px solid var(--line);
+
+  > .plain {
+    align-self: flex-start;
+  }
+}
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.8rem 0.6rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+
+  .who {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 0.6rem;
+
+    b {
+      color: var(--bone);
+    }
+    .quiet {
+      font-size: 0.88rem;
+    }
+  }
+  .drop {
+    align-self: center;
+    margin-left: auto;
+    min-height: 2rem;
+    padding: 0 0.6rem;
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
+
+    &:hover {
+      color: var(--text);
+      border-color: color-mix(in srgb, var(--done) 60%, transparent);
+    }
+  }
+  .body {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}
+.say {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
 }
 
 /* ---------- reactions ---------- */
 .reacts {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 .chip {
   display: inline-flex;
@@ -171,7 +325,8 @@
     border-color: var(--spirit);
     background: var(--spirit-soft);
   }
-  &.add {
+  &.add,
+  &.more-r {
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--muted);
@@ -179,6 +334,10 @@
   .n {
     font-weight: 700;
   }
+}
+.reacts.small .chip {
+  min-height: 2.1rem;
+  padding: 0 0.5rem;
 }
 .emoji {
   font-size: 1.25rem;
@@ -189,59 +348,179 @@
     font-weight: 800;
   }
 }
+/* The picker floats over what's below, from the start of its row, so opening it moves nothing. */
+.pick-at {
+  display: inline-flex;
+}
 .picker {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, auto);
   gap: 0.35rem;
   padding: 0.5rem;
   border: 2px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
 
   .chip {
-    min-width: 2.8rem;
+    min-width: 2.9rem;
+    min-height: 2.6rem;
     justify-content: center;
   }
 }
 
-/* ---------- comments ---------- */
-.comments {
+/* ---------- where to farm ---------- */
+.spots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(25rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spot {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-}
-.said {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.4rem 1rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid var(--line);
+  gap: 0.6rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
 
-  .txt {
-    flex: 1 1 12rem;
+  &.best {
+    border-color: var(--named);
+    background: color-mix(in srgb, var(--named) 7%, var(--panel));
+
+    .rank {
+      color: #14100a;
+      background: var(--named);
+    }
+  }
+}
+.spot-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+
+  .zn {
+    flex: 1;
     min-width: 0;
+  }
+  h3 {
     display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+    font-size: 1.2rem;
   }
-  b {
+  .quiet {
+    font-size: 0.9rem;
+  }
+  .wiki {
+    flex: none;
+    font-weight: 600;
+  }
+}
+.rank {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.best-tag {
+  padding: 0 0.6rem;
+  border-radius: 1rem;
+  font-family: var(--font-body, inherit);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.5rem;
+  color: #14100a;
+  background: var(--named);
+}
+.heat {
+  height: 0.6rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 1rem;
+    background: linear-gradient(90deg, var(--spirit), var(--named));
+  }
+}
+.tally b {
+  color: var(--bone);
+}
+.drops {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+  }
+  .nm {
+    font-weight: 700;
     color: var(--bone);
-  }
-  .body {
-    white-space: pre-line;
     overflow-wrap: anywhere;
   }
+  button {
+    min-height: 2.3rem;
+    margin-left: auto;
+    padding-inline: 0.8rem;
+  }
 }
-.say {
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.door {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  color: var(--muted);
+
+  &.lit {
+    border-color: var(--spirit);
+    color: var(--text);
+  }
+  b {
+    color: var(--spirit);
+  }
+}
+.unplaced {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--line);
+  gap: 0.6rem;
+}
+.credit {
+  font-size: 0.88rem;
 }
 
 /* ---------- the form ---------- */
@@ -263,4 +542,40 @@
 }
 .title .quiet {
   font-weight: 400;
+}
+
+/* ---------- narrower ---------- */
+/* The item over where it drops, and what people think below both. */
+@container site (max-width: 50rem) {
+  .sum {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'icon what'
+      'icon where'
+      'social social';
+    gap: 0.35rem 0.9rem;
+  }
+  .social {
+    justify-content: flex-start;
+  }
+  .talk {
+    margin-left: auto;
+  }
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comments {
+    padding: 1rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@container site (max-width: 46rem) {
+  .say button,
+  .own button {
+    flex: 1 1 auto;
+  }
+  .say {
+    align-items: stretch;
+  }
 }

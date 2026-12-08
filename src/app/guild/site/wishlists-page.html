@@ -3,7 +3,7 @@
     <app-guild-mascot art="wishlists" [size]="52" />
     <div>
       <h1>Wishlists</h1>
-      <p class="quiet">What everyone's after, and where it drops</p>
+      <p class="quiet">What everyone's after, and where to go for it</p>
     </div>
   </div>
   <div class="do-it">
@@ -12,7 +12,7 @@
   <div class="tabs" role="group" aria-label="Show">
     <button [class.on]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">Everyone's ({{ count('all') }})</button>
     <button [class.on]="view() === 'mine'" [attr.aria-pressed]="view() === 'mine'" (click)="view.set('mine')">Mine ({{ count('mine') }})</button>
-    <button [class.on]="view() === 'where'" [attr.aria-pressed]="view() === 'where'" (click)="view.set('where')">📍 By where it drops</button>
+    <button [class.on]="view() === 'farm'" [attr.aria-pressed]="view() === 'farm'" (click)="view.set('farm')">🔥 Where to farm</button>
   </div>
 </header>
 
@@ -20,146 +20,215 @@
   <p class="problem" role="alert">{{ error() }} <button (click)="load()">Try again</button></p>
 }
 
-<div class="filters">
-  <label class="field find">
-    <span class="sr">Find</span>
-    <input type="search" aria-label="Find an item, a place or a person" placeholder="Find an item, a place or a person…" [value]="query()" (input)="query.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
-  </label>
-  @if (view() !== 'mine') {
-    <label class="check">
-      <input type="checkbox" [checked]="showGot()" (change)="showGot.set(!showGot())" />
-      Show what people have got already
-    </label>
-  }
-</div>
-
-@if (view() === 'where') {
-  <p class="tell">Planning where to go? Each place lists what members still want from it, the place most is wanted from first.</p>
-}
-
 @if (!wishes()) {
   <p class="nothing">{{ error() ? '' : 'Loading…' }}</p>
-} @else if (!groups().length) {
-  <div class="nothing">
-    @if (query().trim()) {
-      <p>Nothing matches “{{ query().trim() }}”.</p>
-      <button (click)="query.set('')">Show everything</button>
-    } @else if (view() === 'mine') {
-      <p>Your wishlist is empty. Add the gear you're after, and where it drops, so the guild can help you get it.</p>
-      <button class="main large" (click)="start()">＋ Add the first item</button>
-    } @else {
-      <p>Nobody has put anything on their wishlist yet.</p>
-      <button class="main large" (click)="start()">＋ Be the first</button>
+} @else if (view() === 'farm') {
+  <ng-container *ngTemplateOutlet="farm" />
+} @else {
+  <div class="filters">
+    <label class="field find">
+      <span class="sr">Find</span>
+      <input type="search" aria-label="Find an item, a place or a person" placeholder="Find an item, a place or a person…" [value]="query()" (input)="query.set($any($event.target).value)" autocomplete="off" spellcheck="false" />
+    </label>
+    @if (view() !== 'mine') {
+      <label class="check">
+        <input type="checkbox" [checked]="showGot()" (change)="showGot.set(!showGot())" />
+        Show what people have got already
+      </label>
     }
   </div>
-} @else {
-  <div class="groups">
+
+  @if (!groups().length) {
+    <div class="nothing">
+      @if (query().trim()) {
+        <p>Nothing matches “{{ query().trim() }}”.</p>
+        <button (click)="query.set('')">Show everything</button>
+      } @else if (view() === 'mine') {
+        <p>Your wishlist is empty. Add the gear you're after, and where it drops, so the guild can help you get it.</p>
+        <button class="main large" (click)="start()">＋ Add the first item</button>
+      } @else {
+        <p>Nobody has put anything on their wishlist yet.</p>
+        <button class="main large" (click)="start()">＋ Be the first</button>
+      }
+    </div>
+  } @else {
     @for (g of groups(); track g.key) {
-      <section class="group" [attr.aria-label]="g.title || 'Not said where'">
-        <h2>
-          @if (view() === 'where') {
-            📍 {{ g.title || 'Not said where it drops' }}
-          } @else {
+      <section class="group" [attr.aria-label]="g.key === myId() ? 'Your wishlist' : g.title + '’s wishlist'">
+        @if (view() === 'all') {
+          <h2>
             {{ g.key === myId() ? 'You' : g.title }}
-          }
-          <span class="quiet n">{{ g.wishes.length }} {{ g.wishes.length === 1 ? 'item' : 'items' }}</span>
-        </h2>
-        <div class="wishes">
+            <span class="quiet n">{{ g.wishes.length }} {{ g.wishes.length === 1 ? 'item' : 'items' }}</span>
+          </h2>
+        }
+        <div class="list">
           @for (w of g.wishes; track w.id) {
-            <article class="wish" [class.got]="!!w.got" [attr.aria-label]="w.item + (view() === 'mine' ? '' : ', for ' + w.member.name)">
-              <div class="top">
-                <app-item-icon [src]="icon(w.item)" [name]="w.item" />
-                <div class="txt">
-                  <span class="nm" [appItemTip]="w.item">{{ w.item }}</span>
-                  <span class="quiet">
-                    @if (view() === 'where' || (view() === 'all' && g.key !== w.member.id)) {
-                      <b>{{ w.member.id === myId() ? 'You' : w.member.name }}</b>
-                    }
-                    @if (w.character) {
-                      for {{ w.character }} ·
-                    }
-                    added {{ day(w.at) }}
-                  </span>
-                </div>
-                @if (w.got) {
-                  <span class="state" data-kind="approved">✓ Got it {{ day(w.got) }}</span>
-                }
-              </div>
-              @if (view() !== 'where') {
-                <p class="where" [class.unknown]="!w.where">📍 {{ w.where || 'Where it drops: not said' }}</p>
-              }
-              @if (w.note) {
-                <p class="note">{{ w.note }}</p>
-              }
-
-              <div class="line">
-                <ng-container *ngTemplateOutlet="reactions; context: { w: w, c: null, on: w }" />
-                <button class="talk" (click)="toggleComments(w)" [attr.aria-expanded]="isOpen(w)">
-                  💬 {{ w.comments.length ? w.comments.length + (w.comments.length === 1 ? ' comment' : ' comments') : 'Comment' }}
-                </button>
-              </div>
-
-              @if (w.member.id === myId() || canManage()) {
-              <div class="own">
-                @if (w.member.id === myId()) {
-                  @if (w.got) {
-                    <button (click)="setGot(w, false)" [disabled]="busy()">Still want it</button>
-                  } @else {
-                    <button class="good" (click)="setGot(w, true)" [disabled]="busy()">✓ I got it</button>
-                  }
-                  <button (click)="change(w)" [attr.aria-label]="'Change ' + w.item">✎ Change</button>
-                }
-                  <button class="bad" (click)="remove(w)" [disabled]="busy()" [attr.aria-label]="'Take ' + w.item + ' off'">✕ Take off</button>
-              </div>
-              }
-
-              @if (isOpen(w)) {
-                <div class="comments">
-                  @for (c of w.comments; track c.id) {
-                    <div class="said">
-                      <div class="txt">
-                        <p><b>{{ c.by.id === myId() ? 'You' : c.by.name }}</b>, <span class="quiet">{{ when(c.at) }}</span></p>
-                        <p class="body">{{ c.text }}</p>
-                        <ng-container *ngTemplateOutlet="reactions; context: { w: w, c: c, on: c }" />
-                      </div>
-                      @if (mayDrop(c)) {
-                        <button (click)="dropComment(w, c)" [disabled]="busy()" [attr.aria-label]="'Remove the comment by ' + c.by.name">✕ Remove</button>
-                      }
-                    </div>
-                  }
-                  <form class="say" (submit)="$event.preventDefault(); comment(w)" [attr.aria-label]="'Comment on ' + w.item">
-                    <textarea rows="2" placeholder="Write a comment… (where you saw it drop, a tip, or cheer them on)" [attr.aria-label]="'Your comment on ' + w.item" [attr.maxlength]="WISH_LIMITS.comment" [value]="draft(w)" (input)="setDraft(w, $any($event.target).value)"></textarea>
-                    <button type="submit" class="main" [disabled]="busy() || !draft(w).trim()">Post the comment</button>
-                  </form>
-                </div>
-              }
-            </article>
+            <ng-container *ngTemplateOutlet="wishRow; context: { w: w }" />
           }
         </div>
       </section>
     }
-  </div>
+  }
 }
 
-<!-- The reactions on a wish or a comment, and the button to add one. -->
-<ng-template #reactions let-w="w" let-c="c" let-on="on">
-  <div class="reacts" role="group" aria-label="Reactions">
-    @for (r of on.reactions; track r.emote) {
-      <button class="chip" [class.mine]="mineIn(r)" [attr.aria-pressed]="mineIn(r)" [title]="whoText(r)" [attr.aria-label]="whoText(r) + (mineIn(r) ? '. Press to take yours back' : '. Press to add yours')" (click)="react(w, r.emote, c ?? undefined)" [disabled]="busy()">
-        <ng-container *ngTemplateOutlet="face; context: { e: r.emote }" />
-        <span class="n">{{ r.by.length }}</span>
-      </button>
-    }
-    <button class="chip add" (click)="togglePicker(pickerKey(w, c ?? undefined))" [attr.aria-expanded]="picking() === pickerKey(w, c ?? undefined)" title="Add a reaction" aria-label="Add a reaction">🙂 React</button>
-    @if (picking() === pickerKey(w, c ?? undefined)) {
-      <div class="picker" role="group" aria-label="Pick a reaction">
-        @for (e of EMOTES; track e) {
-          <button class="chip" (click)="react(w, e, c ?? undefined)" [title]="EMOTE_INFO[e].label" [attr.aria-label]="EMOTE_INFO[e].label" [disabled]="busy()">
-            <ng-container *ngTemplateOutlet="face; context: { e: e, moving: true }" />
-          </button>
+<!-- ===================== one item on a wishlist ===================== -->
+<ng-template #wishRow let-w="w">
+  <article
+    class="wish"
+    [class.open]="isOpen(w)"
+    [class.got]="!!w.got"
+    [attr.aria-label]="w.item + ', for ' + (w.member.id === myId() ? 'you' : w.member.name)"
+    (pointerenter)="hot.set(w.id)"
+    (pointerleave)="hot.set(null)"
+    (focusin)="hot.set(w.id)"
+  >
+    <div class="sum" (click)="toggleOpen(w)">
+      <app-item-icon [src]="icon(w.item)" [name]="w.item" />
+      <div class="what">
+        <span class="nm" [appItemTip]="w.item">{{ w.item }}</span>
+        <span class="meta">
+          @if (w.character) {
+            for <b>{{ w.character }}</b> ·
+          }
+          added {{ day(w.at) }}
+        </span>
+        @if (w.note && !isOpen(w)) {
+          <span class="note-line">“{{ w.note }}”</span>
         }
       </div>
+      <div class="where">
+        @if (w.where) {
+          <span class="zone">📍 {{ w.where }}</span>
+        } @else {
+          <span class="zone unknown">📍 Not said where</span>
+        }
+        @if (droppedBy(w.item).length) {
+          <span class="mob">Dropped by {{ droppedBy(w.item)[0] }}{{ droppedBy(w.item).length > 1 ? ' and others' : '' }}</span>
+        }
+      </div>
+      <div class="social" (click)="$event.stopPropagation()">
+        @if (w.got) {
+          <span class="state" data-kind="approved">✓ Got it {{ day(w.got) }}</span>
+        }
+        @if (!isOpen(w)) {
+          @for (r of topReactions(w); track r.emote) {
+            <ng-container *ngTemplateOutlet="chip; context: { w: w, c: null, r: r }" />
+          }
+          @if (w.reactions.length > REACTIONS_SHOWN) {
+            <button class="chip more-r" (click)="toggleOpen(w)" [attr.aria-label]="'See all the reactions on ' + w.item">+{{ w.reactions.length - REACTIONS_SHOWN }}</button>
+          }
+        }
+        <button class="talk" (click)="toggleOpen(w)" [attr.aria-expanded]="isOpen(w)" [attr.aria-label]="(isOpen(w) ? 'Close ' : 'Open ') + w.item + (w.comments.length ? ', ' + w.comments.length + (w.comments.length === 1 ? ' comment' : ' comments') : '')">
+          @if (w.comments.length) {
+            <span class="talk-n" aria-hidden="true">💬 {{ w.comments.length }}</span>
+          }
+          <span aria-hidden="true">{{ isOpen(w) ? 'Close ▴' : (w.comments.length ? 'Open ▾' : 'Comment ▾') }}</span>
+        </button>
+      </div>
+    </div>
+
+    @if (isOpen(w)) {
+      <div class="detail">
+        <div class="about">
+          @if (w.note) {
+            <p class="note">“{{ w.note }}”</p>
+          }
+          <dl class="facts">
+            <div>
+              <dt>Where it drops</dt>
+              <dd>
+                {{ w.where || 'Not said' }}
+                @if (zoneOf(w.where); as z) {
+                  <a [href]="wikiUrl(z)" target="_blank" rel="noopener">{{ z }} on the wiki ↗</a>
+                }
+              </dd>
+            </div>
+            @if (droppedBy(w.item).length) {
+              <div>
+                <dt>MnMdb says it drops from</dt>
+                <dd>{{ droppedBy(w.item).join(', ') }}</dd>
+              </div>
+            }
+          </dl>
+
+          <ng-container *ngTemplateOutlet="reactions; context: { w: w, c: null, on: w }" />
+
+          @if (w.member.id === myId() || canManage()) {
+            <div class="own">
+              @if (w.member.id === myId()) {
+                @if (w.got) {
+                  <button (click)="setGot(w, false)" [disabled]="busy()">Still want it</button>
+                } @else {
+                  <button class="good" (click)="setGot(w, true)" [disabled]="busy()">✓ I got it</button>
+                }
+                <button (click)="change(w)" [attr.aria-label]="'Change ' + w.item">✎ Change</button>
+              }
+              <button class="bad" (click)="remove(w)" [disabled]="busy()" [attr.aria-label]="'Take ' + w.item + ' off'">✕ Take off</button>
+            </div>
+          }
+        </div>
+
+        <div class="comments" role="region" [attr.aria-label]="'Comments on ' + w.item">
+          <h3>Comments <span class="quiet">({{ w.comments.length }})</span></h3>
+          @if (w.comments.length > COMMENTS_SHOWN) {
+            <button class="plain" (click)="showAllComments(w)">
+              {{ allShown(w) ? 'Show only the latest ' + COMMENTS_SHOWN : 'Show all ' + w.comments.length + ' comments' }}
+            </button>
+          }
+          @for (c of visibleComments(w); track c.id) {
+            <div class="said">
+              <p class="who">
+                <b>{{ c.by.id === myId() ? 'You' : c.by.name }}</b>
+                <span class="quiet">{{ when(c.at) }}</span>
+                @if (mayDrop(c)) {
+                  <button class="drop" (click)="dropComment(w, c)" [disabled]="busy()" [attr.aria-label]="'Remove the comment by ' + c.by.name" title="Remove this comment">✕</button>
+                }
+              </p>
+              <p class="body">{{ c.text }}</p>
+              <ng-container *ngTemplateOutlet="reactions; context: { w: w, c: c, on: c, small: true }" />
+            </div>
+          } @empty {
+            <p class="quiet">No comments yet. Seen it drop, or have a tip? Say so.</p>
+          }
+          <form class="say" (submit)="$event.preventDefault(); comment(w)" [attr.aria-label]="'Comment on ' + w.item">
+            <textarea rows="2" placeholder="Write a comment…" [attr.aria-label]="'Your comment on ' + w.item" [attr.maxlength]="WISH_LIMITS.comment" [value]="draft(w)" (input)="setDraft(w, $any($event.target).value)"></textarea>
+            <button type="submit" class="main" [disabled]="busy() || !draft(w).trim()">Post the comment</button>
+          </form>
+        </div>
+      </div>
     }
+  </article>
+</ng-template>
+
+<!-- ===================== reactions ===================== -->
+<!-- One reaction, with how many: press to add yours, or take it back. -->
+<ng-template #chip let-w="w" let-c="c" let-r="r">
+  <button class="chip" [class.mine]="mineIn(r)" [attr.aria-pressed]="mineIn(r)" [title]="whoText(r)" [attr.aria-label]="whoText(r) + (mineIn(r) ? '. Press to take yours back' : '. Press to add yours')" (click)="react(w, r.emote, c ?? undefined)" [disabled]="busy()">
+    <ng-container *ngTemplateOutlet="face; context: { e: r.emote, moving: moving(w) }" />
+    <span class="n">{{ r.by.length }}</span>
+  </button>
+</ng-template>
+
+<!-- All the reactions on an item or a comment, and the button to add one. -->
+<ng-template #reactions let-w="w" let-c="c" let-on="on" let-small="small">
+  <div class="reacts" [class.small]="small" role="group" aria-label="Reactions">
+    @for (r of on.reactions; track r.emote) {
+      <ng-container *ngTemplateOutlet="chip; context: { w: w, c: c, r: r }" />
+    }
+    <span class="pick-at">
+      <button class="chip add" (click)="togglePicker(pickerKey(w, c ?? undefined))" [attr.aria-expanded]="picking() === pickerKey(w, c ?? undefined)" title="Add a reaction" aria-label="Add a reaction">
+        <span aria-hidden="true">🙂</span>
+        <span aria-hidden="true">{{ small ? '＋' : 'React' }}</span>
+      </button>
+      @if (picking() === pickerKey(w, c ?? undefined)) {
+        <div class="picker" role="group" aria-label="Pick a reaction">
+          @for (e of EMOTES; track e) {
+            <button class="chip" (click)="react(w, e, c ?? undefined)" [title]="EMOTE_INFO[e].label" [attr.aria-label]="EMOTE_INFO[e].label" [disabled]="busy()">
+              <ng-container *ngTemplateOutlet="face; context: { e: e, moving: true }" />
+            </button>
+          }
+        </div>
+      }
+    </span>
   </div>
 </ng-template>
 
@@ -171,6 +240,99 @@
   }
 </ng-template>
 
+<!-- ===================== where to farm ===================== -->
+<ng-template #farm>
+  <p class="tell">
+    The best places to go for what the guild still wants. A zone gets a point for each wanted item that drops there, and half a point for each one that
+    drops in a zone next door, as that's a short walk away.
+  </p>
+  @if (!spots().length) {
+    <div class="nothing">
+      <p>Nothing on anyone's wishlist says which zone it drops in yet.</p>
+      <button class="main large" (click)="start()">＋ Add to my wishlist</button>
+    </div>
+  } @else {
+    <ol class="spots">
+      @for (s of spots(); track s.zone.name; let i = $index) {
+        <li class="spot" [class.best]="i === 0" [attr.aria-label]="'Number ' + (i + 1) + ': ' + s.zone.name">
+          <div class="spot-head">
+            <span class="rank" aria-hidden="true">{{ i + 1 }}</span>
+            <div class="zn">
+              <h3>
+                {{ s.zone.name }}
+                @if (i === 0) {
+                  <span class="best-tag">Best bet</span>
+                }
+              </h3>
+              <p class="quiet">{{ zoneLine(s.zone) }}</p>
+            </div>
+            <a class="wiki" [href]="wikiUrl(s.zone.name)" target="_blank" rel="noopener" [attr.aria-label]="s.zone.name + ' on the wiki (opens a new tab)'">Wiki ↗</a>
+          </div>
+          <div class="heat" aria-hidden="true"><span [style.width.%]="(100 * s.score) / spots()[0].score"></span></div>
+          <p class="tally">
+            <b>{{ s.here.length }}</b> {{ s.here.length === 1 ? 'item drops' : 'items drop' }} here, for {{ s.people }} {{ s.people === 1 ? 'member' : 'members' }}
+            @if (s.nearCount) {
+              · <b>{{ s.nearCount }}</b> more next door
+            }
+          </p>
+          <ul class="drops">
+            @for (p of s.here; track p.wish.id) {
+              <li>
+                <app-item-icon [src]="icon(p.wish.item)" [name]="p.wish.item" />
+                <span class="nm" [appItemTip]="p.wish.item">{{ p.wish.item }}</span>
+                <span class="quiet">
+                  for {{ p.wish.member.id === myId() ? 'you' : p.wish.member.name }}
+                  @if (p.guessed) {
+                    <span title="Its owner didn't say which zone: MnMdb knows it from here">(MnMdb)</span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+          @if (s.zone.next.length) {
+            <p class="next">
+              <span class="quiet">Next door:</span>
+              @for (n of s.zone.next; track n) {
+                <span class="door" [class.lit]="nearCount(s, n)">
+                  {{ n }}
+                  @if (nearCount(s, n)) {
+                    <b>{{ nearCount(s, n) }}</b>
+                  }
+                </span>
+              }
+            </p>
+          }
+        </li>
+      }
+    </ol>
+  }
+
+  @if (unplaced().length) {
+    <section class="box unplaced" aria-label="Not matched to a zone">
+      <h2>Not sure which zone</h2>
+      <p class="quiet">These don't name a zone from the list, and MnMdb doesn't know where they drop, so they aren't counted above.</p>
+      <ul class="drops">
+        @for (p of unplaced(); track p.wish.id) {
+          <li>
+            <app-item-icon [src]="icon(p.wish.item)" [name]="p.wish.item" />
+            <span class="nm" [appItemTip]="p.wish.item">{{ p.wish.item }}</span>
+            <span class="quiet">for {{ p.wish.member.id === myId() ? 'you' : p.wish.member.name }} · {{ p.wish.where || 'not said where' }}</span>
+            @if (p.wish.member.id === myId()) {
+              <button (click)="change(p.wish)" [attr.aria-label]="'Change ' + p.wish.item">✎ Pick a zone</button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (spots().length && quietZones().length) {
+    <p class="quiet">Nothing wanted drops in: {{ quietZones().join(', ') }}.</p>
+  }
+  <p class="quiet credit">Zones and how they connect: the <a [href]="ZONES_SOURCE.url" target="_blank" rel="noopener">Monsters and Memories Wiki</a> (CC BY-SA 4.0).</p>
+</ng-template>
+
+<!-- ===================== adding and changing ===================== -->
 @if (form(); as f) {
   <app-site-dialog [heading]="heading(f)" (closed)="form.set(null)">
     <form class="stack" (submit)="$event.preventDefault(); save()" aria-label="Wishlist item">
@@ -190,12 +352,17 @@
       </div>
       <div class="field">
         <label class="field">
-          <span class="title">Where does it drop? <span class="quiet">(if you know)</span></span>
-          <input aria-label="Where it drops" placeholder="The zone, and what drops it" [attr.maxlength]="WISH_LIMITS.where" [value]="f.where" (input)="set('where', $any($event.target).value)" autocomplete="off" />
-          <span class="help">Type it in your own words, such as “Goblin camp in the Rotting Woods”.</span>
+          <span class="title">Which zone does it drop in? <span class="quiet">(if you know)</span></span>
+          <input aria-label="Where it drops" list="wish-zones" placeholder="Pick a zone, or type where" [attr.maxlength]="WISH_LIMITS.where" [value]="f.where" (input)="set('where', $any($event.target).value)" autocomplete="off" />
+          <datalist id="wish-zones">
+            @for (z of ZONE_NAMES; track z) {
+              <option [value]="z"></option>
+            }
+          </datalist>
+          <span class="help">Pick a zone from the list so it counts in “Where to farm”. Not in the list? Type it in your own words.</span>
         </label>
         @if (places().length) {
-          <div class="names" role="group" aria-label="Places MnMdb knows it from">
+          <div class="names" role="group" aria-label="Zones MnMdb knows it from">
             <span class="quiet">MnMdb knows it from:</span>
             @for (p of places(); track p) {
               <button type="button" (click)="set('where', p)">{{ p }}</button>

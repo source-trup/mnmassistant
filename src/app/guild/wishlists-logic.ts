@@ -1,11 +1,13 @@
 import { computed, signal } from '@angular/core';
+import { ZONES, ZONES_SOURCE, type ZoneFacts } from '../map/zones-data';
 import { itemSources } from '../prices/price.service';
 import { GuildPanelBase } from './guild-panel';
 import { newRequestId } from './guild.service';
 import type { GuildReaction } from './guild-style';
+import { hotspots, placeWish, zoneIn, zoneWikiUrl, type Hotspot, type PlacedWish } from './wish-zones';
 import { WISH_EMOTES, WISH_LIMITS, type Wish, type WishComment, type WishEmote, type WishReaction } from './shared/types';
 
-export type WishView = 'all' | 'mine' | 'where';
+export type WishView = 'all' | 'mine' | 'farm';
 
 export interface WishForm {
   /** Null for something new. */
@@ -31,8 +33,10 @@ export const EMOTE_INFO: Record<WishEmote, { emoji: string; label: string; knigh
   cry: { emoji: '😢', label: 'Sad', knight: 'sad' },
 };
 
-/** Where nothing was said. */
-const NOWHERE = '';
+/** How many comments show before "Show all". */
+export const COMMENTS_SHOWN = 3;
+/** How many reactions show on a closed item before "+ more". */
+export const REACTIONS_SHOWN = 4;
 
 /**
  * The guild's wishlists: what each member is after and where it drops, with comments and reactions from everyone. Every
@@ -49,13 +53,22 @@ export abstract class WishlistsLogic extends GuildPanelBase {
   /** Show what people have got already, too. */
   protected readonly showGot = signal(false);
   protected readonly form = signal<WishForm | null>(null);
-  /** Wishes whose comments are open. */
+  protected readonly ZONE_NAMES = ZONES.map((z) => z.name);
+  protected readonly ZONES_SOURCE = ZONES_SOURCE;
+  protected readonly COMMENTS_SHOWN = COMMENTS_SHOWN;
+  protected readonly REACTIONS_SHOWN = REACTIONS_SHOWN;
+
+  /** Wishes that are open, showing their comments. */
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
   /** What the reaction picker is open on: "wish/comment" ('' for the wish itself). */
   protected readonly picking = signal<string | null>(null);
   /** Comments being written, by wish. */
   protected readonly drafts = signal<Record<string, string>>({});
   private readonly commentIds: Record<string, string> = {};
+  /** Wishes showing all their comments, not only the latest. */
+  protected readonly allComments = signal<ReadonlySet<string>>(new Set());
+  /** The wish the pointer is on (or that has the keyboard): its guild emotes move. */
+  protected readonly hot = signal<string | null>(null);
 
   protected readonly canManage = computed(() => this.guild.can('wishlist.manage'));
   protected readonly all = computed(() => this.wishes() ?? []);
@@ -73,21 +86,35 @@ export abstract class WishlistsLogic extends GuildPanelBase {
     );
   });
 
-  /** By member (you first), or by where it drops (the place most is wanted from first). */
+  /** By member, you first. */
   protected readonly groups = computed(() => {
     const byKey = new Map<string, { key: string; title: string; wishes: Wish[] }>();
-    const where = this.view() === 'where';
     for (const w of this.shown()) {
-      const key = where ? placeKey(w.where) : w.member.id;
-      const g = byKey.get(key) ?? { key, title: where ? w.where || NOWHERE : w.member.name, wishes: [] };
+      const g = byKey.get(w.member.id) ?? { key: w.member.id, title: w.member.name, wishes: [] };
       g.wishes.push(w);
-      byKey.set(key, g);
+      byKey.set(w.member.id, g);
     }
     const groups = [...byKey.values()];
-    for (const g of groups) g.wishes.sort((a, b) => Number(!!a.got) - Number(!!b.got) || (where ? a.item.localeCompare(b.item) : b.at - a.at));
-    return where
-      ? groups.sort((a, b) => Number(!a.key) - Number(!b.key) || b.wishes.length - a.wishes.length || a.title.localeCompare(b.title))
-      : groups.sort((a, b) => Number(b.key === this.myId()) - Number(a.key === this.myId()) || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    for (const g of groups) g.wishes.sort((a, b) => Number(!!a.got) - Number(!!b.got) || b.at - a.at);
+    return groups.sort((a, b) => Number(b.key === this.myId()) - Number(a.key === this.myId()) || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  });
+
+  // ---------- where to farm ----------
+
+  /** What's still wanted, and the zones it drops in: as its owner said, or else as MnMdb knows it. */
+  protected readonly placed = computed<PlacedWish[]>(() => {
+    this.prices.status();
+    return this.all()
+      .filter((w) => !w.got)
+      .map((w) => placeWish(w, itemSources(this.prices.find(w.item)).zones));
+  });
+  protected readonly spots = computed(() => hotspots(this.placed()));
+  /** What's wanted from somewhere that isn't a zone we know. */
+  protected readonly unplaced = computed(() => this.placed().filter((p) => !p.zones.length));
+  /** Zones nothing wanted drops in. */
+  protected readonly quietZones = computed(() => {
+    const busy = new Set(this.spots().map((s) => s.zone.name));
+    return ZONES.filter((z) => !busy.has(z.name)).map((z) => z.name);
   });
 
   constructor() {
@@ -97,6 +124,26 @@ export abstract class WishlistsLogic extends GuildPanelBase {
 
   protected async fetch(): Promise<void> {
     this.wishes.set(await this.guild.guildRequest<Wish[]>('GET', 'wishlists'));
+  }
+
+  /** The zone a place names, if it names one. */
+  protected zoneOf(where: string): string | null {
+    return zoneIn(where)?.name ?? null;
+  }
+
+  protected wikiUrl(zone: string): string {
+    return zoneWikiUrl(zone);
+  }
+
+  /** "Szuur · Dungeon · Levels 10–35". */
+  protected zoneLine(z: ZoneFacts): string {
+    const kind = { outdoors: 'Outdoors', city: 'City', dungeon: 'Dungeon', '': '' }[z.kind];
+    return [z.region, kind, z.levels && `Levels ${z.levels}`].filter(Boolean).join(' · ');
+  }
+
+  /** How many wanted items drop in a zone next door. */
+  protected nearCount(s: Hotspot, zone: string): number {
+    return s.near.find((n) => n.zone === zone)?.count ?? 0;
   }
 
   // ---------- adding and changing ----------
@@ -110,10 +157,15 @@ export abstract class WishlistsLogic extends GuildPanelBase {
     this.form.update((f) => f && { ...f, [key]: value });
   }
 
-  /** Where MnMdb says the item comes from: zones, then what drops it. Empty for an item it doesn't know. */
+  /** The zones MnMdb says the item drops in, named as the zone list names them. Empty for an item it doesn't know. */
   protected placesFor(item: string): string[] {
     const s = itemSources(this.prices.find(item.trim()));
-    return [...new Set([...s.zones, ...s.drops.map((d) => d.mob)])].filter((p) => p.length <= WISH_LIMITS.where).slice(0, 8);
+    return [...new Set(s.zones.map((z) => zoneIn(z)?.name ?? z))].filter((p) => p.length <= WISH_LIMITS.where).slice(0, 8);
+  }
+
+  /** What MnMdb says drops the item, if it knows. */
+  protected droppedBy(item: string): string[] {
+    return itemSources(this.prices.find(item.trim())).drops.map((d) => d.mob);
   }
 
   protected async save(): Promise<void> {
@@ -146,12 +198,27 @@ export abstract class WishlistsLogic extends GuildPanelBase {
     return this.opened().has(w.id);
   }
 
-  protected toggleComments(w: Wish): void {
-    this.opened.update((s) => {
-      const next = new Set(s);
-      if (!next.delete(w.id)) next.add(w.id);
-      return next;
-    });
+  protected toggleOpen(w: Wish): void {
+    this.opened.update((s) => flip(s, w.id));
+    this.picking.set(null);
+  }
+
+  protected allShown(w: Wish): boolean {
+    return this.allComments().has(w.id);
+  }
+
+  protected showAllComments(w: Wish): void {
+    this.allComments.update((s) => flip(s, w.id));
+  }
+
+  /** The comments shown: the latest few, or all of them. */
+  protected visibleComments(w: Wish): WishComment[] {
+    return this.allShown(w) ? w.comments : w.comments.slice(-COMMENTS_SHOWN);
+  }
+
+  /** Whether a wish's guild emotes move: while the pointer's on it, or it has the keyboard. */
+  protected moving(w: Wish): boolean {
+    return this.hot() === w.id;
   }
 
   protected draft(w: Wish): string {
@@ -201,6 +268,11 @@ export abstract class WishlistsLogic extends GuildPanelBase {
     await this.run(() => this.guild.guildRequest('POST', `wishlists/${w.id}/react`, { emote, on, commentId: c?.id ?? '' }));
   }
 
+  /** The reactions on a closed item: the most popular few. */
+  protected topReactions(w: Wish): WishReaction[] {
+    return [...w.reactions].sort((a, b) => b.by.length - a.by.length).slice(0, REACTIONS_SHOWN);
+  }
+
   protected info(e: WishEmote): (typeof EMOTE_INFO)[WishEmote] {
     return EMOTE_INFO[e];
   }
@@ -222,7 +294,8 @@ export abstract class WishlistsLogic extends GuildPanelBase {
   }
 }
 
-/** Places compared loosely: "Rotting Woods" and "rotting woods." are one. */
-function placeKey(where: string): string {
-  return where.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function flip(s: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(s);
+  if (!next.delete(id)) next.add(id);
+  return next;
 }

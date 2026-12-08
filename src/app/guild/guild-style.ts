@@ -82,7 +82,7 @@ const DARKNESS: GuildStyle = {
     links: picture('darkness/sign_hi'),
     applications: picture('darkness/raid'),
     apply: picture('darkness/love'),
-    wishlists: picture('darkness/react/money'),
+    wishlists: picture('darkness/react/hype'),
   },
   reactions: {
     hype: picture('darkness/react/hype'),

@@ -13,6 +13,8 @@ import { ItemIcon, SiteDialog, SiteToast } from './site-bits';
   imports: [NgTemplateOutlet, GuildMascot, GuildReact, ItemIcon, ItemTip, SiteDialog, SiteToast],
   templateUrl: './wishlists-page.html',
   styleUrls: ['./site.scss', './wishlists-page.scss'],
+  // The reaction picker closes on pressing anywhere else, or Escape.
+  host: { '(document:click)': 'outside($event)', '(document:keydown.escape)': 'picking.set(null)' },
 })
 export class WishlistsPage extends WishlistsLogic {
   protected override readonly flashMs = 6000;
@@ -67,6 +69,10 @@ export class WishlistsPage extends WishlistsLogic {
     const f = this.form();
     const places = this.placesFor(name);
     if (f && !f.where.trim() && places.length) this.set('where', places[0]);
+  }
+
+  protected outside(e: MouseEvent): void {
+    if (this.picking() && !(e.target as Element | null)?.closest?.('.pick-at')) this.picking.set(null);
   }
 
   protected icon(item: string): string | null {

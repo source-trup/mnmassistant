@@ -12,7 +12,8 @@
     "test:report": "playwright show-report",
     "spells": "node tools/build-spells.mjs",
     "leveling": "node tools/build-leveling.mjs",
-    "classes": "node tools/build-classes.mjs"
+    "classes": "node tools/build-classes.mjs",
+    "zones": "node tools/build-zones.mjs"
   },
   "private": true,
   "packageManager": "npm@11.12.1",
