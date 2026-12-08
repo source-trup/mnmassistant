@@ -273,7 +273,7 @@ main {
     display: none;
   }
 }
-@container win (max-width: 89rem) {
+@container win (max-width: 110rem) {
   .bar nav a {
     padding: 0 0.8rem;
 
@@ -282,7 +282,7 @@ main {
     }
   }
 }
-@container win (max-width: 73rem) {
+@container win (max-width: 80rem) {
   .who {
     flex: 1;
 
