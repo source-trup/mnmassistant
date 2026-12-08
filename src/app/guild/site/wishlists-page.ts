@@ -1,5 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import type { CardData } from '../../item-card/card-data';
+import { ItemCard } from '../../item-card/item-card';
+import { ItemLookupService } from '../../item-card/item-lookup';
 import { ItemTip } from '../../item-card/item-tip';
 import { GuildMascot } from '../guild-mascot';
 import { GuildReact } from '../loot-bits';
@@ -10,7 +13,7 @@ import { ItemIcon, SiteDialog, SiteToast } from './site-bits';
 /** The guild's wishlists, as a page of the guild's site (it has no panel on the board). */
 @Component({
   selector: 'app-wishlists-page',
-  imports: [NgTemplateOutlet, GuildMascot, GuildReact, ItemIcon, ItemTip, SiteDialog, SiteToast],
+  imports: [NgTemplateOutlet, GuildMascot, GuildReact, ItemCard, ItemIcon, ItemTip, SiteDialog, SiteToast],
   templateUrl: './wishlists-page.html',
   styleUrls: ['./site.scss', './wishlists-page.scss'],
   // The reaction picker closes on pressing anywhere else, or Escape.
@@ -18,6 +21,7 @@ import { ItemIcon, SiteDialog, SiteToast } from './site-bits';
 })
 export class WishlistsPage extends WishlistsLogic {
   protected override readonly flashMs = 6000;
+  private readonly lookup = inject(ItemLookupService);
   /** A suggested name was taken: they're put away until something else is typed. */
   protected readonly taken = signal(false);
   protected readonly suggestions = computed(() => {
@@ -73,6 +77,12 @@ export class WishlistsPage extends WishlistsLogic {
 
   protected outside(e: MouseEvent): void {
     if (this.picking() && !(e.target as Element | null)?.closest?.('.pick-at')) this.picking.set(null);
+  }
+
+  /** The item's card, with its stats: null when nothing knows the item. */
+  protected card(item: string): CardData | null {
+    const c = this.lookup.cardFor(item);
+    return c.missing ? null : c;
   }
 
   protected icon(item: string): string | null {

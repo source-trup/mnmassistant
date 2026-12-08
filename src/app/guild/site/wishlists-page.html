@@ -82,9 +82,9 @@
     (focusin)="hot.set(w.id)"
   >
     <div class="sum" (click)="toggleOpen(w)">
-      <app-item-icon [src]="icon(w.item)" [name]="w.item" />
-      <div class="what">
-        <span class="nm" [appItemTip]="w.item">{{ w.item }}</span>
+      <app-item-icon [src]="icon(w.item)" [name]="w.item" [appItemTip]="isOpen(w) ? null : w.item" />
+      <div class="what" [appItemTip]="isOpen(w) ? null : w.item">
+        <span class="nm">{{ w.item }}</span>
         <span class="meta">
           @if (w.character) {
             for <b>{{ w.character }}</b> ·
@@ -129,6 +129,11 @@
     @if (isOpen(w)) {
       <div class="detail">
         <div class="about">
+          @if (card(w.item); as c) {
+            <app-item-card [card]="c" />
+          } @else {
+            <p class="quiet no-card">No stats are known for {{ w.item }}.</p>
+          }
           @if (w.note) {
             <p class="note">“{{ w.note }}”</p>
           }
@@ -142,12 +147,6 @@
                 }
               </dd>
             </div>
-            @if (droppedBy(w.item).length) {
-              <div>
-                <dt>MnMdb says it drops from</dt>
-                <dd>{{ droppedBy(w.item).join(', ') }}</dd>
-              </div>
-            }
           </dl>
 
           <ng-container *ngTemplateOutlet="reactions; context: { w: w, c: null, on: w }" />

@@ -72,6 +72,28 @@ test.describe('wishlists', () => {
     await expect(card.getByRole('button', { name: /Take .* off/ })).toHaveCount(0);
   });
 
+  test("an item's card: on pointing at it, and with its stats when it's open", async ({ page }) => {
+    const { server, ash } = await wishlists(page);
+    await ash('POST', 'wishlists', { requestId: server.rid(), item: 'Wyrm Drum', where: 'Sungreet Strand' });
+    await checkIn(page);
+    const drum = wish(page, 'Wyrm Drum, for Ashwind');
+    const tip = page.locator('app-item-tip-layer app-item-card');
+    await drum.locator('.what').hover();
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Wyrm Drum');
+    await page.mouse.move(2, 2);
+    await expect(tip).toBeHidden();
+    await open(page, 'Wyrm Drum, for Ashwind');
+    await expect(drum.locator('.detail app-item-card')).toContainText('CHA');
+    // Open, pointing at it shows nothing more: the card's right there.
+    await drum.locator('.what').hover();
+    await page.waitForTimeout(600);
+    await expect(tip).toBeHidden();
+    // Nothing known about it: said so.
+    await open(page, 'Moonstone Ring, for Ashwind');
+    await expect(wish(page, 'Moonstone Ring, for Ashwind').locator('.detail')).toContainText('No stats are known for Moonstone Ring.');
+  });
+
   test("a closed item shows the guild's emotes still, moving while pointed at", async ({ page }) => {
     const { ash, ring } = await wishlists(page);
     await ash('POST', `wishlists/${ring.id}/react`, { emote: 'gg', on: true });

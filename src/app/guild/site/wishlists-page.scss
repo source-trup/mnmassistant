@@ -198,6 +198,17 @@ a {
   gap: 0.9rem;
   min-width: 0;
 }
+/* The item's stats, as everywhere else in the app: its own look, full width of the column. */
+app-item-card {
+  width: 100%;
+  max-width: 24rem;
+  zoom: 1.15;
+  flex: none;
+  box-shadow: none;
+}
+.no-card {
+  font-style: italic;
+}
 .note {
   font-size: 1.05rem;
   font-style: italic;
