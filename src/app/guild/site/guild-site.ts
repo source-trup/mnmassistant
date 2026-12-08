@@ -18,6 +18,7 @@ import { PlayersPage } from './players-page';
 import { LootPage } from './loot-page';
 import { AdminPage } from './admin-page';
 import { ApplyPage } from './apply-page';
+import { WishlistsPage } from './wishlists-page';
 import { SiteClock } from './site-clock';
 import { SiteDialog, SiteToast } from './site-bits';
 import { SITE_PAGES, pageOf } from './site-pages';
@@ -31,7 +32,7 @@ import { SiteWindow, TEXT_SIZES } from './site-window';
  */
 @Component({
   selector: 'app-root',
-  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage, AdminPage, ApplyPage],
+  imports: [ConfirmDialog, ItemEditor, ItemTipLayer, GuildMascot, SiteClock, SiteDialog, SiteToast, NgTemplateOutlet, HomePage, BankPage, SalesPage, CraftersPage, NotesPage, PlayersPage, LootPage, AdminPage, ApplyPage, WishlistsPage],
   host: { '[class.guild-styled]': '!!guild.style()', '[style]': 'guild.styleVars()' },
   templateUrl: './guild-site.html',
   styleUrl: './guild-site.scss',
@@ -102,8 +103,9 @@ export class GuildSite {
   private mayOpen(kind: SiteKind): boolean {
     const access = this.store.guildAccess();
     if (kind === 'apply') return this.guild.enabled;
+    if (kind === 'wishlists') return this.guild.can('wishlist.use');
     if (kind === 'applications' || kind === 'links') return access.applications || access.links;
-    return kind === 'home' ? Object.values(access).some(Boolean) : access[kind];
+    return kind === 'home' ? Object.values(access).some(Boolean) || this.guild.can('wishlist.use') : access[kind];
   }
 
   private href(kind: SiteKind): string {

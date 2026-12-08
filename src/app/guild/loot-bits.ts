@@ -13,7 +13,7 @@ const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-red
   host: { 'aria-hidden': 'true', '[style.width.px]': 'size()', '[style.height.px]': 'size()' },
   template: `
     @if (picture(); as p) {
-      <img [src]="still ? p.still : (p.moving ?? p.still)" alt="" draggable="false" />
+      <img [src]="still || rest() ? p.still : (p.moving ?? p.still)" alt="" draggable="false" />
     } @else {
       <span [style.font-size.px]="size() * 0.78">{{ emoji() }}</span>
     }
@@ -42,6 +42,8 @@ export class GuildReact {
   /** A reaction, or 'loot' for the loot rolls' own picture. */
   readonly name = input.required<GuildReaction | 'loot'>();
   readonly size = input(28);
+  /** Still, where many sit together (a list's reactions). */
+  readonly rest = input(false);
   private readonly guild = inject(GuildService);
   protected readonly still = calm();
   protected readonly picture = computed(() => {

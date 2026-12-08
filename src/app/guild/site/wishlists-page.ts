@@ -1,0 +1,79 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ItemTip } from '../../item-card/item-tip';
+import { GuildMascot } from '../guild-mascot';
+import { GuildReact } from '../loot-bits';
+import { leaving } from '../own-tab';
+import { WishlistsLogic, type WishForm } from '../wishlists-logic';
+import { ItemIcon, SiteDialog, SiteToast } from './site-bits';
+
+/** The guild's wishlists, as a page of the guild's site (it has no panel on the board). */
+@Component({
+  selector: 'app-wishlists-page',
+  imports: [NgTemplateOutlet, GuildMascot, GuildReact, ItemIcon, ItemTip, SiteDialog, SiteToast],
+  templateUrl: './wishlists-page.html',
+  styleUrls: ['./site.scss', './wishlists-page.scss'],
+})
+export class WishlistsPage extends WishlistsLogic {
+  protected override readonly flashMs = 6000;
+  /** A suggested name was taken: they're put away until something else is typed. */
+  protected readonly taken = signal(false);
+  protected readonly suggestions = computed(() => {
+    const f = this.form();
+    return f && !this.taken() ? this.suggest(f.item).slice(0, 6) : [];
+  });
+  /** Where MnMdb says the item in the form comes from, unless that's what it says already. */
+  protected readonly places = computed(() => {
+    const f = this.form();
+    if (!f || this.prices.status() !== 'ready') return [];
+    return this.placesFor(f.item).filter((p) => p !== f.where.trim());
+  });
+
+  constructor() {
+    super();
+    // Leaving with something half written: the browser, or the site, asks first.
+    const dirty = () => {
+      const f = this.form();
+      return (!!f && !f.editing && !!(f.item.trim() || f.where.trim() || f.note.trim())) || Object.values(this.drafts()).some((d) => !!d.trim());
+    };
+    const ask = (e: BeforeUnloadEvent) => dirty() && e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    leaving.unsaved = dirty;
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('beforeunload', ask);
+      leaving.unsaved = () => false;
+    });
+  }
+
+  protected start(): void {
+    this.taken.set(false);
+    this.openForm();
+  }
+
+  protected change(f: Parameters<WishlistsLogic['openForm']>[0]): void {
+    this.taken.set(true);
+    this.openForm(f);
+  }
+
+  protected typeItem(text: string): void {
+    this.taken.set(false);
+    this.set('item', text);
+  }
+
+  /** A suggested name: and where it drops, when that's known and nothing's been written there yet. */
+  protected take(name: string): void {
+    this.set('item', name);
+    this.taken.set(true);
+    const f = this.form();
+    const places = this.placesFor(name);
+    if (f && !f.where.trim() && places.length) this.set('where', places[0]);
+  }
+
+  protected icon(item: string): string | null {
+    return this.prices.find(item)?.info?.icon ?? null;
+  }
+
+  protected sendLabel(f: WishForm): string {
+    return f.editing ? 'Save the change' : 'Add to my wishlist';
+  }
+}

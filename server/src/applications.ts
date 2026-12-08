@@ -11,7 +11,7 @@ import {
   type PublicGuild,
 } from '../../src/app/guild/shared/types.ts';
 import type { Ctx } from './env.ts';
-import { HttpError, badRequest, conflict, notFound, oneOf, requestId, text, whole } from './http.ts';
+import { HttpError, badRequest, conflict, notFound, oneOf, requestId, text, whole, writing } from './http.ts';
 import { sha256 } from './crypto.ts';
 import { allGuilds, guildById, need, type Member } from './members.ts';
 import { esc, post } from './notify.ts';
@@ -149,16 +149,6 @@ export async function forgetSenders(ctx: Ctx): Promise<void> {
 }
 
 // ---------- the rest ----------
-
-/** Something written at length: line breaks and tabs stay, other control characters go. */
-function writing(v: unknown, field: string, max: number, required = false): string {
-  if (v === undefined || v === null) v = '';
-  if (typeof v !== 'string') throw badRequest(`${field} should be text.`);
-  const s = v.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim();
-  if (required && !s) throw badRequest(`${field} is missing.`);
-  if (s.length > max) throw badRequest(`${field} is too long (at most ${max.toLocaleString('en-US')} characters).`);
-  return s;
-}
 
 interface AppRow {
   id: string;

@@ -41,6 +41,10 @@ export const PERMISSIONS = [
   'links.manage',
   /** Read applications to join, and accept or decline them. */
   'applications.review',
+  /** Keep a wishlist of gear on the guild's site, and comment and react on everyone's. */
+  'wishlist.use',
+  /** Remove anyone's wishlist items and comments. */
+  'wishlist.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -199,7 +203,7 @@ export interface ApiError {
 
 // ---------- checking in ----------
 
-export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links' | 'applications';
+export type GuildArea = 'sales' | 'bank' | 'crafters' | 'requests' | 'notes' | 'players' | 'loot' | 'links' | 'applications' | 'wishlists';
 
 /** The answer to "anything new?", asked every little while. */
 export interface Pulse {
@@ -224,7 +228,7 @@ export interface Pulse {
 export interface ActivityItem {
   id: string;
   /** The panel it's about. */
-  area: 'bank' | 'notes' | 'players';
+  area: 'bank' | 'notes' | 'players' | 'wishlists';
   at: number;
   by: string;
   /** Follows the name: "added 10× Silk to the bank". */
@@ -606,3 +610,53 @@ export interface Application extends Omit<NewApplication, 'requestId' | 'website
   at: number;
   history: ApplicationStep[];
 }
+
+// ---------- wishlists ----------
+
+/** Longest text in each field, and the most of each. */
+export const WISH_LIMITS = { item: 80, where: 120, character: 40, note: 300, comment: 1000, perMember: 100, comments: 200 } as const;
+
+/** The reactions anyone can put on a wish or a comment: plain emoji, then the guild's own emotes where it has them. */
+export const WISH_EMOTES = ['up', 'down', 'plus', 'heart', 'laugh', 'eyes', 'hype', 'gg', 'money', 'cry'] as const;
+export type WishEmote = (typeof WISH_EMOTES)[number];
+
+/** One kind of reaction, and who put it there (in the order they did). */
+export interface WishReaction {
+  emote: WishEmote;
+  by: { id: string; name: string }[];
+}
+
+export interface WishComment {
+  id: string;
+  by: { id: string; name: string };
+  text: string;
+  at: number;
+  reactions: WishReaction[];
+}
+
+/** Something a member is after. */
+export interface Wish {
+  id: string;
+  member: { id: string; name: string };
+  item: string;
+  /** Where it drops (or comes from), in their words. */
+  where: string;
+  /** Which of their characters it's for; empty for their main. */
+  character: string;
+  note: string;
+  /** When they got it; null while they're still after it. */
+  got: number | null;
+  at: number;
+  reactions: WishReaction[];
+  comments: WishComment[];
+}
+
+export interface NewWish {
+  requestId: string;
+  item: string;
+  where?: string;
+  character?: string;
+  note?: string;
+}
+
+export type WishEdit = Partial<Omit<NewWish, 'requestId'>> & { got?: boolean };

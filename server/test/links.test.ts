@@ -91,7 +91,7 @@ describe('sign-in links', () => {
     const token = (await open(made.body.key)).body.token;
     const who = await me(token);
     assert.equal(who.name, 'Old Tom');
-    assert.deepEqual(who.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit', 'players.add', 'loot.roll']);
+    assert.deepEqual(who.guilds[0].permissions, ['sales.view', 'sales.add', 'bank.view', 'timers.use', 'crafters.view', 'crafters.edit', 'requests.add', 'notes.edit', 'players.add', 'loot.roll', 'wishlist.use']);
     // Discord is never asked about someone who isn't on it.
     s.now += 60 * 60_000;
     await me(token);

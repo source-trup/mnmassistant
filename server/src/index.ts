@@ -10,6 +10,7 @@ import { backUp } from './backup.ts';
 import { interactions } from './interactions.ts';
 import { addLoot, cancelLoot, chooseLoot, closeLoot, handOutLoot, listLoot, lootById, lootLog, restoreLoot, rollLoot, settleDue, withdrawLoot } from './loot.ts';
 import { apply, decide, forgetSenders, listApplications, publicGuilds } from './applications.ts';
+import { addComment, addWish, editWish, listWishes, react, removeComment, removeWish } from './wishlists.ts';
 import { capped, changeLink, findPeople, listLinks, makeLink, replaceLink, switchOff } from './links.ts';
 import { addCrafter, editCrafter, knownRecipes, listCrafters, removeCrafter } from './crafters.ts';
 import { addNote, editNote, listNotes, noteById, noteHistory, removeNote } from './notes.ts';
@@ -206,6 +207,19 @@ async function guildRoute(ctx: Ctx, req: Request, url: URL, me: Member, path: st
       await decide(ctx, me, a, await bodyJson(req));
       return json({ ok: true });
     }
+  }
+
+  if (what === 'wishlists') {
+    if (!a && m === 'GET') return json(await listWishes(ctx, me));
+    if (!a && m === 'POST') return json(await addWish(ctx, me, await bodyJson(req)), 201);
+    if (a && !b && m === 'PATCH') return json(await editWish(ctx, me, a, await bodyJson(req)));
+    if (a && !b && m === 'DELETE') {
+      await removeWish(ctx, me, a);
+      return json({ ok: true });
+    }
+    if (a && b === 'comments' && m === 'POST') return json(await addComment(ctx, me, a, await bodyJson(req)), 201);
+    if (a && b === 'drop-comment' && m === 'POST') return json(await removeComment(ctx, me, a, await bodyJson(req)));
+    if (a && b === 'react' && m === 'POST') return json(await react(ctx, me, a, await bodyJson(req)));
   }
 
   if (what === 'links') {

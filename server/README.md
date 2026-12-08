@@ -3,15 +3,19 @@
 A small Cloudflare Worker and D1 database behind the app's Guild Sales and Guild Bank panels and the Discord commands.
 The app itself stays on GitHub Pages. **The server decides who may see and change what**; the app only hides buttons.
 
-| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls | Applications | Sign-in links |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick | | |
-| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member | read, accept, decline | |
-| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone | as officer | make, replace, switch off |
+| Rank | Sales | Bank | Timers | Crafters | Requests | Notes | Naughty & Nice | Loot rolls | Applications | Sign-in links | Wishlists |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `member` | see everyone's, enter and undo your own | see what's there and its history | share, and work open ones | your own | your own | read, write | see, add, add notes, change your own; see Banned | see, roll, withdraw, pick | | | your own; comment and react on anyone's |
+| `officer` | also edit, remove, restore, and enter for others | also add, take out, move, correct, and manage locations | also stop sharing anyone's | anyone's | answer everyone's | also remove anyone's | also approve, change anyone's, and keep Banned | as member | read, accept, decline | | also take off anyone's items and comments |
+| `leader` | as officer | also how long things have been there | as officer | as officer | as officer | also the leaders' notes | as officer | also start giveaways and quick roll-offs, close, call off, hand out, pick for someone | as officer | make, replace, switch off | as officer |
 
 Starting quick roll-offs is its own permission, `loot.quick`, so another rank can be given it alone: add it to that rank in
 `src/setup.ts` and run `scripts/setup-guild.ts` again. Whoever starts one can close or call off their own. Loot rolls whose time is
 up are closed by a check every minute (`wrangler.jsonc`), or as soon as someone looks.
+
+**Wishlists** (`src/wishlists.ts`, only on the guild's site): `GET`/`POST /api/guilds/<id>/wishlists`, `PATCH`/`DELETE …/wishlists/<wish>`,
+and `POST …/wishlists/<wish>/comments`, `…/drop-comment` and `…/react` (`{ emote, on, commentId? }`). Any item name and place are
+accepted as typed; one item once per character on a list, at most 100 on a list and 200 comments on one.
 
 **Applications to join** (`src/applications.ts`) come from anyone: `GET /public/guilds` and `POST /public/guilds/<id>/apply`,
 no sign-in. A hidden box catches bots (they're told it went), one place (a hash of its address, forgotten after two days)

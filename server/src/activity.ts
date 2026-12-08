@@ -5,7 +5,7 @@ import type { Member } from './members.ts';
 import { ON_LIST } from './players.ts';
 
 /**
- * What others in the guild have done lately: bank changes, notes, and naughty and nice entries. Only what your rank may see,
+ * What others in the guild have done lately: bank changes, notes, naughty and nice entries, and wishlists. Only what your rank may see,
  * and not your own doings. What you've looked at is remembered here, so it's the same on every computer.
  */
 
@@ -20,8 +20,8 @@ type MoveRow = { id: number; at: number; by: string; member: string; action: str
 export async function activity(ctx: Ctx, me: Member): Promise<Activity> {
   const since = ctx.now - BACK_MS;
   const none = ctx.db.prepare('SELECT 1 AS n WHERE 0');
-  const sees = (p: 'bank.view' | 'notes.edit' | 'players.add', stmt: D1PreparedStatement) => (me.permissions.has(p) ? stmt : none);
-  const [seen, moves, notes, players, said] = await ctx.db.batch([
+  const sees = (p: 'bank.view' | 'notes.edit' | 'players.add' | 'wishlist.use', stmt: D1PreparedStatement) => (me.permissions.has(p) ? stmt : none);
+  const [seen, moves, notes, players, said, wished, commented] = await ctx.db.batch([
     ctx.db.prepare('SELECT seen_at AS at FROM activity_seen WHERE guild_id = ?1 AND member_id = ?2').bind(me.guildId, me.id),
     sees(
       'bank.view',
@@ -61,6 +61,25 @@ export async function activity(ctx: Ctx, me: Member): Promise<Activity> {
         )
         .bind(me.guildId, since, me.id),
     ),
+    sees(
+      'wishlist.use',
+      ctx.db
+        .prepare(
+          `SELECT w.id, w.item, w.created_at AS at, w.member_id AS member, m.name AS "by" FROM wishes w JOIN members m ON m.id = w.member_id
+           WHERE w.guild_id = ?1 AND w.removed_at IS NULL AND w.created_at > ?2 AND w.member_id <> ?3 ORDER BY w.created_at DESC LIMIT 100`,
+        )
+        .bind(me.guildId, since, me.id),
+    ),
+    sees(
+      'wishlist.use',
+      ctx.db
+        .prepare(
+          `SELECT c.id, w.item, w.member_id AS owner, o.name AS owner_name, c.at, m.name AS "by" FROM wish_comments c JOIN wishes w ON w.id = c.wish_id
+           JOIN members m ON m.id = c.member_id JOIN members o ON o.id = w.member_id
+           WHERE c.guild_id = ?1 AND c.removed_at IS NULL AND w.removed_at IS NULL AND c.at > ?2 AND c.member_id <> ?3 ORDER BY c.at DESC LIMIT ${SHOWN}`,
+        )
+        .bind(me.guildId, since, me.id),
+    ),
   ]);
 
   const rows = <T>(r: { results: unknown[] }) => r.results as T[];
@@ -79,6 +98,14 @@ export async function activity(ctx: Ctx, me: Member): Promise<Activity> {
       at: p.at,
       by: p.by,
       text: `put ${p.name} on the ${LIST_NAMES[p.list]} list`,
+    })),
+    ...wishLines(rows<WishRow>(wished)),
+    ...rows<{ id: string; item: string; owner: string; owner_name: string; at: number; by: string }>(commented).map((c) => ({
+      id: `wish-said-${c.id}`,
+      area: 'wishlists' as const,
+      at: c.at,
+      by: c.by,
+      text: `commented on ${c.owner === me.id ? 'your' : `${c.owner_name}’s`} ${c.item}`,
     })),
     ...rows<{ id: string; name: string; at: number; by: string }>(said).map((n) => ({ id: `said-${n.id}`, area: 'players' as const, at: n.at, by: n.by, text: `added a note about ${n.name}` })),
   ];
@@ -103,6 +130,22 @@ async function markSeen(ctx: Ctx, me: Member, at: number): Promise<void> {
     .prepare('INSERT INTO activity_seen (guild_id, member_id, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT (guild_id, member_id) DO UPDATE SET seen_at = MAX(seen_at, excluded.seen_at)')
     .bind(me.guildId, me.id, at)
     .run();
+}
+
+type WishRow = { id: string; item: string; at: number; member: string; by: string };
+
+/** Newest first. Several added by one person, with no longer than TOGETHER_MS between them, are one line. */
+function wishLines(wishes: readonly WishRow[]): ActivityItem[] {
+  const runs: WishRow[][] = [];
+  for (const w of wishes) {
+    const run = runs.at(-1);
+    if (run && run[0].member === w.member && run.at(-1)!.at - w.at <= TOGETHER_MS) run.push(w);
+    else runs.push([w]);
+  }
+  return runs.map((run) => {
+    const more = run.length - 1;
+    return { id: `wish-${run[0].id}`, area: 'wishlists', at: run[0].at, by: run[0].by, text: `added ${run[0].item} to their wishlist${more ? `, and ${more} more` : ''}` };
+  });
 }
 
 /** Newest first. A run of changes by one person is one line. */

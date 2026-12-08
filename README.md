@@ -500,6 +500,7 @@ the bottom, a text size (remembered in that browser). It works on a phone, where
 | **Notes** | `notes` | Reading and writing the guild's notes. |
 | **Naughty & Nice** | `players` | Checking a player's name, and the three lists. |
 | **Loot Rolls** | `loot` | Rolling for what the guild gives away; who won. The Council starts, closes and hands out. Discord's posts link straight to one (`&loot=…`). |
+| **Wishlists** | `wishlists` | Only on the site (there's no panel for it). Everyone's list of gear they're after: the item (picked from MnMdb's names as you type, or typed in as it is), where it drops (filled in from MnMdb when it knows, or in your own words), which character it's for and a note. **✓ I got it** marks it got (got things are hidden unless asked for). Anyone can comment and react, with 👍 👎 +1 ❤️ 😂 👀 and the guild's own knight emotes; pointing at a reaction shows who. **📍 By where it drops** groups what's wanted by place, most first, for planning where to go. Only the owner changes theirs; Captains and the Council can take anything off. New items and comments show under What's new. |
 | **Admin** | `applications`, `links` | Captains and the Council: applications to join, and (the Council only) sign-in links, a button for each. |
 | **Apply to Join** | `apply` | The form for joining, for anyone, signed in or not (it's along the top only when you're not). |
 

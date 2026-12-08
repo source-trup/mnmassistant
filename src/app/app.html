@@ -92,7 +92,7 @@
       <span class="menu-title">What's new{{ news.fresh() ? ' · ' + news.fresh() : '' }}</span>
       <div class="news" role="group" aria-label="What's new">
         @for (n of news.items(); track n.id) {
-          <button class="item" [class.fresh]="n.fresh" (click)="store.openGuildPanel(n.area); guildMenu.hidePopover()" [title]="'Open ' + (n.area === 'bank' ? 'Guild Bank' : n.area === 'notes' ? 'Guild Notes' : 'Naughty & Nice')">
+          <button class="item" [class.fresh]="n.fresh" (click)="openNews(n.area); guildMenu.hidePopover()" [title]="'Open ' + (n.area === 'bank' ? 'Guild Bank' : n.area === 'notes' ? 'Guild Notes' : n.area === 'wishlists' ? 'Wishlists (in a new tab)' : 'Naughty & Nice')">
             <span class="txt">
               <span class="line"><b>{{ n.by }}</b> {{ n.text }}</span>
               <span class="sub">{{ newsAge(n.at) }} ago{{ n.fresh ? ' · new' : '' }}</span>

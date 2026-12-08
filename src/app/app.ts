@@ -21,6 +21,7 @@ import { PricesCard } from './prices/prices-card';
 import { WikiCard } from './community-wiki/wiki-card';
 import { WishlistCard } from './wishlist/wishlist-card';
 import { GearCard } from './gear/gear-card';
+import type { ActivityItem } from './guild/shared/types';
 import { GuildActivity } from './guild/guild-activity.service';
 import { GuildBankCard } from './guild/guild-bank-card';
 import { GuildCraftersCard } from './guild/guild-crafters-card';
@@ -229,6 +230,12 @@ export class App {
   }
 
   /** How long ago the server says it was. */
+  /** Wishlists are only on the guild's site: they open there, in a tab of their own. */
+  protected openNews(area: ActivityItem['area']): void {
+    if (area === 'wishlists') window.open(tabHref('wishlists', location.search), '_blank', 'noopener');
+    else this.store.openGuildPanel(area);
+  }
+
   protected newsAge(at: number): string {
     return formatAgo(this.store.now() + this.guild.clockOffset() - at);
   }

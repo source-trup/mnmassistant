@@ -28,6 +28,8 @@ export const newServer = (more = {}) => new TestServer({ APP_URL: 'http://localh
 /** A server where the pretend sign-in works, with the demo guild's role names. */
 export function pretendServer(): TestServer {
   const s = newServer({ DEV_LOGIN: '1' });
+  // On the real clock, as the page is: sign-ins made before it opens would have run out on the server tests' fixed date.
+  s.now = Date.now();
   for (const r of ['council', 'captain', 'veteran', 'member']) s.d1.db.exec(`UPDATE guild_permissions SET role_id = 'role-${r}' WHERE role_id = '${r}'`);
   return s;
 }

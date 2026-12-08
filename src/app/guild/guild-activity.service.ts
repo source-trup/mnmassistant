@@ -16,7 +16,7 @@ export class GuildActivity {
   readonly items = computed(() => {
     const a = this.current();
     if (!a) return [];
-    const sees: Record<ActivityItem['area'], boolean> = { bank: this.guild.can('bank.view'), notes: this.guild.can('notes.edit'), players: this.guild.can('players.add') };
+    const sees: Record<ActivityItem['area'], boolean> = { bank: this.guild.can('bank.view'), notes: this.guild.can('notes.edit'), players: this.guild.can('players.add'), wishlists: this.guild.can('wishlist.use') };
     return a.items.filter((i) => sees[i.area]).map((i) => ({ ...i, fresh: i.at > a.seenAt }));
   });
   readonly fresh = computed(() => this.items().filter((i) => i.fresh).length);
@@ -28,7 +28,7 @@ export class GuildActivity {
   constructor() {
     effect(() => {
       const ready = this.ready() && !!this.guild.guildId();
-      for (const area of ['bank', 'notes', 'players'] as const) this.guild.rev(area);
+      for (const area of ['bank', 'notes', 'players', 'wishlists'] as const) this.guild.rev(area);
       this.guild.can('notes.leaders'); // the list may have been theirs
       untracked(() => {
         if (ready) void this.load();

@@ -26,6 +26,7 @@ export const SITE_PAGES: readonly SitePage[] = [
   { kind: 'notes', title: 'Notes', what: 'Rules, raid nights, and anything else worth knowing', icon: '📜', art: 'notes' },
   { kind: 'players', title: 'Naughty & Nice', what: 'Check a player before you group with them', icon: '⚖️', art: 'players' },
   { kind: 'loot', title: 'Loot Rolls', what: 'Roll for what the guild gives away', icon: '🎲', art: 'loot' },
+  { kind: 'wishlists', title: 'Wishlists', what: 'Gear members are after, and where it drops', icon: '🎯', art: 'wishlists' },
   { kind: 'applications', title: 'Admin', what: 'Applications to join, and sign-in links', also: ['links'], icon: '🛡️', art: 'applications' },
 ];
 

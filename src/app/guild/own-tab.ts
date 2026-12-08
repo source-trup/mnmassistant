@@ -5,8 +5,8 @@ import type { GuildPanelKind } from '../models';
  * page loads: the app starts as a board or as the guild's site, and never changes over.
  */
 
-/** What the site can be opened on: a page for each panel, and its own front page. */
-export type SiteKind = GuildPanelKind | 'home' | 'apply';
+/** What the site can be opened on: a page for each panel, its own front page, and pages only the site has. */
+export type SiteKind = GuildPanelKind | 'home' | 'apply' | 'wishlists';
 
 export const OWN_TAB_TITLE: Record<SiteKind, string> = {
   home: 'Home',
@@ -20,6 +20,7 @@ export const OWN_TAB_TITLE: Record<SiteKind, string> = {
   links: 'Sign-in Links',
   applications: 'Applications',
   apply: 'Apply to Join',
+  wishlists: 'Wishlists',
 };
 
 /** Where to come back to after signing in with Discord, which always returns to the app's plain address. */

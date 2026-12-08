@@ -1,0 +1,266 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* ---------- finding ---------- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+
+  .find {
+    flex: 0 1 30rem;
+
+    input {
+      width: 100%;
+      min-height: 3.2rem;
+      font-size: 1.1rem;
+    }
+  }
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    width: 1.4rem;
+    height: 1.4rem;
+    min-height: 0;
+    accent-color: var(--spirit);
+  }
+}
+
+/* ---------- the lists ---------- */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+.group h2 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  margin-bottom: 0.6rem;
+  overflow-wrap: anywhere;
+
+  .n {
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+}
+.wishes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+.wish {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+
+  &.got {
+    border-style: dashed;
+
+    .nm {
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      color: var(--muted);
+    }
+  }
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+
+  .txt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .nm {
+    align-self: flex-start;
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--bone);
+    overflow-wrap: anywhere;
+  }
+  b {
+    color: var(--bone);
+  }
+}
+.where {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  &.unknown {
+    font-weight: 400;
+    font-style: italic;
+    color: var(--muted);
+  }
+}
+.note {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4rem;
+
+  .reacts {
+    flex: 1 1 10rem;
+  }
+}
+.talk {
+  min-height: 2.4rem;
+  padding-inline: 0.7rem;
+  border-color: transparent;
+  background: none;
+  color: var(--spirit);
+}
+/* What the owner can do. */
+.own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+
+  button {
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+    padding-inline: 0.7rem;
+  }
+}
+
+/* ---------- reactions ---------- */
+.reacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.4rem;
+  padding: 0.1rem 0.6rem;
+  border-width: 2px;
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+
+  &.mine {
+    border-color: var(--spirit);
+    background: var(--spirit-soft);
+  }
+  &.add {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .n {
+    font-weight: 700;
+  }
+}
+.emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+
+  &.text {
+    font-size: 1rem;
+    font-weight: 800;
+  }
+}
+.picker {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+
+  .chip {
+    min-width: 2.8rem;
+    justify-content: center;
+  }
+}
+
+/* ---------- comments ---------- */
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+
+  .txt {
+    flex: 1 1 12rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  b {
+    color: var(--bone);
+  }
+  .body {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}
+.say {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- the form ---------- */
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  button {
+    text-align: left;
+    font-weight: 500;
+  }
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+}
+.title .quiet {
+  font-weight: 400;
+}
