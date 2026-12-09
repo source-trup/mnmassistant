@@ -100,7 +100,7 @@ test('every page fits every window, whatever the text size, and its buttons can 
   await council('POST', 'bank/moves', { requestId: server.rid(), action: 'add', item: long, count: 999_999, locationId: (await council('GET', 'bank')).body.locations[0].id, reason: 'x'.repeat(200) });
   await vet('POST', 'requests', { requestId: server.rid(), item: long, count: 500, note: 'x'.repeat(200) });
   const problems: string[] = [];
-  for (const size of ['normal', 'largest']) {
+  for (const size of ['small', 'normal', 'largest']) {
     await page.evaluate((s) => localStorage.setItem('mnm-assistant.guild-text-size', s), size);
     for (const kind of ['home', 'bank', 'requests', 'sales', 'crafters', 'notes', 'players']) {
       await page.setViewportSize({ width: 1900, height: 1000 });

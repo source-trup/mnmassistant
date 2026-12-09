@@ -340,7 +340,7 @@
   @let r = $any(d).row;
   <div class="telling">
     @if (r.facts) {
-      <app-item-card [card]="d.card" />
+      <app-item-card [card]="d.card" [atlas]="true" />
     } @else {
       <div class="item box">
         <app-item-icon [name]="r.item" />

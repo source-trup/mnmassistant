@@ -27,6 +27,20 @@ const part = (page: Page, name: RegExp | string) => page.getByRole('group', { na
 const dialog = (page: Page) => page.locator('dialog[open]');
 
 test.describe('the bank page', () => {
+  test('who drops an item, and where, open on MnM Atlas', async ({ page }) => {
+    const { server, put } = await bankPage(page, 'Member');
+    server.d1.db
+      .prepare("INSERT INTO known_items (key, name, facts) VALUES ('torvald signet', 'Torvald Signet', ?)")
+      .run(JSON.stringify({ slots: ['finger'], stats: { int: 3 }, drops: [{ name: 'Lord Torvald', zone: 'Fallen Pass' }, { name: 'a sand wisp', zone: '' }] }));
+    await put('Torvald Signet');
+    await checkIn(page);
+    await row(page, 'Torvald Signet').click();
+    const card = about(page).locator('app-item-card');
+    await expect(card.getByRole('link', { name: 'Lord Torvald on MnM Atlas (opens a new tab)' })).toHaveAttribute('href', 'https://www.mnmatlas.com/?find=Lord%20Torvald&map=fallen-pass');
+    await expect(card.getByRole('link', { name: 'Fallen Pass on MnM Atlas (opens a new tab)' })).toHaveAttribute('href', 'https://www.mnmatlas.com/fallen-pass/');
+    await expect(card.getByRole('link', { name: 'a sand wisp on MnM Atlas (opens a new tab)' })).toHaveAttribute('href', 'https://www.mnmatlas.com/?find=a%20sand%20wisp');
+  });
+
   test('a member finds something, sees all about it, and asks for it', async ({ page }) => {
     const { council } = await bankPage(page, 'Member');
     await expect(page.locator('app-bank-page')).toContainText('2 different items, 15 in all');

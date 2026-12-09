@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ZONES } from '../../src/app/map/zones-data';
 import { hotspots, placeWish, zoneIn, zoneWikiUrl } from '../../src/app/guild/wish-zones';
+import { atlasFindUrl, atlasPlaceUrl, atlasSlug } from '../../src/app/map/atlas';
 import type { Wish } from '../../src/app/guild/shared/types';
 
 let n = 0;
@@ -58,4 +59,15 @@ test.describe('wishlist zones', () => {
     expect(spots.find((s) => s.zone.name === 'Night Harbor')).toBeUndefined();
     expect(spots.find((s) => s.zone.name === 'Blind Midden')).toBeUndefined();
   });
+});
+
+test('MnM Atlas links: a zone opens its map; anyone else is searched for, on the zone when there is one', () => {
+  expect(atlasSlug("Keeper's Bight")).toBe('keepers-bight');
+  expect(atlasSlug('Tel Ekir')).toBe('tel-ekir');
+  expect(atlasPlaceUrl('Shark cove, sungreet strand')).toBe('https://www.mnmatlas.com/sungreet-strand/');
+  expect(atlasPlaceUrl("Tel'Ekir")).toBe('https://www.mnmatlas.com/tel-ekir/');
+  expect(atlasPlaceUrl('Somewhere new')).toBe('https://www.mnmatlas.com/?find=Somewhere%20new');
+  expect(atlasPlaceUrl('  ')).toBeNull();
+  expect(atlasFindUrl('Captain Brine', 'Sungreet Strand')).toBe('https://www.mnmatlas.com/?find=Captain%20Brine&map=sungreet-strand');
+  expect(atlasFindUrl("a mud gnoll's pup")).toBe("https://www.mnmatlas.com/?find=a%20mud%20gnoll's%20pup");
 });

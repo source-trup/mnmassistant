@@ -94,6 +94,29 @@ test.describe('wishlists', () => {
     await expect(wish(page, 'Moonstone Ring, for Ashwind').locator('.detail')).toContainText('No stats are known for Moonstone Ring.');
   });
 
+  test('where it drops, and who drops it, open on MnM Atlas', async ({ page }) => {
+    const { server, ash } = await wishlists(page);
+    await ash('POST', 'wishlists', { requestId: server.rid(), item: 'Bat Wing', where: 'Bat cave in Sungreet Strand' });
+    await checkIn(page);
+    const bat = wish(page, 'Bat Wing, for Ashwind');
+    await expect(bat.getByRole('link', { name: 'Bat cave in Sungreet Strand on MnM Atlas (opens a new tab)' })).toHaveAttribute('href', 'https://www.mnmatlas.com/sungreet-strand/');
+    await expect(bat.getByRole('link', { name: 'a cave bat on MnM Atlas (opens a new tab)' }).first()).toHaveAttribute('href', 'https://www.mnmatlas.com/?find=a%20cave%20bat&map=sungreet-strand');
+    // Following one leaves the item as it was.
+    await bat.getByRole('link', { name: /^Bat cave/ }).evaluate((a) => a.setAttribute('href', '#'));
+    await bat.getByRole('link', { name: /^Bat cave/ }).click();
+    await expect(bat.locator('.detail')).toHaveCount(0);
+    await open(page, 'Bat Wing, for Ashwind');
+    await expect(bat.locator('.detail').getByRole('link', { name: 'On the map ↗' })).toHaveAttribute('href', 'https://www.mnmatlas.com/sungreet-strand/');
+    // The card says who drops it: each opens on MnM Atlas.
+    await ash('POST', 'wishlists', { requestId: server.rid(), item: 'Silver Comb of House Torvald', where: 'Fallen Pass' });
+    await checkIn(page);
+    await open(page, 'Silver Comb of House Torvald, for Ashwind');
+    const card = wish(page, 'Silver Comb of House Torvald, for Ashwind').locator('.detail app-item-card');
+    await expect(card.getByRole('link', { name: 'Handmaiden Mira on MnM Atlas (opens a new tab)' })).toHaveAttribute('href', 'https://www.mnmatlas.com/?find=Handmaiden%20Mira');
+    // Another wish, the same zone.
+    await expect(wish(page, 'Moonstone Ring, for Ashwind').locator('.zone')).toHaveAttribute('href', 'https://www.mnmatlas.com/sungreet-strand/');
+  });
+
   test("a closed item shows the guild's emotes still, moving while pointed at", async ({ page }) => {
     const { ash, ring } = await wishlists(page);
     await ash('POST', `wishlists/${ring.id}/react`, { emote: 'gg', on: true });

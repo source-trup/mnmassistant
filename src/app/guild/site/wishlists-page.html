@@ -97,12 +97,12 @@
       </div>
       <div class="where">
         @if (w.where) {
-          <span class="zone">📍 {{ w.where }}</span>
+          <a class="zone" [href]="atlasPlace(w.where)" target="_blank" rel="noopener" (click)="$event.stopPropagation()" [attr.aria-label]="w.where + ' on MnM Atlas (opens a new tab)'" title="Open the map on MnM Atlas">📍 {{ w.where }}</a>
         } @else {
           <span class="zone unknown">📍 Not said where</span>
         }
         @if (droppedBy(w.item).length) {
-          <span class="mob">Dropped by {{ droppedBy(w.item)[0] }}{{ droppedBy(w.item).length > 1 ? ' and others' : '' }}</span>
+          <span class="mob">Dropped by <a [href]="atlasFind(droppedBy(w.item)[0], w.where)" target="_blank" rel="noopener" (click)="$event.stopPropagation()" [attr.aria-label]="droppedBy(w.item)[0] + ' on MnM Atlas (opens a new tab)'" title="Find them on MnM Atlas">{{ droppedBy(w.item)[0] }}</a>{{ droppedBy(w.item).length > 1 ? ' and others' : '' }}</span>
         }
       </div>
       <div class="social" (click)="$event.stopPropagation()">
@@ -130,7 +130,7 @@
       <div class="detail">
         <div class="about">
           @if (card(w.item); as c) {
-            <app-item-card [card]="c" />
+            <app-item-card [card]="c" [atlas]="true" />
           } @else {
             <p class="quiet no-card">No stats are known for {{ w.item }}.</p>
           }
@@ -142,6 +142,9 @@
               <dt>Where it drops</dt>
               <dd>
                 {{ w.where || 'Not said' }}
+                @if (w.where) {
+                  <a [href]="atlasPlace(w.where)" target="_blank" rel="noopener">{{ zoneOf(w.where) ? 'On the map' : 'Look it up on the map' }} ↗</a>
+                }
                 @if (zoneOf(w.where); as z) {
                   <a [href]="wikiUrl(z)" target="_blank" rel="noopener">{{ z }} on the wiki ↗</a>
                 }
@@ -265,7 +268,10 @@
               </h3>
               <p class="quiet">{{ zoneLine(s.zone) }}</p>
             </div>
-            <a class="wiki" [href]="wikiUrl(s.zone.name)" target="_blank" rel="noopener" [attr.aria-label]="s.zone.name + ' on the wiki (opens a new tab)'">Wiki ↗</a>
+            <span class="links">
+              <a class="wiki" [href]="atlasPlace(s.zone.name)" target="_blank" rel="noopener" [attr.aria-label]="s.zone.name + ' on MnM Atlas (opens a new tab)'">Map ↗</a>
+              <a class="wiki" [href]="wikiUrl(s.zone.name)" target="_blank" rel="noopener" [attr.aria-label]="s.zone.name + ' on the wiki (opens a new tab)'">Wiki ↗</a>
+            </span>
           </div>
           <div class="heat" aria-hidden="true"><span [style.width.%]="(100 * s.score) / spots()[0].score"></span></div>
           <p class="tally">

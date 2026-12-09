@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ZONES, ZONES_SOURCE, type ZoneFacts } from '../map/zones-data';
+import { atlasFindUrl, atlasPlaceUrl } from '../map/atlas';
 import { itemSources } from '../prices/price.service';
 import { GuildPanelBase } from './guild-panel';
 import { newRequestId } from './guild.service';
@@ -133,6 +134,16 @@ export abstract class WishlistsLogic extends GuildPanelBase {
 
   protected wikiUrl(zone: string): string {
     return zoneWikiUrl(zone);
+  }
+
+  /** The place on MnM Atlas: the zone's map, or a search for what was written. */
+  protected atlasPlace(where: string): string | null {
+    return atlasPlaceUrl(where);
+  }
+
+  /** MnM Atlas opened at whoever drops it, on the zone's map when the wish says which. */
+  protected atlasFind(mob: string, where: string): string {
+    return atlasFindUrl(mob, where);
   }
 
   /** "Szuur · Dungeon · Levels 10–35". */

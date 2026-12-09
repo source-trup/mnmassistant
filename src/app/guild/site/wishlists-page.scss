@@ -144,6 +144,17 @@ a {
   .zone {
     font-weight: 700;
     overflow-wrap: anywhere;
+    color: inherit;
+    text-decoration: underline dotted;
+    text-decoration-color: var(--muted);
+    text-underline-offset: 3px;
+    width: fit-content;
+
+    &:is(a):hover,
+    &:is(a):focus-visible {
+      color: var(--spirit);
+      text-decoration: underline;
+    }
 
     &.unknown {
       font-weight: 400;
@@ -155,6 +166,17 @@ a {
     font-size: 0.9rem;
     color: var(--muted);
     overflow-wrap: anywhere;
+
+    a {
+      color: inherit;
+      text-decoration: underline dotted;
+      text-underline-offset: 2px;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--spirit);
+      }
+    }
   }
 }
 .social {
@@ -432,8 +454,12 @@ app-item-card {
   .quiet {
     font-size: 0.9rem;
   }
-  .wiki {
+  .links {
     flex: none;
+    display: flex;
+    gap: 0.8rem;
+  }
+  .wiki {
     font-weight: 600;
   }
 }

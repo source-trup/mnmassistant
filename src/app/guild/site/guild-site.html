@@ -117,7 +117,7 @@
   <span class="sizes" role="group" aria-label="Text size">
     <span>Text size</span>
     @for (s of SIZES; track s.id; let i = $index) {
-      <button [class.on]="win.size() === s.id" [attr.aria-pressed]="win.size() === s.id" [attr.aria-label]="s.label + ' text'" [title]="s.label" [style.font-size.rem]="0.85 + i * 0.22" (click)="win.setSize(s.id)">A</button>
+      <button [class.on]="win.size() === s.id" [attr.aria-pressed]="win.size() === s.id" [attr.aria-label]="s.label + ' text'" [title]="s.label" [style.font-size.rem]="0.75 + i * 0.2" (click)="win.setSize(s.id)">A</button>
     }
   </span>
   <a [href]="board" title="The whole app: timers, maps and everything else">Open the board</a>

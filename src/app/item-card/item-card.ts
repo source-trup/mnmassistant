@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { ATLAS_URL, atlasFindUrl, atlasPlaceUrl } from '../map/atlas';
 import { CardData } from './card-data';
 
 /**
@@ -96,7 +97,11 @@ import { CardData } from './card-data';
         <div class="src-k">Drops from</div>
         @for (d of c.drops; track d.key) {
           <div class="drop">
-            <span class="npc">{{ d.name }}</span>
+            @if (atlas()) {
+              <a class="npc" [href]="findUrl(d.name, d.zone)" target="_blank" rel="noopener" [attr.aria-label]="d.name + ' on MnM Atlas (opens a new tab)'">{{ d.name }}</a>
+            } @else {
+              <span class="npc">{{ d.name }}</span>
+            }
             @if (d.levels) {
               <span class="lv">{{ d.levels }}</span>
             }
@@ -104,7 +109,11 @@ import { CardData } from './card-data';
               <span class="raid">Raid</span>
             }
             @if (d.zone) {
-              <span class="zone">{{ d.zone }}</span>
+              @if (atlas()) {
+                <a class="zone" [href]="placeUrl(d.zone)" target="_blank" rel="noopener" [attr.aria-label]="d.zone + ' on MnM Atlas (opens a new tab)'">{{ d.zone }}</a>
+              } @else {
+                <span class="zone">{{ d.zone }}</span>
+              }
             }
             @if (d.rate) {
               <span class="rate">{{ d.rate }}</span>
@@ -116,7 +125,15 @@ import { CardData } from './card-data';
         }
       } @else if (c.zones.length) {
         <div class="src-k">Found in</div>
-        <div class="drop"><span class="zone">{{ c.zones.join(', ') }}</span></div>
+        @if (atlas()) {
+          <div class="drop">
+            @for (z of c.zones; track z) {
+              <a class="zone" [href]="placeUrl(z)" target="_blank" rel="noopener" [attr.aria-label]="z + ' on MnM Atlas (opens a new tab)'">{{ z }}</a>
+            }
+          </div>
+        } @else {
+          <div class="drop"><span class="zone">{{ c.zones.join(', ') }}</span></div>
+        }
       }
       @if (c.crafted) {
         <div class="crafted">⚒ Crafted: {{ c.crafted }}</div>
@@ -135,4 +152,8 @@ import { CardData } from './card-data';
 })
 export class ItemCard {
   readonly card = input.required<CardData>();
+  /** Who drops it and where link to MnM Atlas's maps (where the card can be clicked, not in a tooltip). */
+  readonly atlas = input(false);
+  protected readonly findUrl = atlasFindUrl;
+  protected readonly placeUrl = (place: string) => atlasPlaceUrl(place) ?? ATLAS_URL;
 }

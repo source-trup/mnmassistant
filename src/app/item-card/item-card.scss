@@ -175,6 +175,21 @@
   .npc {
     font-weight: 600;
   }
+  a.npc,
+  a.zone {
+    color: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--spirit);
+      text-decoration-style: solid;
+    }
+  }
+  a.zone {
+    color: var(--muted);
+  }
   .lv,
   .zone,
   .rate,

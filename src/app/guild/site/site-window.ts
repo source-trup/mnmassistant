@@ -2,6 +2,7 @@ import { Injectable, computed, effect, signal } from '@angular/core';
 
 /** How big the site's text is: a preference of this browser's, and nothing more. */
 export const TEXT_SIZES = [
+  { id: 'small', label: 'Small', px: 14 },
   { id: 'normal', label: 'Normal', px: 17 },
   { id: 'large', label: 'Large', px: 20 },
   { id: 'largest', label: 'Largest', px: 23 },
